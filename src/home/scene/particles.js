@@ -27,8 +27,8 @@ export const particleVertex = /* glsl */ `
     transformed.z -= uProgress * 3.0;
     vec4 viewPosition = modelViewMatrix * vec4(transformed, 1.0);
     gl_Position = projectionMatrix * viewPosition;
-    gl_PointSize = min(9.0, aSize * uPixelRatio * (32.0 / max(1.0, -viewPosition.z)));
-    vAlpha = emergence * (0.22 + aSeed * 0.65);
+    gl_PointSize = min(12.0, aSize * uPixelRatio * (64.0 / max(1.0, -viewPosition.z)));
+    vAlpha = emergence * (0.4 + aSeed * 0.6);
     vHeat = aSeed;
   }
 `;
