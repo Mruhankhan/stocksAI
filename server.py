@@ -280,9 +280,14 @@ async def handle_symbols(request):
 
 async def handle_static(request):
     path = request.match_info.get("path") or "index.html"
-    file_path = (ROOT / path).resolve()
+    static_root = ROOT / "dist" if (ROOT / "dist" / "index.html").is_dir() else ROOT
+    if static_root == ROOT and path == "index.html":
+        return FileResponse(ROOT / "index.html", media_type="text/html")
+    file_path = (static_root / path).resolve()
     if ROOT not in file_path.parents and file_path != ROOT:
         raise HTTPException(status_code=403, detail="Forbidden")
+    if static_root == ROOT and path.endswith((".jsx", ".tsx", ".ts")):
+        raise HTTPException(status_code=404, detail="Run the Vite development server for source modules.")
     if file_path.is_dir():
         file_path = file_path / "index.html"
     if not file_path.exists():

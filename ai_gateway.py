@@ -154,9 +154,21 @@ async def analyze_chart(request: Request):
     request_payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
-        "max_tokens": 2200,
+        "max_tokens": 4096,
         "stream": False,
-        "fallback": fallback,
+        "response_format": {
+            "type": "json_schema",
+            "json_schema": {
+                "name": "market_analysis",
+                "strict": True,
+                "schema": {
+                    "type": "object",
+                    "properties": {key: {"type": "string"} for key in ANALYSIS_SECTIONS},
+                    "required": list(ANALYSIS_SECTIONS),
+                    "additionalProperties": False,
+                },
+            },
+        },
     }
     try:
         http = request.app.state.store["http"]
@@ -173,7 +185,10 @@ async def analyze_chart(request: Request):
                 status = response.status if response.status in {400, 401, 404, 413, 422, 429} else 502
                 return JSONResponse(status_code=status, content={"error": {"message": detail[:500], "provider": "freellmapi", "requestedModel": model}})
             content = body.get("choices", [{}])[0].get("message", {}).get("content")
-            analysis = parse_analysis(content)
+            try:
+                analysis = parse_analysis(content)
+            except (json.JSONDecodeError, ValueError) as error:
+                return JSONResponse(status_code=502, content={"error": {"message": f"The provider response was not valid structured analysis: {error}", "provider": "freellmapi", "requestedModel": model, "routedModel": response.headers.get("x-routed-via") or body.get("model"), "responsePreview": content[:240] if isinstance(content, str) else None}})
             return JSONResponse({
                 "provider": "freellmapi",
                 "requestedModel": model,

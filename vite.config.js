@@ -5,7 +5,7 @@ export default defineConfig({
   server: {
     proxy: {
       '/api': {
-        target: process.env.STOCKSAI_API_URL || 'http://127.0.0.1:4184',
+        target: process.env.STOCKSAI_API_URL || 'http://127.0.0.1:4185',
         changeOrigin: true,
       },
     },
