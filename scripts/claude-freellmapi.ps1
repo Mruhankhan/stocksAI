@@ -4,9 +4,7 @@ param(
   [string]$Mode = 'smart',
   [string]$Model,
   [string]$Resume,
-  [switch]$Desktop,
-  [Parameter(ValueFromRemainingArguments = $true)]
-  [string[]]$ClaudeArgs
+  [switch]$Desktop
 )
 
 $ErrorActionPreference = 'Stop'
