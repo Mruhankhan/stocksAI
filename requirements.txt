@@ -2,3 +2,4 @@ aiohttp>=3.9.0
 fastapi>=0.117.1
 uvicorn>=0.30.0
 python-dotenv>=1.0.0
+tzdata>=2025.2; platform_system == "Windows"
