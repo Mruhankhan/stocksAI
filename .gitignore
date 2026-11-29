@@ -1,4 +1,8 @@
-captures/
-__pycache__/
-*.pyc
-.tools/
+﻿node_modules/
+.env
+.env.local
+dist/
+build/
+*.log
+
+.env
