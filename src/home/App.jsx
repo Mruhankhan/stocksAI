@@ -1,6 +1,7 @@
 import React, { Component, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { MarketLab, ProductStory } from './MarketLab.jsx';
 
 const CinematicScene = lazy(() => import('./scene/CinematicScene.jsx'));
 gsap.registerPlugin(ScrollTrigger);
@@ -10,7 +11,7 @@ function Arrow() {
 }
 
 function Brand() {
-  return <span className="brand-lockup"><span className="brand-star" aria-hidden="true">✦</span><span>STOCKS<span className="brand-ai">AI</span></span></span>;
+  return <span className="brand-lockup"><span className="brand-star" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="m14 2 3 8 9 1-7 6 2 9-7-5-7 5 2-9-7-6 9-1Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" /></svg></span><span>STOCKS<span className="brand-ai">AI</span></span></span>;
 }
 
 class SceneBoundary extends Component {
@@ -79,7 +80,8 @@ export default function App() {
     <header className="site-header">
       <a className="brand-link" href="/" aria-label="StocksAI home"><Brand /></a>
       <span className="header-caption">Market intelligence</span>
-      <a className="glass-button header-cta" href="/terminal.html">Enter terminal <Arrow /></a>
+      <nav className="home-links" aria-label="Product navigation"><a href="#product">Product</a><a href="#market-lab">Market demo</a><a href="#technology">Technology</a></nav>
+      <a className="glass-button header-cta" href="/terminal.html">Launch terminal <Arrow /></a>
     </header>
 
     <div className={`scene-layer ${sceneReady ? 'scene-ready' : ''}`} aria-hidden="true">
@@ -92,8 +94,9 @@ export default function App() {
     <main className="cinematic-track" id="main-content">
       <section className="chapter chapter-opening" aria-label="StocksAI">
         <div className="opening-mark chapter-copy"><span className="opening-rule" /><p>A new perspective on market intelligence.</p></div>
+        <div className="opening-hero"><h1>The market never<br />stands still.</h1><p>Analyze price action, uncover market structure, and turn complex market data into actionable intelligence.</p><div className="opening-actions"><a className="glass-button primary-cta" href="/terminal.html">Explore the terminal <Arrow /></a><a className="terminal-link" href="#market-lab">Try interactive demo <Arrow /></a></div></div>
         <div className="opening-scroll"><span className="scroll-line" /><span>Scroll to explore</span></div>
-        <h1 className="visually-hidden">StocksAI. See beyond the market. Think ahead.</h1>
+        <h2 className="visually-hidden">See the market differently.</h2>
       </section>
 
       <section className="chapter chapter-bloom" aria-labelledby="bloom-title">
@@ -118,6 +121,11 @@ export default function App() {
         <footer className="site-footer"><Brand /><span>See the market differently.</span></footer>
       </section>
     </main>
+
+    <MarketLab />
+    <ProductStory />
+    <section className="product-finale" aria-labelledby="next-move-title"><h2 id="next-move-title">The next move<br />starts here.</h2><a className="glass-button primary-cta" href="/terminal.html">Launch StocksAI <Arrow /></a></section>
+    <footer className="product-footer"><Brand /><p>Market analysis for thoughtful decisions. Not financial advice.</p><a href="/terminal.html">Enter terminal <Arrow /></a></footer>
 
     <div className="scene-progress" aria-hidden="true"><span style={{ transform: `scaleY(${Math.max(0.03, progress)})` }} /></div>
     <span className="scene-loader" aria-hidden="true">STOCKSAI</span>
