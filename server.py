@@ -10,10 +10,14 @@ from zoneinfo import ZoneInfo
 from aiohttp import ClientSession, ClientTimeout
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse
+from dotenv import load_dotenv
+
+from ai_gateway import analyze_chart, gateway_models, gateway_status
 
 
 ROOT = Path(__file__).resolve().parent
-USER_AGENT = "StocksAI/1.0"
+load_dotenv(ROOT / ".env")
+USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 SYMBOL_RE = re.compile(r"[^A-Z0-9.-]")
 SYMBOL_CACHE = None
 
@@ -27,8 +31,10 @@ def yahoo_interval(interval):
         return {"range": "1d", "interval": "1m"}
     if interval in {"5m", "10m", "15m", "30m"}:
         return {"range": "5d", "interval": "1m"}
-    if interval == "1h":
+    if interval in {"1h", "4h"}:
         return {"range": "1mo", "interval": "5m"}
+    if interval == "1D":
+        return {"range": "6mo", "interval": "1d"}
     return {"range": "1d", "interval": "1m"}
 
 
@@ -329,6 +335,22 @@ def create_app():
     @app.get("/api/symbols")
     async def symbols(request: Request):
         return await handle_symbols(adapt_request(request))
+
+    @app.get("/api/ai/status")
+    async def ai_status():
+        return gateway_status()
+
+    @app.get("/api/ai/models")
+    async def ai_models(request: Request):
+        return await gateway_models(request)
+
+    @app.post("/api/ai/analyze")
+    async def ai_analyze(request: Request):
+        return await analyze_chart(request)
+
+    @app.get("/terminal")
+    async def terminal():
+        return FileResponse(ROOT / "terminal.html")
 
     @app.get("/")
     async def root(request: Request):
