@@ -1,40 +1,69 @@
-# StocksAI Market Desk
+# StocksAI Market Intelligence
 
-A professional single-page stock lookup web app for US ticker symbols. Search any listed US stock symbol, view the latest quote, intraday chart, snapshot stats, quick watchlist, auto-refreshing market data, replay, local price alerts, drawings, and AI-style structure notes.
+A cinematic market-intelligence homepage and a professional charting terminal for US stocks. Explore a Three.js market scene, test actual chart interactions in Market Lab, then move into the full terminal with Yahoo Finance data, six timeframes, indicators, drawings, replay, watchlists, local alerts, and optional AI analysis.
 
-## Run
+## Run locally
 
-Local Python server:
+Requirements: Node.js 20.18+ (Vite 8 requires 20.19+ or 22.12+) and Python 3.12+.
 
-```powershell
+Install the application dependencies:
+
+```bash
+npm install
+python -m pip install -r requirements.txt
+```
+
+Start the FastAPI backend on port 4185:
+
+```bash
+python -c "import os,uvicorn; os.environ['PORT']='4185'; import server; uvicorn.run(server.app,host='127.0.0.1',port=4185)"
+```
+
+Start the frontend in another terminal:
+
+```bash
+npm run dev
+```
+
+Open `http://localhost:4173` for the homepage or `http://localhost:4173/terminal.html` for the trading terminal. Vite proxies `/api` to the backend on port 4185. If port 4173 is already occupied, Vite selects the next available port and prints it in the terminal.
+
+## Production
+
+```bash
+npm run build
 python server.py
 ```
 
-Then open `http://localhost:4173`.
+The Python server serves `dist/` when a build exists. Open `http://localhost:4173` and `http://localhost:4173/terminal.html`. Build again after frontend changes.
 
-The older Windows PowerShell server still works locally:
+## Features
 
-From PowerShell:
+- Lazy-loaded Three.js cinematic scene with reduced-motion and WebGL fallbacks.
+- Interactive Market Lab with clearly labeled illustrative data and optional provider data.
+- Six timeframes: 1m, 5m, 10m, 15m, 30m, and 1H.
+- High-DPI candlesticks, volume, crosshair, cursor-centered zoom, panning, and keyboard chart controls.
+- EMA 9, EMA 21, VWAP, normalized comparison, and price padding.
+- Saved price levels, vertical markers, zones, trend lines, and text annotations.
+- Historical replay with play, pause, forward/back steps, speed, and timeline controls.
+- Watchlist quotes, local price alerts, and responsive/collapsible panels.
+- Deterministic technical analysis from the actual displayed candles.
+- Optional FreeLLMAPI model discovery, structured analysis, and routed-model/fallback metadata.
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ".\start-server.ps1" -FinImpulseToken "YOUR_FINIMPULSE_TOKEN"
+Market data comes from Yahoo Finance through the local Python backend, with optional FinImpulse summary enrichment. Do not treat polling or delayed provider data as a licensed real-time feed. Market Lab defaults to deterministic illustrative data and labels it explicitly.
+
+## Optional FreeLLMAPI provider
+
+Copy `.env.example` to `.env` and set `FREELLMAPI_API_KEY` using the unified key from your local FreeLLMAPI dashboard. See `docs/FREELLMAPI_INTEGRATION.md` for verified endpoints, routing modes, testing, and the optional separate Claude launcher. No API key is required for charts or local technical analysis.
+
+## Tests
+
+```bash
+npm test
+python -m unittest discover -s tests -p "test_*.py"
+npm run build
 ```
 
-Then open `http://localhost:4173`.
-
-Or double-click `run-app.bat`, paste your FinImpulse token, and keep that window open.
-
-## What is included
-
-- Smooth canvas candlesticks with cursor-centered zoom and fractional panning.
-- 1m, 5m, 10m, 15m, 30m, and 1h candle aggregation.
-- Incremental latest-candle updates from the summary feed plus periodic chart backfill.
-- EMA 9, EMA 21, VWAP, compare overlay, saved boxes, levels, trend lines, and notes.
-- Replay controls that reveal historical candles step by step.
-- Browser-local price alerts stored in `localStorage`.
-- Deterministic AI-style analysis for trend, VWAP, volume, range position, and saved zones.
-
-The app uses Yahoo Finance chart data through the local Python server, and can merge FinImpulse summary data when you provide a token. The Windows PowerShell server is kept for local compatibility. For production-grade TradingView-style realtime behavior, replace polling with a licensed market-data WebSocket feed behind your backend, then keep using the same incremental candle-update path in `app.js`.
+The JavaScript tests cover candle aggregation, EMA/VWAP calculations, reproducible illustrative data, and technical snapshots. Python tests cover structured AI responses, credential-safe status, and input validation. Browser verification uses the local Puppeteer development dependency and an installed Chrome browser.
 
 ## Multi-LLM predictor
 
