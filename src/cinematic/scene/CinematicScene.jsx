@@ -37,7 +37,7 @@ function ChromeStar({ sceneRef, reducedMotion }) {
   useEffect(() => () => geometry.dispose(), [geometry]);
   useFrame(({ clock }, delta) => {
     if (!group.current) return;
-    const progress = reducedMotion ? 0 : sceneRef.current;
+    const progress = reducedMotion ? 0.95 : sceneRef.current;
     const settle = smoothRange(progress, 0.57, 0.88);
     const targetZ = -14 * settle;
     group.current.position.z = targetZ;
@@ -141,7 +141,7 @@ function IntelligenceOrbit({ sceneRef, reducedMotion }) {
   const group = useRef();
   const materials = useRef([]);
   useFrame(({ clock }) => {
-    const progress = reducedMotion ? 0.95 : sceneRef.current;
+    const progress = reducedMotion ? 0.8 : sceneRef.current;
     materials.current.forEach(material => {
       if (material) material.opacity = smoothRange(progress, 0.6, 0.89) * 0.48;
     });
@@ -183,14 +183,15 @@ function Scene({ sceneRef, reducedMotion }) {
     camera.lookAt(target);
   }, [reducedMotion]);
   useFrame((_, delta) => {
+    const mobile = size.width / size.height < 0.85;
     if (reducedMotion) {
-      camera.position.set(0, 0.1, -7.1);
+      camera.position.set(0, 0.1, mobile ? -2.8 : -7.1);
       target.set(0, 0, -14);
     } else {
       const frame = sampleCamera(sceneRef.current);
       camera.position.x = THREE.MathUtils.damp(camera.position.x, frame.position[0], 5, delta);
       camera.position.y = THREE.MathUtils.damp(camera.position.y, frame.position[1], 5, delta);
-      camera.position.z = THREE.MathUtils.damp(camera.position.z, frame.position[2], 5, delta);
+      camera.position.z = THREE.MathUtils.damp(camera.position.z, frame.position[2] + (mobile ? 4.5 : 0), 5, delta);
       target.set(...frame.target);
     }
     camera.lookAt(target);
@@ -208,9 +209,9 @@ function Scene({ sceneRef, reducedMotion }) {
     <ParticleField sceneRef={sceneRef} reducedMotion={reducedMotion} />
     <NeuralLattice sceneRef={sceneRef} reducedMotion={reducedMotion} />
     <IntelligenceOrbit sceneRef={sceneRef} reducedMotion={reducedMotion} />
-    <EffectComposer multisampling={0} enableNormalPass={false}>
+    {!reducedMotion && <EffectComposer multisampling={0} enableNormalPass={false}>
       <Bloom mipmapBlur luminanceThreshold={1.05} luminanceSmoothing={0.24} intensity={0.68} radius={0.6} resolutionScale={0.75} />
-    </EffectComposer>
+    </EffectComposer>}
   </>;
 }
 
