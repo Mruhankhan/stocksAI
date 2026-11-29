@@ -4,5 +4,8 @@
 dist/
 build/
 *.log
-
-.env
+captures/
+__pycache__/
+*.pyc
+.tools/
+.hallmark/
