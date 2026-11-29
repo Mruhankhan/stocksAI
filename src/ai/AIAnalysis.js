@@ -126,16 +126,21 @@ export class AIAnalysis {
         signal: this.request.signal,
       });
       const data = await response.json();
-      if (!response.ok) throw new Error(data.error?.message || data.detail || `Analysis failed (${response.status})`);
+      if (!response.ok) {
+        const error = new Error(data.error?.message || data.detail || `Analysis failed (${response.status})`);
+        error.response = data.error;
+        throw error;
+      }
       this.renderResult(data);
       this.setStatus(`FreeLLMAPI · served by ${data.model}`);
     } catch (error) {
       if (error.name === 'AbortError') return;
       this.setStatus(error.message);
+      this.root.querySelector('#ai-response-meta').textContent = error.response?.routedModel ? `Requested ${error.response.requestedModel} · served by ${error.response.routedModel} · response validation failed` : '';
       const local = this.renderLocal();
       if (local) {
         this.renderResult(local, true);
-        this.root.querySelector('#ai-response-meta').textContent += ' · provider request failed; local observations shown separately';
+        this.root.querySelector('#ai-response-meta').textContent += `${error.response?.routedModel ? ' · ' : ''}provider request failed; local observations shown separately`;
       }
     } finally {
       button.disabled = false;
