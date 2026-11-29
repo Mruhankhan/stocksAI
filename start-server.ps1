@@ -2,7 +2,23 @@ param(
   [int]$Port = 4173,
   [string]$FinImpulseToken = $env:FINIMPULSE_TOKEN
 )
+# Load environment variables from .env
+$envFile = Join-Path $PSScriptRoot ".env"
 
+if (Test-Path $envFile) {
+    Get-Content $envFile | ForEach-Object {
+        if ($_ -match '^\s*([^#][^=]*)\s*=\s*(.*)\s*$') {
+            $name = $matches[1].Trim()
+            $value = $matches[2].Trim().Trim('"').Trim("'")
+            [Environment]::SetEnvironmentVariable($name, $value, "Process")
+        }
+    }
+}
+
+# Use the .env key if no command-line token was provided
+if (-not $FinImpulseToken) {
+    $FinImpulseToken = $env:FINIMPULSE_API_KEY
+}
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $listener = [System.Net.Sockets.TcpListener]::new([System.Net.IPAddress]::Loopback, $Port)
 $listener.Start()
