@@ -4,7 +4,7 @@ import { EquityChart, DrawdownChart } from '../components/Charts.jsx';
 
 export default function AnalysisScene({ result }) {
   return <section className="story-scene analysis-scene" id="analysis" aria-labelledby="analysis-title">
-    <SceneHeading number="04" eyebrow="Analyze the results" title="Look beyond the return.">A useful result is more than a number. Study risk, drawdown, trade history, and the market conditions that helped or challenged the strategy.</SceneHeading>
+    <SceneHeading eyebrow="Performance analytics" title="Look beyond the return.">A useful result is more than a number. Study risk, drawdown, trade history, and the market conditions that helped or challenged the strategy.</SceneHeading>
     <div className="analysis-workspace">
       <div className="analysis-curves"><EquityChart result={result} compare /><DrawdownChart result={result} /></div>
       <div className="analysis-insights">

@@ -3,9 +3,10 @@
   "configurations": [
     {
       "name": "stocksai",
+      "url": "http://127.0.0.1:4174",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev"],
-      "port": 4173
+      "runtimeArgs": ["run", "dev", "--", "--port", "4174", "--bypass-lock"],
+      "port": 4174
     }
   ]
 }
