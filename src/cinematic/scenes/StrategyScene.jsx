@@ -10,7 +10,7 @@ const steps = [
 
 export default function StrategyScene({ progress, onRun }) {
   return <section className="story-scene strategy-scene" id="strategy" aria-labelledby="strategy-title">
-    <SceneHeading number="02" eyebrow="Build a strategy" title="Give the idea a set of rules." align="right">A hypothesis becomes something you can examine. Define the market, the historical window, and the conditions that guide a trade.</SceneHeading>
+    <SceneHeading eyebrow="Strategy development" title="Turn a hypothesis into rules." align="right">Define the market, historical window, entry and exit conditions, costs, and position sizing. A clear idea becomes something you can examine.</SceneHeading>
     <div className="strategy-workbench" style={{ '--strategy-progress': progress }}>
       <div className="workbench-heading"><span>Illustrative strategy builder</span><span className="workbench-status">Research, not a live order</span></div>
       <ol className="strategy-steps">{steps.map((step, index) => <li key={step.number} className={progress > index / steps.length * 0.85 ? 'step-visible' : ''}>
