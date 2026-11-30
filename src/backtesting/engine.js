@@ -1,0 +1,207 @@
+import { calculateEma } from '../charts/math.js';
+import { calculateMetrics, dailyPeriodicEquity } from './metrics.js';
+
+const DEFAULTS = {
+  fast: 9,
+  slow: 21,
+  initialCapital: 10000,
+  feeBps: 5,
+  slippageBps: 2,
+  stopLoss: 0.08,
+  takeProfit: 0.16,
+  positionSize: 0.95,
+  annualization: 252,
+  riskFreeRate: 0,
+  confidenceLevel: 0.95,
+};
+
+function numberOption(value, name, { min = 0, max = Infinity, exclusive = false } = {}) {
+  if (typeof value !== 'number' || !Number.isFinite(value) || (exclusive ? value <= min : value < min) || value > max) {
+    throw new Error(`${name} must be a finite number ${exclusive ? 'greater than' : 'at least'} ${min}${Number.isFinite(max) ? ` and at most ${max}` : ''}.`);
+  }
+  return value;
+}
+
+function validateCandles(candles, slow) {
+  if (!Array.isArray(candles) || candles.length < slow + 2) {
+    throw new Error(`At least ${slow + 2} candles are required for this strategy.`);
+  }
+  let previousTime = -Infinity;
+  for (const candle of candles) {
+    for (const field of ['time', 'open', 'high', 'low', 'close']) {
+      if (!Number.isFinite(candle[field])) throw new Error(`Every candle needs a finite ${field}.`);
+    }
+    if (candle.time <= previousTime) throw new Error('Candles must have strictly increasing timestamps.');
+    if (candle.open <= 0 || candle.high <= 0 || candle.low <= 0 || candle.close <= 0) {
+      throw new Error('Candle prices must be greater than zero.');
+    }
+    if (candle.high < Math.max(candle.open, candle.close) || candle.low > Math.min(candle.open, candle.close) || candle.high < candle.low) {
+      throw new Error('Candle high/low values must contain the open and close.');
+    }
+    previousTime = candle.time;
+  }
+}
+
+function signalAt(fastEma, slowEma, index) {
+  if (index < 1) return 0;
+  const previousDifference = fastEma[index - 1].value - slowEma[index - 1].value;
+  const difference = fastEma[index].value - slowEma[index].value;
+  if (previousDifference <= 0 && difference > 0) return 1;
+  if (previousDifference >= 0 && difference < 0) return -1;
+  return 0;
+}
+
+/**
+ * Long-only EMA crossover. Close signals execute at the next candle's open.
+ * Protective exits use only candles after entry; if both are touched and the
+ * ordering is unknowable, the stop is selected conservatively.
+ */
+export function runEmaCrossoverBacktest(candles, options = {}) {
+  const settings = { ...DEFAULTS, ...options };
+  const { fast, slow, initialCapital, positionSize, annualization, riskFreeRate, confidenceLevel } = settings;
+  if (!Number.isInteger(fast) || fast < 1 || !Number.isInteger(slow) || slow < 2 || fast >= slow) {
+    throw new Error('EMA periods must be positive integers with fast < slow.');
+  }
+  numberOption(initialCapital, 'initialCapital', { exclusive: true });
+  numberOption(positionSize, 'positionSize', { min: 0, max: 1, exclusive: true });
+  const feeRate = numberOption(settings.feeBps, 'feeBps', { max: 9999 }) / 10000;
+  const slippageRate = numberOption(settings.slippageBps, 'slippageBps', { max: 9999 }) / 10000;
+  const stopLoss = settings.stopLoss === null ? null : numberOption(settings.stopLoss, 'stopLoss', { max: 1, exclusive: true });
+  const takeProfit = settings.takeProfit === null ? null : numberOption(settings.takeProfit, 'takeProfit', { exclusive: true });
+  numberOption(annualization, 'annualization', { exclusive: true });
+  numberOption(riskFreeRate, 'riskFreeRate', { min: -0.99 });
+  numberOption(confidenceLevel, 'confidenceLevel', { max: 1, exclusive: true });
+  if (confidenceLevel === 1) throw new Error('confidenceLevel must be less than 1.');
+  const riskPerTrade = settings.riskPerTrade ?? (stopLoss ?? 1) * positionSize;
+  numberOption(riskPerTrade, 'riskPerTrade', { max: 1, exclusive: true });
+  validateCandles(candles, slow);
+
+  const fastEma = calculateEma(candles, fast);
+  const slowEma = calculateEma(candles, slow);
+  const trades = [];
+  const equity = [];
+  const benchmarkEquity = [];
+  let cash = initialCapital;
+  let position = null;
+  let exposedCandles = 0;
+
+  const closePosition = (index, rawPrice, reason) => {
+    const exitPrice = rawPrice * (1 - slippageRate);
+    const grossProceeds = position.quantity * exitPrice;
+    const exitFee = grossProceeds * feeRate;
+    const entryCost = position.entryNotional + position.entryFee;
+    const netPnl = grossProceeds - exitFee - entryCost;
+    cash += grossProceeds - exitFee;
+    const trade = {
+      entryIndex: position.entryIndex,
+      entryTime: position.entryTime,
+      entryPrice: position.entryPrice,
+      entrySignalIndex: position.signalIndex,
+      exitIndex: index,
+      exitTime: candles[index].time,
+      exitPrice,
+      exitSignalIndex: reason === 'crossover' ? index - 1 : null,
+      exitReason: reason,
+      quantity: position.quantity,
+      entryNotional: position.entryNotional,
+      entryFee: position.entryFee,
+      exitNotional: grossProceeds,
+      exitFee,
+      fees: position.entryFee + exitFee,
+      grossPnl: grossProceeds - position.entryNotional,
+      netPnl,
+      return: netPnl / entryCost,
+      barsHeld: index - position.entryIndex,
+    };
+    trades.push(trade);
+    position = null;
+    return trade;
+  };
+
+  for (let index = 0; index < candles.length; index += 1) {
+    const candle = candles[index];
+    const hadPosition = position !== null;
+
+    if (position) {
+      const stopPrice = position.entryPrice * (1 - stopLoss);
+      const targetPrice = takeProfit === null ? Infinity : position.entryPrice * (1 + takeProfit);
+      const signal = signalAt(fastEma, slowEma, index - 1);
+      if (stopLoss !== null && candle.open <= stopPrice) {
+        closePosition(index, candle.open, 'stop-loss-gap');
+      } else if (candle.open >= targetPrice) {
+        closePosition(index, candle.open, 'take-profit-gap');
+      } else if (signal === -1) {
+        closePosition(index, candle.open, 'crossover');
+      } else if (stopLoss !== null && candle.low <= stopPrice) {
+        closePosition(index, stopPrice, 'stop-loss');
+      } else if (candle.high >= targetPrice) {
+        closePosition(index, targetPrice, 'take-profit');
+      }
+    }
+
+    if (!position && index > 0 && signalAt(fastEma, slowEma, index - 1) === 1) {
+      const entryPrice = candle.open * (1 + slippageRate);
+      const quantity = cash * positionSize / (entryPrice * (1 + feeRate));
+      const entryNotional = quantity * entryPrice;
+      const entryFee = entryNotional * feeRate;
+      cash -= entryNotional + entryFee;
+      position = {
+        entryIndex: index,
+        entryTime: candle.time,
+        entryPrice,
+        signalIndex: index - 1,
+        quantity,
+        entryNotional,
+        entryFee,
+      };
+    }
+
+    if (hadPosition || position) exposedCandles += 1;
+    equity.push({
+      index,
+      time: candle.time,
+      value: cash + (position ? position.quantity * candle.close : 0),
+      cash,
+      positionValue: position ? position.quantity * candle.close : 0,
+    });
+    benchmarkEquity.push({ index, time: candle.time, value: initialCapital * candle.close / candles[0].close });
+  }
+
+  if (position) closePosition(candles.length - 1, candles.at(-1).close, 'end-of-data');
+  const finalPoint = equity.at(-1);
+  finalPoint.value = cash;
+  finalPoint.cash = cash;
+  finalPoint.positionValue = 0;
+  const dailyEquity = dailyPeriodicEquity(equity, initialCapital);
+  const metrics = calculateMetrics({
+    equity,
+    dailyEquity,
+    trades,
+    initialCapital,
+    startTime: candles[0].time,
+    endTime: candles.at(-1).time,
+    exposure: exposedCandles / candles.length,
+    annualization,
+    riskFreeRate,
+    confidenceLevel,
+    riskPerTrade,
+  });
+
+  return {
+    ...metrics,
+    trades,
+    equity,
+    dailyEquity,
+    benchmarkEquity,
+    benchmarkReturn: candles.at(-1).close / candles[0].close - 1,
+    settings: { ...settings, riskPerTrade },
+    hasTrades: trades.length > 0,
+    dataMode: 'unspecified',
+    executionModel: 'close-signal/next-open; conservative intrabar protective exits; final close liquidation',
+    warnings: trades.some(trade => trade.exitReason === 'end-of-data')
+      ? ['The final open position was liquidated at the last close for accounting; this is not a strategy-generated exit.']
+      : [],
+  };
+}
+
+export const runBacktest = runEmaCrossoverBacktest;
