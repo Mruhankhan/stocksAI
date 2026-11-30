@@ -18,7 +18,7 @@ export async function fetchMarketChart(symbol, interval, signal) {
     close: quote.close?.[index],
     volume: quote.volume?.[index] || 0,
   })).filter(candle => ['time', 'open', 'high', 'low', 'close'].every(key => Number.isFinite(candle[key])));
-  return aggregateCandles(candles, interval);
+  return Object.assign(aggregateCandles(candles, interval), { providerMeta: data.providerMeta || null });
 }
 
 export function createIllustrativeCandles(symbol = 'NVDA', interval = '15m', count = 96) {
