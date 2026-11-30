@@ -13,6 +13,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from dotenv import load_dotenv
 
 from ai_gateway import analyze_chart, gateway_models, gateway_status
+from providers.base import ProviderError
+from providers.manager import ProviderManager
 
 
 ROOT = Path(__file__).resolve().parent
@@ -232,30 +234,67 @@ async def handle_chart(request):
     symbol = clean_symbol(request.query.get("symbol"))
     interval = request.query.get("interval", "1m")
     try:
-        return JSONResponse(await yahoo_chart(request.app, symbol, interval))
-    except Exception:
-        raise HTTPException(status_code=502, detail=f"Could not fetch chart data for {symbol}.")
+        manager = request.app.setdefault("market", ProviderManager(request.app))
+        envelope = await manager.chart(symbol, interval)
+        payload = envelope["data"]
+        if request.query.get("format") == "normalized":
+            return JSONResponse(envelope)
+        result = {
+            "meta": {
+                "currency": payload.get("summary", {}).get("currency", "USD"),
+                "symbol": symbol,
+                "fullExchangeName": payload.get("summary", {}).get("full_exchange_name"),
+                "regularMarketPrice": payload.get("summary", {}).get("current_price"),
+                "regularMarketTime": payload.get("summary", {}).get("regular_market_time"),
+                "marketState": payload.get("summary", {}).get("market_state"),
+                "longName": payload.get("summary", {}).get("display_name"),
+                "exchangeName": payload.get("summary", {}).get("full_exchange_name"),
+                "previousClose": payload.get("summary", {}).get("previous_close"),
+            },
+            "timestamp": [candle["time"] for candle in payload["candles"]],
+            "indicators": {
+                "quote": [{
+                    key: [candle[key] for candle in payload["candles"]]
+                    for key in ("open", "high", "low", "close", "volume")
+                }]
+            },
+        }
+        return JSONResponse({"chart": {"result": [result], "error": None}, "providerMeta": envelope["meta"]})
+    except ProviderError as error:
+        raise HTTPException(status_code=error.status, detail=f"Market data for {symbol} is unavailable. Check the backend and provider connectivity.")
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail=f"Provider returned invalid data for {symbol}: {error}")
 
 
 async def handle_summary(request):
     symbol = clean_symbol(request.query.get("symbol"))
     try:
-        summary = chart_to_summary(symbol, await yahoo_chart(request.app, symbol, "1m"))
-        try:
-            fin = await finimpulse_summary(request.app, symbol)
-            if fin:
-                summary = merge_finimpulse_summary(summary, fin)
-        except Exception:
-            pass
-        return JSONResponse(summary)
-    except Exception:
-        try:
-            fin = await finimpulse_summary(request.app, symbol)
-            if fin:
-                return JSONResponse(fin)
-        except Exception:
-            pass
-        raise HTTPException(status_code=502, detail=f"Could not fetch summary for {symbol}.")
+        manager = request.app.setdefault("market", ProviderManager(request.app))
+        envelope = await manager.chart(symbol, "1D")
+        summary = envelope["data"].get("summary")
+        if not summary:
+            candles = envelope["data"]["candles"]
+            latest = candles[-1]
+            previous = candles[-2] if len(candles) > 1 else latest
+            summary = {
+                "symbol": symbol,
+                "display_name": symbol,
+                "current_price": latest["close"],
+                "regular_market_price": latest["close"],
+                "previous_close": previous["close"],
+                "regular_market_previous_close": previous["close"],
+                "regular_market_open": latest["open"],
+                "regular_market_day_high": latest["high"],
+                "regular_market_day_low": latest["low"],
+                "regular_market_volume": latest["volume"],
+                "full_exchange_name": "Historical provider",
+                "market_state": "CLOSED",
+            }
+        return JSONResponse({"result": summary, "providerMeta": envelope["meta"]})
+    except ProviderError as error:
+        raise HTTPException(status_code=error.status, detail=f"Summary for {symbol} is unavailable. Check the backend and provider connectivity.")
+    except ValueError as error:
+        raise HTTPException(status_code=502, detail=f"Provider returned invalid summary for {symbol}: {error}")
 
 
 async def handle_symbols(request):
