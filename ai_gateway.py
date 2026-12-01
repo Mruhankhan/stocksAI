@@ -26,16 +26,34 @@ def gateway_config():
     )
 
 
+def configured_models():
+    """Routing aliases plus optional pinned models from the environment.
+
+    FREELLMAPI_DEFAULT_MODEL / FREELLMAPI_FAST_MODEL let the operator pin a
+    preferred concrete model without code changes. Invalid values are ignored,
+    never trusted blindly.
+    """
+    models = {"auto", "auto:fast"}
+    for name in ("FREELLMAPI_DEFAULT_MODEL", "FREELLMAPI_FAST_MODEL"):
+        value = os.getenv(name, "").strip()
+        if value and MODEL_PATTERN.match(value):
+            models.add(value)
+    return models
+
+
 def gateway_status():
     base_url, key = gateway_config()
     parsed = urlparse(base_url)
     local = parsed.hostname in {"127.0.0.1", "localhost", "::1"} and parsed.scheme == "http"
+    default_model = os.getenv("FREELLMAPI_DEFAULT_MODEL", "").strip()
+    if not MODEL_PATTERN.match(default_model):
+        default_model = "auto"
     return {
         "provider": "freellmapi",
         "configured": bool(key),
         "localOnly": local,
         "modes": ROUTING_MODES,
-        "defaultModel": "auto",
+        "defaultModel": default_model,
         "capabilities": {
             "textAnalysis": True,
             "vision": "Only when the selected model and upstream provider support image input",
