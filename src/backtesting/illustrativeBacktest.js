@@ -1,4 +1,5 @@
-import { calculateEma, seededRandom } from '../charts/math.js';
+import { seededRandom } from '../charts/math.js';
+import { runEmaCrossoverBacktest } from './engine.js';
 
 export function createBacktestCandles(count = 120) {
   const random = seededRandom(20261129);
@@ -21,60 +22,26 @@ export function createBacktestCandles(count = 120) {
   });
 }
 
-export function runIllustrativeBacktest(candles, { fast = 9, slow = 21, initialCapital = 10000 } = {}) {
-  if (candles.length <= slow || fast >= slow || initialCapital <= 0) throw new Error('Not enough candles for this strategy.');
-  const fastEma = calculateEma(candles, fast);
-  const slowEma = calculateEma(candles, slow);
-  const trades = [];
-  const equity = [{ index: 0, value: initialCapital }];
-  let position = null;
-  let cash = initialCapital;
-  let peak = initialCapital;
-  let maxDrawdown = 0;
-  const returns = [];
-
-  for (let index = slow; index < candles.length; index += 1) {
-    const price = candles[index].close;
-    const crossedUp = fastEma[index - 1].value <= slowEma[index - 1].value && fastEma[index].value > slowEma[index].value;
-    const crossedDown = fastEma[index - 1].value >= slowEma[index - 1].value && fastEma[index].value < slowEma[index].value;
-    if (!position && crossedUp) {
-      position = { entryIndex: index, entryPrice: price, entryTime: candles[index].time };
-    } else if (position && crossedDown) {
-      const trade = { ...position, exitIndex: index, exitPrice: price, exitTime: candles[index].time, return: price / position.entryPrice - 1 };
-      cash *= 1 + trade.return;
-      trades.push(trade);
-      returns.push(trade.return);
-      position = null;
-    }
-    const value = position ? cash * (price / position.entryPrice) : cash;
-    peak = Math.max(peak, value);
-    maxDrawdown = Math.max(maxDrawdown, (peak - value) / peak);
-    equity.push({ index, value });
-  }
-  if (position) {
-    const index = candles.length - 1;
-    const price = candles[index].close;
-    const trade = { ...position, exitIndex: index, exitPrice: price, exitTime: candles[index].time, return: price / position.entryPrice - 1 };
-    cash *= 1 + trade.return;
-    trades.push(trade);
-    returns.push(trade.return);
-    equity[equity.length - 1].value = cash;
-  }
-  const mean = returns.length ? returns.reduce((sum, value) => sum + value, 0) / returns.length : 0;
-  const deviation = returns.length > 1 ? Math.sqrt(returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (returns.length - 1)) : 0;
-  const sharpe = deviation ? (mean / deviation) * Math.sqrt(Math.max(1, Math.round(252 / (candles.length / trades.length || 1)))) : 0;
-  return {
-    initialCapital,
-    finalCapital: cash,
-    totalReturn: cash / initialCapital - 1,
-    winRate: trades.length ? trades.filter(trade => trade.return > 0).length / trades.length : 0,
-    maxDrawdown,
-    sharpe,
-    totalTrades: trades.length,
-    trades,
-    equity,
-    benchmarkReturn: candles.at(-1).close / candles[0].close - 1,
-  };
+/**
+ * Compatibility wrapper for the cinematic homepage and research workbench.
+ *
+ * The visible story runs the same quantitative engine as the research path
+ * (`runEmaCrossoverBacktest`): signals are evaluated at candle close, entries
+ * and crossover exits fill at the next candle's open, protective stops and
+ * targets fill intrabar with conservative stop-before-target ordering, and
+ * fees plus slippage are applied to every fill. All options are forwarded, so
+ * workbench parameters (fees, slippage, stop-loss, take-profit, position
+ * size) change real results instead of being ignored.
+ *
+ * The result shape stays compatible with the existing consumers in
+ * Charts.jsx, BacktestScene.jsx, AnalysisScene.jsx and ResearchWorkbench.jsx:
+ * every trade carries entryIndex/entryTime/entryPrice/exitIndex/exitTime/
+ * exitPrice/return, and the top level keeps initialCapital, finalCapital,
+ * totalReturn, winRate, maxDrawdown, sharpe, totalTrades, equity and
+ * benchmarkReturn.
+ */
+export function runIllustrativeBacktest(candles, options = {}) {
+  return runEmaCrossoverBacktest(candles, options);
 }
 
 export const illustrativeBacktest = runIllustrativeBacktest(createBacktestCandles());

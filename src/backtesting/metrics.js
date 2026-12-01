@@ -55,7 +55,8 @@ export function calculateDrawdown(equity, initialCapital) {
 export function historicalTailRisk(returns, confidenceLevel = 0.95) {
   if (!returns.length) return { valueAtRisk: 0, conditionalValueAtRisk: 0 };
   const sorted = [...returns].sort((a, b) => a - b);
-  const index = Math.max(0, Math.ceil((1 - confidenceLevel) * sorted.length) - 1);
+  // Epsilon keeps exact ranks like (1-0.95)*20 === 1 from floating one sample deeper.
+  const index = Math.max(0, Math.ceil((1 - confidenceLevel) * sorted.length - 1e-9) - 1);
   const quantile = sorted[index];
   const tail = sorted.slice(0, index + 1);
   return { valueAtRisk: -quantile, conditionalValueAtRisk: -mean(tail) };
