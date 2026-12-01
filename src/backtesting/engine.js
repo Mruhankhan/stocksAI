@@ -13,6 +13,7 @@ const DEFAULTS = {
   annualization: 252,
   riskFreeRate: 0,
   confidenceLevel: 0.95,
+  dataMode: 'unspecified',
 };
 
 function numberOption(value, name, { min = 0, max = Infinity, exclusive = false } = {}) {

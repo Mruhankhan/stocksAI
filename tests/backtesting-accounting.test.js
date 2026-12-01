@@ -90,11 +90,18 @@ test('flat candles never trade and null metrics stay null', () => {
   assert.equal(result.hasTrades, false);
   assert.equal(result.winRate, null);
   assert.equal(result.profitFactor, null);
+  assert.equal(result.expectancy, null);
+  assert.equal(result.expectancyReturn, null);
+  assert.equal(result.averageWin, null);
+  assert.equal(result.averageLoss, null);
   assert.equal(result.sharpe, null);
   assert.equal(result.sortino, null);
   assert.equal(result.maxDrawdown, 0);
+  assert.equal(result.maxDollarDrawdown, 0);
+  assert.equal(result.recoveryFactor, null);
   assert.equal(result.totalReturn, 0);
   assert.equal(result.exposure, 0);
+  assert.equal(result.dataMode, 'unspecified');
   assert.deepEqual(result.warnings, []);
   closeTo(result.finalCapital, 10000, 1e-9, 'capital preserved');
 });
@@ -125,12 +132,30 @@ test('invalid options and candles are rejected with clear errors', () => {
   const invalidRange = trendCandles();
   invalidRange[10].high = invalidRange[10].open - 1;
   assert.throws(() => runEmaCrossoverBacktest(invalidRange, base), /contain the open and close/);
+  assert.throws(() => runEmaCrossoverBacktest(candles, { ...base, dataMode: 'real-deal' }), /dataMode must be one of/);
+});
+
+test('dataMode labels the result and the wrapper always reports synthetic', () => {
+  const candles = trendCandles();
+  assert.equal(runEmaCrossoverBacktest(candles, { fast: 3, slow: 5, dataMode: 'historical' }).dataMode, 'historical');
+  assert.equal(runEmaCrossoverBacktest(candles, { fast: 3, slow: 5, dataMode: 'simulated' }).dataMode, 'simulated');
+  assert.equal(runIllustrativeBacktest(createBacktestCandles()).dataMode, 'synthetic');
+  assert.equal(runIllustrativeBacktest(createBacktestCandles(), { dataMode: 'unspecified' }).dataMode, 'unspecified');
+});
+
+test('calendar gaps wider than three times the median spacing are reported, not errored', () => {
+  const candles = trendCandles();
+  const spaced = candles.map((c, index) => index >= 30 ? { ...c, time: daily(index + 20) } : c);
+  const result = runEmaCrossoverBacktest(spaced, { fast: 3, slow: 5 });
+  assert.equal(result.warnings.length, 1);
+  assert.match(result.warnings[0], /timestamp gap/);
+  assert.equal(runEmaCrossoverBacktest(candles, { fast: 3, slow: 5 }).warnings.length, 0);
 });
 
 test('wrapper keeps the legacy result contract for the cinematic frontend', () => {
   const candles = createBacktestCandles();
   const result = runIllustrativeBacktest(candles);
-  for (const key of ['initialCapital', 'finalCapital', 'totalReturn', 'winRate', 'maxDrawdown', 'sharpe', 'totalTrades', 'trades', 'equity', 'benchmarkReturn', 'cagr', 'sortino', 'profitFactor', 'expectancyReturn', 'volatility', 'exposure', 'valueAtRisk', 'conditionalValueAtRisk', 'maxConsecutiveLosses']) {
+  for (const key of ['initialCapital', 'finalCapital', 'totalReturn', 'winRate', 'maxDrawdown', 'sharpe', 'totalTrades', 'trades', 'equity', 'benchmarkReturn', 'cagr', 'sortino', 'profitFactor', 'expectancyReturn', 'volatility', 'exposure', 'valueAtRisk', 'conditionalValueAtRisk', 'maxConsecutiveLosses', 'recoveryFactor', 'maxDollarDrawdown']) {
     assert.ok(key in result, `missing ${key}`);
   }
   assert.ok(result.hasTrades, 'deterministic example should trade');
