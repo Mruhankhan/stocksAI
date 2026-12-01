@@ -44,6 +44,20 @@ function validateCandles(candles, slow) {
   }
 }
 
+/** Data-integrity label so synthetic output can never pass as historical evidence. */
+const DATA_MODES = ['historical', 'synthetic', 'simulated', 'unspecified'];
+
+/** Report calendar gaps wider than three times the median spacing as a warning. */
+function candleGapWarnings(candles) {
+  if (candles.length < 3) return [];
+  const spacings = [];
+  for (let index = 1; index < candles.length; index += 1) spacings.push(candles[index].time - candles[index - 1].time);
+  const sorted = [...spacings].sort((a, b) => a - b);
+  const median = sorted[Math.floor(sorted.length / 2)];
+  const gaps = spacings.filter(spacing => spacing > median * 3).length;
+  return gaps ? [`${gaps} timestamp gap${gaps === 1 ? '' : 's'} exceed three times the median candle spacing; results skip those periods.`] : [];
+}
+
 function signalAt(fastEma, slowEma, index) {
   if (index < 1) return 0;
   const previousDifference = fastEma[index - 1].value - slowEma[index - 1].value;
@@ -54,9 +68,31 @@ function signalAt(fastEma, slowEma, index) {
 }
 
 /**
- * Long-only EMA crossover. Close signals execute at the next candle's open.
- * Protective exits use only candles after entry; if both are touched and the
- * ordering is unknowable, the stop is selected conservatively.
+ * Long-only EMA crossover backtest.
+ *
+ * Execution assumptions (all verified by tests/backtesting*.test.js):
+ * - Signals are computed from candle closes only and execute at the NEXT
+ *   candle's open, so no signal ever uses data after its fill.
+ * - Entry and crossover exits fill at the next open with slippage against the
+ *   trade; protective stops and targets fill intrabar at their level plus
+ *   slippage against the trade.
+ * - A gap through a protective level fills at the candle open (worse price),
+ *   never retroactively at the level.
+ * - If one candle touches both the stop and the target, the stop fills first
+ *   (conservative, ordering unknowable from OHLC alone).
+ * - Protective exits can fill on the entry candle; a candle that produced an
+ *   exit cannot also produce an entry at its open.
+ * - Fractional shares: quantity = reserved cash / (price with slippage), fees
+ *   charged as basis points on both notional sides, cash constraints hold by
+ *   construction (never negative).
+ * - Sessions: the engine runs on the candles given (daily bars assumed for
+ *   annualization=252; pass a matching annualization for intraday bars).
+ *   Calendar gaps such as weekends and holidays are detected and reported as
+ *   warnings, not errors.
+ * - Candles must be split/dividend-adjusted OHLCV; the engine does not model
+ *   corporate actions itself.
+ * - `dataMode` labels the result: 'historical', 'synthetic', 'simulated', or
+ *   'unspecified'. Never present synthetic output as historical evidence.
  */
 export function runEmaCrossoverBacktest(candles, options = {}) {
   const settings = { ...DEFAULTS, ...options };
@@ -77,6 +113,9 @@ export function runEmaCrossoverBacktest(candles, options = {}) {
   numberOption(confidenceLevel, 'confidenceLevel', { max: 1, exclusive: true });
   const riskPerTrade = settings.riskPerTrade ?? (stopLoss ?? 1) * positionSize;
   numberOption(riskPerTrade, 'riskPerTrade', { max: 1, exclusive: true });
+  if (!DATA_MODES.includes(settings.dataMode)) {
+    throw new Error(`dataMode must be one of: ${DATA_MODES.join(', ')}.`);
+  }
   validateCandles(candles, slow);
 
   const fastEma = calculateEma(candles, fast);
@@ -210,11 +249,14 @@ export function runEmaCrossoverBacktest(candles, options = {}) {
     benchmarkReturn: candles.at(-1).close / candles[0].close - 1,
     settings: { ...settings, riskPerTrade },
     hasTrades: trades.length > 0,
-    dataMode: 'unspecified',
+    dataMode: settings.dataMode,
     executionModel: 'close-signal/next-open; protective exits may fill on the entry candle; no same-candle re-entry after an exit; conservative stop-before-target ordering; final close liquidation',
-    warnings: trades.some(trade => trade.exitReason === 'end-of-data')
-      ? ['The final open position was liquidated at the last close for accounting; this is not a strategy-generated exit.']
-      : [],
+    warnings: [
+      ...candleGapWarnings(candles),
+      ...(trades.some(trade => trade.exitReason === 'end-of-data')
+        ? ['The final open position was liquidated at the last close for accounting; this is not a strategy-generated exit.']
+        : []),
+    ],
   };
 }
 

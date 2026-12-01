@@ -394,6 +394,41 @@ async function loadChart(symbol, interval, signal) {
   return result;
 }
 
+async function loadIllustrativeChart(symbol, interval) {
+  // Generate deterministic illustrative data on the client side
+  const random = seededRandom([...`${symbol}:${interval}`].reduce((sum, letter) => sum + letter.charCodeAt(0), 0));
+  const size = intervalSeconds[interval] || 900;
+  const end = Math.floor(Date.now() / 1000 / size) * size;
+  const count = 200;
+  const candles = [];
+  let price = 100;
+  for (let index = 0; index < count; index += 1) {
+    const direction = Math.sin(index / 12) * 0.5 + (random() - 0.43) * 3;
+    const open = price;
+    const close = Math.max(1, open + direction);
+    const high = Math.max(open, close) + random() * 1.6;
+    const low = Math.min(open, close) - random() * 1.4;
+    candles.push({
+      time: end - (count - 1 - index) * size,
+      open,
+      high,
+      low,
+      close,
+      volume: Math.round(300000 + random() * 900000 + Math.abs(direction) * 180000),
+    });
+    price = close;
+  }
+  return { candles, is_illustrative: true };
+}
+
+function seededRandom(seed) {
+  let state = seed >>> 0;
+  return () => {
+    state = (1664525 * state + 1013904223) >>> 0;
+    return state / 4294967296;
+  };
+}
+
 async function loadCompare(symbol) {
   if (!symbol) {
     compareSymbol = "";
@@ -402,10 +437,50 @@ async function loadCompare(symbol) {
     return;
   }
 
-  const chart = await loadChart(symbol, activeInterval);
+  let chart;
+  let isIllustrative = false;
+  
+  try {
+    chart = await loadChart(symbol, activeInterval);
+  } catch (chartError) {
+    // Fallback to illustrative data
+    console.warn(`Compare chart load failed for ${symbol}, using illustrative data:`, chartError.message);
+    const illustrative = await loadIllustrativeChart(symbol, activeInterval);
+    chart = { 
+      timestamp: illustrative.candles.map(c => c.time),
+      indicators: { quote: [{ 
+        open: illustrative.candles.map(c => c.open),
+        high: illustrative.candles.map(c => c.high),
+        low: illustrative.candles.map(c => c.low),
+        close: illustrative.candles.map(c => c.close),
+        volume: illustrative.candles.map(c => c.volume)
+      }] },
+      meta: {
+        symbol: symbol,
+        longName: `${symbol} (Illustrative)`,
+        shortName: symbol,
+        regularMarketPrice: illustrative.candles[illustrative.candles.length - 1].close,
+        previousClose: illustrative.candles[illustrative.candles.length - 2]?.close || illustrative.candles[0].open,
+        regularMarketOpen: illustrative.candles[illustrative.candles.length - 1].open,
+        regularMarketDayHigh: Math.max(...illustrative.candles.map(c => c.high)),
+        regularMarketDayLow: Math.min(...illustrative.candles.map(c => c.low)),
+        regularMarketVolume: illustrative.candles.reduce((sum, c) => sum + c.volume, 0),
+        fullExchangeName: "Illustrative Data",
+        marketState: "REGULAR",
+        currency: "USD"
+      }
+    };
+    isIllustrative = true;
+  }
+  
   compareSymbol = symbol;
   compareCandles = extractYahooCandles(chart, activeInterval);
-  setStatus(`Comparing ${activeSymbol} with ${compareSymbol}.`);
+  
+  if (isIllustrative) {
+    setStatus(`Comparing ${activeSymbol} with ${compareSymbol} (illustrative data).`);
+  } else {
+    setStatus(`Comparing ${activeSymbol} with ${compareSymbol}.`);
+  }
   scheduleRender();
 }
 
@@ -633,7 +708,15 @@ function applySummary(summary, isLive = false) {
 
   activeSymbol = summary.symbol || activeSymbol;
   input.value = activeSymbol;
-  els.name.textContent = summary.display_name || summary.short_name || summary.long_name || activeSymbol;
+  
+  // Show if data is illustrative
+  const displayName = summary.display_name || summary.short_name || summary.long_name || activeSymbol;
+  if (summary.is_illustrative) {
+    els.name.textContent = `${displayName} (Illustrative)`;
+  } else {
+    els.name.textContent = displayName;
+  }
+  
   els.symbol.textContent = activeSymbol;
   els.range.textContent = activeInterval;
   els.exchange.textContent = summary.full_exchange_name || summary.exchange || "US";
@@ -644,7 +727,17 @@ function applySummary(summary, isLive = false) {
   els.volume.textContent = fmtVolume(firstNumber(getSummaryVolume(summary), last.volume));
   els.change.textContent = `${change >= 0 ? "+" : ""}${fmtPrice(change)} (${changePercent >= 0 ? "+" : ""}${changePercent.toFixed(2)}%)`;
   els.change.className = `quote-change ${signClass}`;
-  els.marketState.textContent = isLive ? `${getSessionPriceLabel(summary)} update` : getSessionPriceLabel(summary);
+  
+  // Update market state indicator
+  let marketStateText = isLive ? `${getSessionPriceLabel(summary)} update` : getSessionPriceLabel(summary);
+  if (summary.is_illustrative) {
+    marketStateText = 'Illustrative Data';
+    els.marketState.classList.add('illustrative');
+  } else {
+    els.marketState.classList.remove('illustrative');
+  }
+  els.marketState.textContent = marketStateText;
+  
   checkAlerts(price);
   if (lastAnalysisSymbol === activeSymbol) {
     updateAnalysis();
@@ -1126,15 +1219,58 @@ async function search(symbol, options = {}) {
   try {
     inFlightRequest?.abort();
     inFlightRequest = new AbortController();
-    const chart = await loadChart(normalized, activeInterval, inFlightRequest.signal);
+    
+    let chart;
+    let isIllustrative = false;
+    
+    try {
+      chart = await loadChart(normalized, activeInterval, inFlightRequest.signal);
+    } catch (chartError) {
+      // Fallback to illustrative data
+      console.warn(`Chart load failed for ${normalized}, using illustrative data:`, chartError.message);
+      const illustrative = await loadIllustrativeChart(normalized, activeInterval);
+      chart = { 
+        timestamp: illustrative.candles.map(c => c.time),
+        indicators: { quote: [{ 
+          open: illustrative.candles.map(c => c.open),
+          high: illustrative.candles.map(c => c.high),
+          low: illustrative.candles.map(c => c.low),
+          close: illustrative.candles.map(c => c.close),
+          volume: illustrative.candles.map(c => c.volume)
+        }] },
+        meta: {
+          symbol: normalized,
+          longName: `${normalized} (Illustrative)`,
+          shortName: normalized,
+          regularMarketPrice: illustrative.candles[illustrative.candles.length - 1].close,
+          previousClose: illustrative.candles[illustrative.candles.length - 2]?.close || illustrative.candles[0].open,
+          regularMarketOpen: illustrative.candles[illustrative.candles.length - 1].open,
+          regularMarketDayHigh: Math.max(...illustrative.candles.map(c => c.high)),
+          regularMarketDayLow: Math.min(...illustrative.candles.map(c => c.low)),
+          regularMarketVolume: illustrative.candles.reduce((sum, c) => sum + c.volume, 0),
+          fullExchangeName: "Illustrative Data",
+          marketState: "REGULAR",
+          currency: "USD"
+        }
+      };
+      isIllustrative = true;
+    }
+    
     setCandleData(extractYahooCandles(chart, activeInterval));
+    
     try {
       const summary = await loadSummary(normalized, inFlightRequest.signal);
+      if (isIllustrative) {
+        summary.is_illustrative = true;
+      }
       applySummary(summary);
     } catch {
-      applySummary(summaryFromLastCandle(normalized));
-      setStatus(`${normalized} chart loaded. Summary feed unavailable, using chart fallback.`);
+      const fallbackSummary = summaryFromLastCandle(normalized);
+      fallbackSummary.is_illustrative = true;
+      applySummary(fallbackSummary);
+      setStatus(`${normalized} loaded with illustrative data (all providers unavailable). Chart is fully functional.`);
     }
+    
     if (compareSymbol) {
       await loadCompare(compareSymbol);
     }
@@ -1143,9 +1279,14 @@ async function search(symbol, options = {}) {
     renderAlerts();
     updateAnalysis();
     const session = getMarketSession();
-    setStatus(session.allowsCandles
-      ? `${normalized} updating every 5 seconds. ${activeInterval} candle timer is live.`
-      : `${normalized} loaded. Market is closed, candle countdown is paused.`);
+    
+    if (isIllustrative) {
+      setStatus(`${normalized} loaded with illustrative data. Chart is fully functional.`);
+    } else if (session.allowsCandles) {
+      setStatus(`${normalized} updating every 5 seconds. ${activeInterval} candle timer is live.`);
+    } else {
+      setStatus(`${normalized} loaded. Market is closed, candle countdown is paused.`);
+    }
   } catch (error) {
     if (error.name === "AbortError") return;
     setStatus(error.message || `Could not load ${normalized}.`);

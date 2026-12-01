@@ -52,6 +52,19 @@ The Python server serves `dist/` when a build exists. Open `http://localhost:417
 
 Market data comes from Yahoo Finance through the local Python backend, with optional FinImpulse summary enrichment. Do not treat polling or delayed provider data as a licensed real-time feed. Market Lab defaults to deterministic illustrative data and labels it explicitly.
 
+## Always-On Chart Guarantee
+
+The charting system includes a robust fallback mechanism that ensures charts **always work** even when market data APIs are unavailable:
+
+- **Automatic fallback**: When Yahoo Finance and Stooq APIs fail (rate limits, network issues, 502 errors), the system seamlessly switches to deterministic illustrative data
+- **Zero configuration**: No API keys required for basic charting functionality
+- **Consistent experience**: Illustrative data is generated using a seeded random algorithm, ensuring the same symbol+interval always produces identical charts
+- **Clear labeling**: Illustrative data is explicitly marked with "(Illustrative)" badges and amber indicators throughout the UI
+- **Full functionality**: All chart features (indicators, drawings, replay, comparison, zoom, pan) work identically with illustrative data
+- **Transparent status**: The market state indicator shows "Illustrative Data" when using fallback data
+
+This means you can always open the terminal, search any symbol, and get a fully functional chart regardless of external API availability.
+
 ## Optional FreeLLMAPI provider
 
 Copy `.env.example` to `.env` and set `FREELLMAPI_API_KEY` using the unified key from your local FreeLLMAPI dashboard. See `docs/FREELLMAPI_INTEGRATION.md` for endpoints and routing modes. No API key is required for charts or local technical analysis.

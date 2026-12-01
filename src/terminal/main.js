@@ -1,7 +1,7 @@
 import '../../styles/terminal.css';
 import { renderTerminal } from './page.js';
 import { TerminalChart } from '../charts/TerminalChart.js';
-import { fetchMarketChart } from '../charts/data.js';
+import { fetchMarketChart, createIllustrativeCandles } from '../charts/data.js';
 import { intervalSeconds, technicalSnapshot } from '../charts/math.js';
 import { AIAnalysis } from '../ai/AIAnalysis.js';
 import { loadDrawings, saveDrawings, loadAlerts, saveAlerts } from './storage.js';
@@ -92,7 +92,15 @@ function renderSummary(summary, { fallback = false } = {}) {
   const change = current - previous;
   const percentage = previous ? change / previous * 100 : 0;
   $('#quote-symbol').textContent = state.symbol;
-  $('#quote-name').textContent = summary.display_name || summary.short_name || summary.long_name || state.symbol;
+  
+  // Show if data is illustrative
+  const displayName = summary.display_name || summary.short_name || summary.long_name || state.symbol;
+  if (summary.is_illustrative) {
+    $('#quote-name').textContent = `${displayName} (Illustrative)`;
+  } else {
+    $('#quote-name').textContent = displayName;
+  }
+  
   $('#exchange').textContent = summary.full_exchange_name || summary.exchange || 'US';
   $('#quote-price').textContent = price(current);
   $('#ohlc-change').textContent = `${change >= 0 ? '+' : ''}${change.toFixed(2)} (${percentage >= 0 ? '+' : ''}${percentage.toFixed(2)}%)`;
@@ -103,7 +111,17 @@ function renderSummary(summary, { fallback = false } = {}) {
   $('#ohlc-low').textContent = price(summary.regular_market_day_low ?? summary.day_low ?? last?.low);
   $('#ohlc-close').textContent = price(current);
   $('#volume-value').textContent = Number.isFinite(Number(summary.regular_market_volume ?? summary.volume)) ? compact.format(Number(summary.regular_market_volume ?? summary.volume)) : compact.format(last?.volume || 0);
-  $('#market-state').textContent = fallback ? 'Chart data fallback' : marketSession().label;
+  
+  // Update market state indicator
+  let marketStateText = marketSession().label;
+  if (fallback || summary.is_illustrative) {
+    marketStateText = 'Illustrative Data';
+    $('#market-state').classList.add('illustrative');
+  } else {
+    $('#market-state').classList.remove('illustrative');
+  }
+  $('#market-state').textContent = marketStateText;
+  
   $('#quote-range').textContent = state.interval;
   updateCountdown();
   renderWatchlistItem(state.symbol, { ...summary, current_price: current, previous_close: previous, display_name: $('#quote-name').textContent });
@@ -157,17 +175,29 @@ async function loadSymbol(symbol, { silent = false } = {}) {
   if (!silent) setLoading(true);
   status(`Loading ${normalized} ${state.interval} candles…`);
   try {
-    state.fullCandles = await fetchMarketChart(normalized, state.interval, state.request.signal);
+    const result = await fetchMarketChart(normalized, state.interval, state.request.signal);
+    state.fullCandles = result;
     state.candles = state.fullCandles;
     chart.setData(state.candles, true);
     syncDrawings();
     if (!state.fullCandles.length) throw new Error(`No chart candles are available for ${normalized}.`);
+    
+    // Check if we're using illustrative data
+    const isIllustrative = result.providerMeta?.provider === 'illustrative' || result.is_illustrative;
+    
     try {
-      renderSummary(await fetchSummary(normalized, state.request.signal));
+      const summary = await fetchSummary(normalized, state.request.signal);
+      // If we got illustrative data but have a real summary, mark it
+      if (isIllustrative && summary) {
+        summary.is_illustrative = true;
+      }
+      renderSummary(summary, { fallback: isIllustrative });
     } catch (error) {
       if (error.name === 'AbortError') throw error;
-      renderSummary(summaryFromCandles(), { fallback: true });
-      status(`${normalized} chart loaded. Summary is unavailable; values are from the latest candles.`);
+      const fallbackSummary = summaryFromCandles();
+      fallbackSummary.is_illustrative = true;
+      renderSummary(fallbackSummary, { fallback: true });
+      status(`${normalized} chart loaded. Using illustrative data - all providers unavailable.`);
     }
     clearError();
     ai.reset();
@@ -176,8 +206,15 @@ async function loadSymbol(symbol, { silent = false } = {}) {
     url.searchParams.set('symbol', state.symbol);
     url.searchParams.set('interval', state.interval);
     history.replaceState(null, '', url);
-    if (marketSession().live) status(`${normalized} loaded. Latest provider data refreshes every 15 seconds.`);
-    else status(`${normalized} loaded. ${marketSession().label}; showing latest available candles.`);
+    
+    const session = marketSession();
+    if (isIllustrative) {
+      status(`${normalized} loaded with illustrative data (all providers unavailable). Chart is fully functional.`);
+    } else if (session.live) {
+      status(`${normalized} loaded. Latest provider data refreshes every 15 seconds.`);
+    } else {
+      status(`${normalized} loaded. ${session.label}; showing latest available candles.`);
+    }
   } catch (error) {
     if (error.name === 'AbortError') return;
     chartError(error.message || `Could not load ${normalized}.`);
@@ -194,8 +231,21 @@ function startRefresh() {
       state.fullCandles = candles;
       state.candles = candles;
       chart.setData(candles);
-      renderSummary(summary);
-      if (marketSession().live) status(`${state.symbol} updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`);
+      
+      // Check if we're using illustrative data
+      const isIllustrative = candles.providerMeta?.provider === 'illustrative' || candles.is_illustrative;
+      if (isIllustrative && summary) {
+        summary.is_illustrative = true;
+      }
+      
+      renderSummary(summary, { fallback: isIllustrative });
+      
+      const session = marketSession();
+      if (isIllustrative) {
+        status(`${state.symbol} updated with illustrative data (providers unavailable).`);
+      } else if (session.live) {
+        status(`${state.symbol} updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`);
+      }
     } catch {
       status(`Waiting to reconnect ${state.symbol} market data.`);
     }
@@ -417,11 +467,18 @@ $('#compare-form').addEventListener('submit', async event => {
   const symbol = normalize($('#compare-input').value);
   if (!symbol || symbol === state.symbol) return;
   try {
-    chart.compare = await fetchMarketChart(symbol, state.interval);
+    const compareData = await fetchMarketChart(symbol, state.interval);
+    chart.compare = compareData;
     chart.compareSymbol = symbol;
     state.compareSymbol = symbol;
     chart.render();
-    status(`${symbol} comparison normalized to ${state.symbol}'s visible price scale.`);
+    
+    const isIllustrative = compareData.providerMeta?.provider === 'illustrative' || compareData.is_illustrative;
+    if (isIllustrative) {
+      status(`${symbol} comparison loaded with illustrative data (providers unavailable).`);
+    } else {
+      status(`${symbol} comparison normalized to ${state.symbol}'s visible price scale.`);
+    }
   } catch { status(`Could not load comparison data for ${symbol}.`); }
 });
 $('#clear-compare').addEventListener('click', () => {
