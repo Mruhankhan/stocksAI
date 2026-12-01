@@ -70,6 +70,46 @@ test('estimateRiskOfRuin handles degenerate inputs and the positive-edge formula
   closeTo(positive.riskOfRuin.estimate, Math.min(1, ((1 - edge) / (1 + edge)) ** 50), 1e-12, 'formula');
 });
 
+test('recovery factor and dollar drawdown match hand-computed values', () => {
+  const equity = [
+    { time: 0, value: 1000 },
+    { time: 86400, value: 1200 },
+    { time: 172800, value: 900 },
+    { time: 259200, value: 1080 },
+  ];
+  const metrics = calculateMetrics({ equity, dailyEquity: equity, trades: [], initialCapital: 1000, startTime: 0, endTime: 259200, exposure: 0 });
+  closeTo(metrics.maxDrawdown, 0.25, 1e-12, 'fractional drawdown');
+  closeTo(metrics.maxDollarDrawdown, 300, 1e-9, 'dollar drawdown');
+  closeTo(metrics.recoveryFactor, 80 / 300, 1e-12, 'net profit over dollar drawdown');
+  assert.equal(metrics.maxDrawdownStart, 86400);
+  assert.equal(metrics.maxDrawdownEnd, 172800);
+});
+
+test('volatility is risk-free-rate independent while Sharpe is not', () => {
+  const moving = [{ time: 0, value: 1000 }, { time: 86400, value: 1100 }, { time: 172800, value: 990 }];
+  const base = { equity: moving, dailyEquity: moving, trades: [], initialCapital: 1000, startTime: 0, endTime: 172800, exposure: 0 };
+  const atZero = calculateMetrics(base);
+  const atFive = calculateMetrics({ ...base, riskFreeRate: 0.05 });
+  closeTo(atZero.volatility, atFive.volatility, 1e-12, 'volatility invariance');
+  assert.ok(atFive.sharpe < atZero.sharpe, 'positive risk-free rate must lower Sharpe');
+});
+
+test('calculateMetrics reports null, never fabricated zeros, without trades', () => {
+  const flat = [{ time: 0, value: 1000 }, { time: 86400, value: 1000 }];
+  const metrics = calculateMetrics({ equity: flat, dailyEquity: flat, trades: [], initialCapital: 1000, startTime: 0, endTime: 86400, exposure: 0 });
+  assert.equal(metrics.winRate, null);
+  assert.equal(metrics.profitFactor, null);
+  assert.equal(metrics.expectancy, null);
+  assert.equal(metrics.expectancyReturn, null);
+  assert.equal(metrics.averageWin, null);
+  assert.equal(metrics.averageLoss, null);
+  assert.equal(metrics.averageWinReturn, null);
+  assert.equal(metrics.averageLossReturn, null);
+  assert.equal(metrics.recoveryFactor, null);
+  assert.equal(metrics.maxConsecutiveLosses, 0);
+  assert.equal(metrics.riskOfRuin.estimate, null);
+});
+
 test('calculateMetrics reproduces hand-computed trade and risk statistics', () => {
   const dailyEquity = [
     { time: 0, value: 1000 },
@@ -105,6 +145,8 @@ test('calculateMetrics reproduces hand-computed trade and risk statistics', () =
   assert.equal(metrics.consecutiveLosses, 0);
   assert.equal(metrics.totalTrades, 3);
   closeTo(metrics.maxDrawdown, 0.1, 1e-12, 'drawdown');
+  closeTo(metrics.maxDollarDrawdown, 110, 1e-9, 'dollar drawdown');
+  closeTo(metrics.recoveryFactor, 89 / 110, 1e-9, 'recovery factor');
   assert.equal(metrics.maxDrawdownStart, 86400);
   assert.equal(metrics.maxDrawdownEnd, 172800);
   closeTo(metrics.valueAtRisk, 0.1, 1e-12, 'VaR');
