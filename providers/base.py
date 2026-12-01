@@ -13,6 +13,20 @@ from aiohttp import ClientError, ClientResponseError, ClientSession, ClientTimeo
 USER_AGENT = os.getenv("STOCKSAI_USER_AGENT", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 logger = logging.getLogger("stocksai.providers")
 
+# Canonical interval sizes in seconds. All providers normalize to these keys.
+INTERVAL_SECONDS = {
+    "1m": 60,
+    "5m": 300,
+    "10m": 600,
+    "15m": 900,
+    "30m": 1800,
+    "1h": 3600,
+    "4h": 14400,
+    "1D": 86400,
+    "1W": 604800,
+    "1M": 2592000,
+}
+
 
 class ProviderError(RuntimeError):
     def __init__(self, message, *, provider="unknown", kind="upstream", status=502, retryable=True):
@@ -31,6 +45,9 @@ class DataEnvelope:
     fetched_at: str
     source_time: str | None = None
     cached: bool = False
+    stale: bool = False
+    delayed: bool = False
+    attempts: int = 1
     age_seconds: int | None = None
     capabilities: dict = field(default_factory=dict)
 
@@ -43,6 +60,9 @@ class DataEnvelope:
                 "fetchedAt": self.fetched_at,
                 "sourceTime": self.source_time,
                 "cached": self.cached,
+                "stale": self.stale,
+                "delayed": self.delayed,
+                "attempts": self.attempts,
                 "ageSeconds": self.age_seconds,
                 "capabilities": self.capabilities,
             },
@@ -61,7 +81,7 @@ class HttpProvider:
             self.app["http"] = ClientSession(timeout=ClientTimeout(total=self.timeout_seconds))
         return self.app["http"]
 
-    async def request(self, url, *, headers=None, max_attempts=2):
+    async def request(self, url, *, headers=None, max_attempts=3):
         http = await self.session()
         error = None
         for attempt in range(max_attempts):
@@ -71,7 +91,7 @@ class HttpProvider:
                     if response.status == 429:
                         raise ProviderError(f"{self.name} rate limit reached", provider=self.name, kind="rate_limit", status=429)
                     if response.status in {401, 403, 451}:
-                        raise ProviderError(f"{self.name} rejected the request ({response.status})", provider=self.name, kind="unavailable", status=502, retryable=False)
+                        raise ProviderError(f"{self.name} rejected the request ({response.status})", provider=self.name, kind="unauthorized", status=403, retryable=False)
                     if response.status >= 500:
                         raise ProviderError(f"{self.name} returned {response.status}", provider=self.name, kind="upstream", status=502)
                     if response.status != 200:
@@ -90,7 +110,7 @@ class HttpProvider:
                 error = exc
             if not error.retryable or attempt + 1 >= max_attempts:
                 break
-            await asyncio.sleep(min(1.5, 0.25 * 2 ** attempt + random.random() * 0.15))
+            await asyncio.sleep(min(4.0, 0.5 * 2 ** attempt + random.random() * 0.25))
         raise error or ProviderError(f"{self.name} request failed", provider=self.name)
 
 
@@ -117,3 +137,55 @@ def validate_candle(candle):
     if candle["volume"] < 0:
         return False
     return candle["high"] >= max(candle["open"], candle["close"], candle["low"]) and candle["low"] <= min(candle["open"], candle["close"], candle["high"])
+
+
+def aggregate_candles(candles, interval):
+    """Bucket finer candles into the requested interval. Used where a provider
+    lacks a native 10m resolution (Twelve Data, Finnhub): fetch 5m and aggregate."""
+    size = INTERVAL_SECONDS.get(interval)
+    if not size:
+        return candles
+    groups = {}
+    for candle in candles:
+        if not validate_candle(candle):
+            continue
+        bucket = (int(candle["time"]) // size) * size
+        current = groups.get(bucket)
+        if current is None:
+            groups[bucket] = {
+                "time": bucket,
+                "open": candle["open"],
+                "high": candle["high"],
+                "low": candle["low"],
+                "close": candle["close"],
+                "volume": candle["volume"] or 0,
+            }
+        else:
+            current["high"] = max(current["high"], candle["high"])
+            current["low"] = min(current["low"], candle["low"])
+            current["close"] = candle["close"]
+            current["volume"] += candle["volume"] or 0
+    return [groups[key] for key in sorted(groups)]
+
+
+def us_session_key(now=None):
+    """US equity session: PRE, REGULAR, POST, or CLOSED (America/New_York)."""
+    try:
+        from zoneinfo import ZoneInfo
+        now = now or datetime.now(ZoneInfo("America/New_York"))
+    except Exception:
+        now = now or datetime.now(timezone.utc)
+    if now.weekday() >= 5:
+        return "CLOSED"
+    minutes = now.hour * 60 + now.minute
+    if 240 <= minutes < 570:
+        return "PRE"
+    if 570 <= minutes < 960:
+        return "REGULAR"
+    if 960 <= minutes < 1200:
+        return "POST"
+    return "CLOSED"
+
+
+def session_allows_trading(session_key):
+    return session_key in {"PRE", "REGULAR", "POST"}

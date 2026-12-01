@@ -1,5 +1,6 @@
 import asyncio
 import json
+import logging
 import mimetypes
 import os
 import re
@@ -7,8 +8,8 @@ from datetime import datetime, time, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from aiohttp import ClientSession, ClientTimeout
-from fastapi import FastAPI, HTTPException, Request
+from aiohttp import ClientSession, ClientTimeout, WSMsgType
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from dotenv import load_dotenv
 
@@ -22,6 +23,7 @@ load_dotenv(ROOT / ".env")
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 SYMBOL_RE = re.compile(r"[^A-Z0-9.-]")
 SYMBOL_CACHE = None
+logger = logging.getLogger("stocksai.server")
 
 
 def clean_symbol(value):
@@ -230,13 +232,19 @@ async def exchange_symbols(app):
     return SYMBOL_CACHE
 
 
+def get_manager(request):
+    return request.app.setdefault("market", ProviderManager(request.app))
+
+
+# --------------------------------------------------------------------- routes
 async def handle_chart(request):
     symbol = clean_symbol(request.query.get("symbol"))
     interval = request.query.get("interval", "1m")
     try:
-        manager = request.app.setdefault("market", ProviderManager(request.app))
+        manager = get_manager(request)
         envelope = await manager.chart(symbol, interval)
         payload = envelope["data"]
+        meta = envelope["meta"]
         if request.query.get("format") == "normalized":
             return JSONResponse(envelope)
         result = {
@@ -259,9 +267,10 @@ async def handle_chart(request):
                 }]
             },
         }
-        return JSONResponse({"chart": {"result": [result], "error": None}, "providerMeta": envelope["meta"]})
+        return JSONResponse({"chart": {"result": [result], "error": None}, "providerMeta": meta})
     except ProviderError as error:
-        raise HTTPException(status_code=error.status, detail=f"Market data for {symbol} is unavailable. Check the backend and provider connectivity.")
+        detail = f"Market data for {symbol} is unavailable ({error.kind}): {error}"
+        raise HTTPException(status_code=error.status, detail=detail)
     except ValueError as error:
         raise HTTPException(status_code=502, detail=f"Provider returned invalid data for {symbol}: {error}")
 
@@ -269,30 +278,11 @@ async def handle_chart(request):
 async def handle_summary(request):
     symbol = clean_symbol(request.query.get("symbol"))
     try:
-        manager = request.app.setdefault("market", ProviderManager(request.app))
-        envelope = await manager.chart(symbol, "1D")
-        summary = envelope["data"].get("summary")
-        if not summary:
-            candles = envelope["data"]["candles"]
-            latest = candles[-1]
-            previous = candles[-2] if len(candles) > 1 else latest
-            summary = {
-                "symbol": symbol,
-                "display_name": symbol,
-                "current_price": latest["close"],
-                "regular_market_price": latest["close"],
-                "previous_close": previous["close"],
-                "regular_market_previous_close": previous["close"],
-                "regular_market_open": latest["open"],
-                "regular_market_day_high": latest["high"],
-                "regular_market_day_low": latest["low"],
-                "regular_market_volume": latest["volume"],
-                "full_exchange_name": "Historical provider",
-                "market_state": "CLOSED",
-            }
-        return JSONResponse({"result": summary, "providerMeta": envelope["meta"]})
+        manager = get_manager(request)
+        summary, source = await manager.summary(symbol)
+        return JSONResponse({"result": summary, "providerMeta": source})
     except ProviderError as error:
-        raise HTTPException(status_code=error.status, detail=f"Summary for {symbol} is unavailable. Check the backend and provider connectivity.")
+        raise HTTPException(status_code=error.status, detail=f"Summary for {symbol} is unavailable ({error.kind}): {error}")
     except ValueError as error:
         raise HTTPException(status_code=502, detail=f"Provider returned invalid summary for {symbol}: {error}")
 
@@ -315,6 +305,11 @@ async def handle_symbols(request):
         return JSONResponse(symbols[:80])
     except Exception:
         raise HTTPException(status_code=502, detail="Could not load NYSE/Nasdaq symbol list.")
+
+
+async def handle_health(request):
+    manager = get_manager(request)
+    return JSONResponse({"backend": "ok", **manager.status()})
 
 
 async def handle_static(request):
@@ -345,9 +340,220 @@ async def cleanup_app(app):
         await app["http"].close()
 
 
+# ------------------------------------------------------------- live quote hub
+class QuoteHub:
+    """Streams normalized live quotes to browser WebSocket clients.
+
+    Upstream priority:
+      1. Finnhub WebSocket trades (wss://ws.finnhub.io) when FINNHUB_API_KEY is set.
+      2. Twelve Data WebSocket quotes (wss://ws.twelvedata.com) when TWELVEDATA_API_KEY is set.
+      3. Server-side polling of the provider manager every 5s (Yahoo/whatever the
+         engine selects) — real data, marked delayed.
+
+    The hub heartbeats clients every 15s and reconnects the upstream connection
+    with exponential backoff (1s -> 30s max) when it drops or goes silent.
+    """
+
+    HEARTBEAT_SECONDS = 15
+    UPSTREAM_SILENCE_TIMEOUT = 60
+    POLL_SECONDS = 5
+
+    def __init__(self, manager):
+        self.manager = manager
+        self.clients = {}          # websocket -> {"symbols": set, "queue": asyncio.Queue}
+        self.upstream_task = None
+        self.upstream_wanted = set()
+        self._lock = asyncio.Lock()
+
+    async def add_client(self, websocket):
+        self.clients[websocket] = {"symbols": set(), "queue": asyncio.Queue()}
+        await self._sync_upstream()
+
+    async def remove_client(self, websocket):
+        self.clients.pop(websocket, None)
+        await self._sync_upstream()
+
+    async def set_symbols(self, websocket, symbols):
+        state = self.clients.get(websocket)
+        if state is None:
+            return
+        state["symbols"] = {clean_symbol(item) for item in symbols if clean_symbol(item)}
+        await self._sync_upstream()
+
+    async def _sync_upstream(self):
+        async with self._lock:
+            wanted = set()
+            for state in self.clients.values():
+                wanted |= state["symbols"]
+            if wanted != self.upstream_wanted:
+                self.upstream_wanted = wanted
+                if self.upstream_task is None or self.upstream_task.done():
+                    if wanted:
+                        self.upstream_task = asyncio.create_task(self._upstream_loop())
+
+    def _upstream_mode(self):
+        if os.getenv("FINNHUB_API_KEY"):
+            return "finnhub"
+        if os.getenv("TWELVEDATA_API_KEY"):
+            return "twelvedata"
+        return "poll"
+
+    async def broadcast(self, message):
+        for state in list(self.clients.values()):
+            await state["queue"].put(message)
+
+    async def _upstream_loop(self):
+        backoff = 1.0
+        while self.clients and self.upstream_wanted:
+            mode = self._upstream_mode()
+            if mode == "poll":
+                await self._poll_loop()
+                break
+            try:
+                if mode == "finnhub":
+                    await self._finnhub_stream()
+                else:
+                    await self._twelvedata_stream()
+                backoff = 1.0
+            except Exception as error:
+                logger.warning("live upstream %s dropped: %s; reconnecting in %.1fs", mode, error, backoff)
+                await self.broadcast({"type": "status", "feed": "reconnecting", "provider": mode})
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, 30.0)
+
+    async def _finnhub_stream(self):
+        token = os.getenv("FINNHUB_API_KEY", "")
+        http = await get_http(self.manager.app)
+        async with http.ws_connect(f"wss://ws.finnhub.io?token={token}", heartbeat=20) as ws:
+            for symbol in self.upstream_wanted:
+                await ws.send_json({"type": "subscribe", "symbol": symbol})
+            await self.broadcast({"type": "status", "feed": "live", "provider": "finnhub", "realtime": True})
+            last_message = asyncio.get_event_loop().time()
+            while True:
+                message = await asyncio.wait_for(ws.receive(), timeout=self.UPSTREAM_SILENCE_TIMEOUT)
+                last_message = asyncio.get_event_loop().time()
+                if message.type != 1:  # aiohttp WSMsgType.TEXT
+                    if message.type in (8, 257):  # CLOSED / ERROR
+                        raise ConnectionError("finnhub websocket closed")
+                    continue
+                payload = json.loads(message.data)
+                if payload.get("type") != "trade":
+                    continue
+                for trade in payload.get("data", []):
+                    await self.broadcast({
+                        "type": "quote",
+                        "symbol": trade.get("s"),
+                        "price": trade.get("p"),
+                        "volume": trade.get("v") or 0,
+                        "time": int(trade.get("t", 0) / 1000),
+                        "provider": "finnhub",
+                        "realtime": True,
+                        "delayed": False,
+                    })
+
+    async def _twelvedata_stream(self):
+        token = os.getenv("TWELVEDATA_API_KEY", "")
+        http = await get_http(self.manager.app)
+        async with http.ws_connect(f"wss://ws.twelvedata.com/v1/quotes?apikey={token}", heartbeat=20) as ws:
+            await ws.send_json({"action": "subscribe", "params": {"symbols": ",".join(sorted(self.upstream_wanted))}})
+            await self.broadcast({"type": "status", "feed": "live", "provider": "twelvedata", "realtime": True})
+            while True:
+                message = await asyncio.wait_for(ws.receive(), timeout=self.UPSTREAM_SILENCE_TIMEOUT)
+                if message.type != 1:
+                    if message.type in (8, 257):
+                        raise ConnectionError("twelvedata websocket closed")
+                    continue
+                payload = json.loads(message.data)
+                for event in payload.get("data", []):
+                    if event.get("type") not in ("price", "heartbeat"):
+                        continue
+                    await self.broadcast({
+                        "type": "quote",
+                        "symbol": event.get("symbol"),
+                        "price": event.get("price"),
+                        "volume": (event.get("volume") or 0),
+                        "time": event.get("timestamp") or int(datetime.now(timezone.utc).timestamp()),
+                        "provider": "twelvedata",
+                        "realtime": True,
+                        "delayed": False,
+                    })
+
+    async def _poll_loop(self):
+        """No-key mode: push manager quotes every POLL_SECONDS. Real data, delayed."""
+        await self.broadcast({"type": "status", "feed": "polling", "provider": "engine", "realtime": False})
+        while self.clients and self.upstream_wanted:
+            for symbol in list(self.upstream_wanted):
+                source = {"provider": "engine"}
+                try:
+                    summary, source = await self.manager.summary(symbol)
+                    await self.broadcast({
+                        "type": "quote",
+                        "symbol": symbol,
+                        "price": summary.get("current_price"),
+                        "volume": summary.get("regular_market_volume") or 0,
+                        "time": _iso_to_epoch(summary.get("regular_market_time")),
+                        "provider": source.get("provider"),
+                        "realtime": bool(source.get("realtime")),
+                        "delayed": True,
+                        "summary": summary,
+                    })
+                except Exception:
+                    await self.broadcast({"type": "status", "feed": "degraded", "provider": source.get("provider", "engine")})
+            await asyncio.sleep(self.POLL_SECONDS)
+
+    async def client_session(self, websocket):
+        await self.add_client(websocket)
+        try:
+            async with asyncio.TaskGroup() as group:
+                group.create_task(self._client_sender(websocket))
+                group.create_task(self._client_receiver(websocket))
+                group.create_task(self._client_heartbeat(websocket))
+        except (WebSocketDisconnect, ExceptionGroup, asyncio.CancelledError):
+            pass
+        finally:
+            await self.remove_client(websocket)
+
+    async def _client_sender(self, websocket):
+        state = self.clients.get(websocket)
+        if state is None:
+            return
+        while True:
+            message = await state["queue"].get()
+            await websocket.send_text(json.dumps(message, default=str))
+
+    async def _client_receiver(self, websocket):
+        while True:
+            raw = await websocket.receive_text()
+            try:
+                message = json.loads(raw)
+            except ValueError:
+                continue
+            if message.get("type") == "subscribe":
+                await self.set_symbols(websocket, message.get("symbols") or [])
+            elif message.get("type") == "pong":
+                continue
+
+    async def _client_heartbeat(self, websocket):
+        while True:
+            await asyncio.sleep(self.HEARTBEAT_SECONDS)
+            await websocket.send_text(json.dumps({"type": "ping", "time": int(datetime.now(timezone.utc).timestamp())}))
+
+
+def _iso_to_epoch(value):
+    if isinstance(value, (int, float)):
+        return int(value if value < 10**12 else value / 1000)
+    if isinstance(value, str):
+        try:
+            return int(datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp())
+        except ValueError:
+            pass
+    return int(datetime.now(timezone.utc).timestamp())
+
+
 def create_app():
     app = FastAPI()
     app.state.store = {}
+    quote_hub = None
 
     @app.on_event("startup")
     async def on_startup():
@@ -380,6 +586,10 @@ def create_app():
     async def symbols(request: Request):
         return await handle_symbols(adapt_request(request))
 
+    @app.get("/api/health")
+    async def health(request: Request):
+        return await handle_health(adapt_request(request))
+
     @app.get("/api/ai/status")
     async def ai_status():
         return gateway_status()
@@ -391,6 +601,15 @@ def create_app():
     @app.post("/api/ai/analyze")
     async def ai_analyze(request: Request):
         return await analyze_chart(request)
+
+    @app.websocket("/ws/quotes")
+    async def ws_quotes(websocket: WebSocket):
+        nonlocal quote_hub
+        manager = ProviderManager(app.state.store)
+        if quote_hub is None:
+            quote_hub = QuoteHub(manager)
+        await websocket.accept()
+        await quote_hub.client_session(websocket)
 
     @app.get("/terminal")
     async def terminal():

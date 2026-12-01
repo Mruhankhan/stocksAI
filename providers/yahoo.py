@@ -6,12 +6,12 @@ from .base import HttpProvider, numeric, utc_now, validate_candle
 
 INTERVALS = {
     "1m": ("1d", "1m"),
-    "5m": ("5d", "1m"),
-    "10m": ("5d", "1m"),
-    "15m": ("5d", "1m"),
-    "30m": ("5d", "1m"),
-    "1h": ("1mo", "5m"),
-    "4h": ("3mo", "15m"),
+    "5m": ("5d", "5m"),
+    "10m": ("5d", "5m"),
+    "15m": ("1mo", "15m"),
+    "30m": ("1mo", "30m"),
+    "1h": ("3mo", "1h"),
+    "4h": ("6mo", "1h"),
     "1D": ("2y", "1d"),
     "1W": ("5y", "1wk"),
     "1M": ("10y", "1mo"),
