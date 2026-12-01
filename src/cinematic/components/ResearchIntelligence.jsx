@@ -32,7 +32,7 @@ export default function ResearchIntelligence({ result }) {
         <a href="/terminal.html#ai-analysis"><span>02 / Challenge</span><h3>Where could this strategy be vulnerable?</h3><p>Ask about drawdowns, costs, sample size, and unsupported assumptions.</p></a>
         <a href="/terminal.html#ai-analysis"><span>03 / Explain</span><h3>What does the statistical result actually say?</h3><p>Turn calculations into questions for your next research iteration.</p></a>
       </div>
-      <div className="provider-note"><span className="status-dot" /><p>NVIDIA NIM primary. FreeLLMAPI fallback. Provider status and served model are visible in the terminal when configured.</p><SceneAction href="/terminal.html#ai-analysis" secondary>Open research assistant</SceneAction></div>
+      <div className="provider-note"><span className="status-dot" /><p>FreeLLMAPI provides optional AI research routing. Provider status and the served model are visible in the terminal when configured.</p><SceneAction href="/terminal.html#ai-analysis" secondary>Open research assistant</SceneAction></div>
     </section>
   </>;
 }
