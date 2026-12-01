@@ -2,7 +2,7 @@ import React from 'react';
 import { SceneHeading } from '../components/Scenes.jsx';
 import { MarketCandles, EquityChart } from '../components/Charts.jsx';
 
-const percent = value => `${(value * 100).toFixed(2)}%`;
+const percent = value => Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : '—';
 
 export default function BacktestScene({ candles, result, progress, playing, onToggle }) {
   const revealed = result.trades.filter(trade => trade.exitIndex <= Math.floor(candles.length * progress));

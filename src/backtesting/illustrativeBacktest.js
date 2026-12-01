@@ -41,7 +41,9 @@ export function createBacktestCandles(count = 120) {
  * benchmarkReturn.
  */
 export function runIllustrativeBacktest(candles, options = {}) {
-  return runEmaCrossoverBacktest(candles, options);
+  // createBacktestCandles generates deterministic synthetic candles, so every
+  // result through this wrapper is labeled synthetic, never historical.
+  return runEmaCrossoverBacktest(candles, { dataMode: 'synthetic', ...options });
 }
 
 export const illustrativeBacktest = runIllustrativeBacktest(createBacktestCandles());

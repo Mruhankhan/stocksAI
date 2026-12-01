@@ -3,7 +3,7 @@ import { createBacktestCandles, runIllustrativeBacktest } from '../../backtestin
 import { EquityChart } from './Charts.jsx';
 import { SceneHeading } from './Scenes.jsx';
 
-const percent = value => `${(value * 100).toFixed(2)}%`;
+const percent = value => Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : '—';
 const ratio = value => Number.isFinite(value) ? value.toFixed(2) : '—';
 
 export default function ResearchWorkbench() {
@@ -61,7 +61,7 @@ export default function ResearchWorkbench() {
             <div><dt>Max drawdown</dt><dd>{percent(result.maxDrawdown)}</dd></div>
             <div><dt>Profit factor</dt><dd>{ratio(result.profitFactor)}</dd></div>
             <div><dt>Win rate</dt><dd>{percent(result.winRate)}</dd></div>
-            <div><dt>Expectancy</dt><dd>{percent(result.expectancyReturn ?? 0)}</dd></div>
+            <div><dt>Expectancy</dt><dd>{percent(result.expectancyReturn)}</dd></div>
           </dl>
           {result.totalTrades === 0 && <p className="empty-notice">No crossover entries occurred in this illustrative window. Try a different EMA pair; no performance has been inferred.</p>}
           <p className="research-method">Signals are evaluated at candle close. New positions execute at the next candle’s open. Results include configured execution costs where supported. This is a learning tool, not investment advice.</p>

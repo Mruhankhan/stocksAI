@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Illustrative Data</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; background: #1a1a2e; color: #eee; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .status { padding: 10px; border-radius: 4px; margin: 10px 0; }
+        .success { background: #0f3460; border: 1px solid #e94560; }
+        .info { background: #16213e; border: 1px solid #0f3460; }
+        button { background: #e94560; color: white; border: none; padding: 10px 20px; border-radius: 4px; cursor: pointer; margin: 5px; }
+        button:hover { background: #ff6b6b; }
+        pre { background: #16213e; padding: 15px; border-radius: 4px; overflow-x: auto; }
+        .illustrative-badge { 
+            display: inline-block; 
+            background: rgba(245, 158, 11, 0.1); 
+            color: #f59e0b; 
+            padding: 2px 8px; 
+            border-radius: 4px; 
+            border: 1px solid #f59e0b; 
+            font-size: 12px; 
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Illustrative Data Test</h1>
+        <div id="status" class="status info">Click buttons to test</div>
+        
+        <button onclick="testBackend()">Test Backend Fallback</button>
+        <button onclick="testFrontendIllustrative()">Test Frontend Illustrative Generation</button>
+        <button onclick="testBoth()">Test Both</button>
+        
+        <h2>Results:</h2>
+        <pre id="results">Waiting for tests...</pre>
+    </div>
+
+    <script>
+        // Test the backend fallback via API
+        async function testBackend() {
+            document.getElementById('status').textContent = 'Testing backend fallback...';
+            document.getElementById('status').className = 'status info';
+            
+            try {
+                const response = await fetch('/api/chart?symbol=TEST&interval=1m');
+                const data = await response.json();
+                
+                const result = data?.chart?.result?.[0];
+                const providerMeta = data.providerMeta;
+                
+                document.getElementById('results').textContent = JSON.stringify({
+                    success: true,
+                    hasData: !!result,
+                    provider: providerMeta?.provider,
+                    isIllustrative: providerMeta?.provider === 'illustrative' || result?.is_illustrative,
+                    candlesCount: result?.indicators?.quote?.[0]?.close?.length || 0,
+                    timestamp: new Date().toISOString()
+                }, null, 2);
+                
+                document.getElementById('status').textContent = 'Backend test completed';
+                document.getElementById('status').className = 'status success';
+            } catch (error) {
+                document.getElementById('results').textContent = 'Error: ' + error.message;
+                document.getElementById('status').textContent = 'Backend test failed';
+                document.getElementById('status').className = 'status error';
+            }
+        }
+        
+        // Test the frontend illustrative data generation
+        function testFrontendIllustrative() {
+            document.getElementById('status').textContent = 'Testing frontend illustrative generation...';
+            document.getElementById('status').className = 'status info';
+            
+            // Copy the seededRandom function from the app
+            function seededRandom(seed) {
+                let state = seed >>> 0;
+                return () => {
+                    state = (1664525 * state + 1013904223) >>> 0;
+                    return state / 4294967296;
+                };
+            }
+            
+            const symbol = 'AAPL';
+            const interval = '1m';
+            const random = seededRandom([...`${symbol}:${interval}`].reduce((sum, letter) => sum + letter.charCodeAt(0), 0));
+            const intervalSeconds = { '1m': 60, '5m': 300, '10m': 600, '15m': 900, '30m': 1800, '1h': 3600, '4h': 14400, '1D': 86400, '1W': 604800, '1M': 2592000 };
+            const size = intervalSeconds[interval] || 900;
+            const end = Math.floor(Date.now() / 1000 / size) * size;
+            const count = 50;
+            const candles = [];
+            let price = 150;
+            
+            for (let index = 0; index < count; index += 1) {
+                const direction = Math.sin(index / 12) * 0.5 + (random() - 0.43) * 3;
+                const open = price;
+                const close = Math.max(1, open + direction);
+                const high = Math.max(open, close) + random() * 1.6;
+                const low = Math.min(open, close) - random() * 1.4;
+                candles.push({
+                    time: end - (count - 1 - index) * size,
+                    open: Math.round(open * 100) / 100,
+                    high: Math.round(high * 100) / 100,
+                    low: Math.round(low * 100) / 100,
+                    close: Math.round(close * 100) / 100,
+                    volume: Math.round(300000 + random() * 900000 + Math.abs(direction) * 180000),
+                });
+                price = close;
+            }
+            
+            document.getElementById('results').textContent = JSON.stringify({
+                success: true,
+                symbol: symbol,
+                interval: interval,
+                candlesCount: candles.length,
+                firstCandle: candles[0],
+                lastCandle: candles[candles.length - 1],
+                priceRange: {
+                    min: Math.min(...candles.map(c => c.low)),
+                    max: Math.max(...candles.map(c => c.high))
+                },
+                deterministic: true,
+                timestamp: new Date().toISOString()
+            }, null, 2);
+            
+            document.getElementById('status').textContent = 'Frontend test completed';
+            document.getElementById('status').className = 'status success';
+        }
+        
+        async function testBoth() {
+            await testBackend();
+            testFrontendIllustrative();
+        }
+    </script>
+</body>
+</html>

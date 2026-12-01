@@ -35,6 +35,7 @@ export function calculateDrawdown(equity, initialCapital) {
   let peak = initialCapital;
   let peakTime = equity[0]?.time ?? null;
   let maximum = 0;
+  let maximumDollars = 0;
   let startTime = null;
   let endTime = null;
   for (const point of equity) {
@@ -45,11 +46,12 @@ export function calculateDrawdown(equity, initialCapital) {
     const drawdown = peak > 0 ? 1 - point.value / peak : 0;
     if (drawdown > maximum) {
       maximum = drawdown;
+      maximumDollars = peak - point.value;
       startTime = peakTime;
       endTime = point.time;
     }
   }
-  return { maxDrawdown: maximum, maxDrawdownStart: startTime, maxDrawdownEnd: endTime };
+  return { maxDrawdown: maximum, maxDollarDrawdown: maximumDollars, maxDrawdownStart: startTime, maxDrawdownEnd: endTime };
 }
 
 export function historicalTailRisk(returns, confidenceLevel = 0.95) {
@@ -106,7 +108,9 @@ export function calculateMetrics({
   const returns = periodicReturns(dailyEquity, initialCapital);
   const periodicRiskFreeRate = (1 + riskFreeRate) ** (1 / annualization) - 1;
   const excessReturns = returns.map(value => value - periodicRiskFreeRate);
+  // Sharpe and Sortino use excess returns; volatility stays risk-free-rate independent.
   const deviation = sampleDeviation(excessReturns);
+  const rawDeviation = sampleDeviation(returns);
   const downsideDeviation = returns.length > 1
     ? Math.sqrt(excessReturns.reduce((sum, value) => sum + Math.min(0, value) ** 2, 0) / (returns.length - 1))
     : 0;
@@ -114,13 +118,17 @@ export function calculateMetrics({
   const sharpe = deviation > 0 ? averageExcessReturn / deviation * Math.sqrt(annualization) : null;
   const sortino = downsideDeviation > 0 ? averageExcessReturn / downsideDeviation * Math.sqrt(annualization) : null;
   const drawdown = calculateDrawdown(dailyEquity, initialCapital);
+  const netProfit = finalCapital - initialCapital;
+  const recoveryFactor = drawdown.maxDollarDrawdown > 0 ? netProfit / drawdown.maxDollarDrawdown : null;
   const wins = trades.filter(trade => trade.netPnl > 0);
   const losses = trades.filter(trade => trade.netPnl < 0);
   const grossProfit = wins.reduce((sum, trade) => sum + trade.netPnl, 0);
   const grossLoss = -losses.reduce((sum, trade) => sum + trade.netPnl, 0);
-  const averageWin = wins.length ? grossProfit / wins.length : 0;
-  const averageLoss = losses.length ? grossLoss / losses.length : 0;
-  const winRate = trades.length ? wins.length / trades.length : 0;
+  // Trade-derived statistics are undefined without trades; report null, never a fabricated zero.
+  const hasTrades = trades.length > 0;
+  const averageWin = wins.length ? grossProfit / wins.length : null;
+  const averageLoss = losses.length ? grossLoss / losses.length : null;
+  const winRate = hasTrades ? wins.length / trades.length : null;
   let currentConsecutiveLosses = 0;
   let maxConsecutiveLosses = 0;
   for (const trade of trades) {
@@ -139,18 +147,19 @@ export function calculateMetrics({
     sortino,
     ...drawdown,
     calmar: drawdown.maxDrawdown > 0 && cagr !== null ? cagr / drawdown.maxDrawdown : null,
+    recoveryFactor,
     totalTrades: trades.length,
     winRate,
     profitFactor: grossLoss > 0 ? grossProfit / grossLoss : null,
-    expectancy: trades.length ? (grossProfit - grossLoss) / trades.length : 0,
-    expectancyReturn: trades.length ? mean(trades.map(trade => trade.return)) : 0,
+    expectancy: hasTrades ? (grossProfit - grossLoss) / trades.length : null,
+    expectancyReturn: hasTrades ? mean(trades.map(trade => trade.return)) : null,
     averageWin,
     averageLoss,
-    averageWinReturn: wins.length ? mean(wins.map(trade => trade.return)) : 0,
-    averageLossReturn: losses.length ? -mean(losses.map(trade => trade.return)) : 0,
+    averageWinReturn: wins.length ? mean(wins.map(trade => trade.return)) : null,
+    averageLossReturn: losses.length ? -mean(losses.map(trade => trade.return)) : null,
     maxConsecutiveLosses,
     consecutiveLosses: currentConsecutiveLosses,
-    volatility: deviation * Math.sqrt(annualization),
+    volatility: rawDeviation * Math.sqrt(annualization),
     exposure,
     valueAtRisk: tailRisk.valueAtRisk,
     conditionalValueAtRisk: tailRisk.conditionalValueAtRisk,
