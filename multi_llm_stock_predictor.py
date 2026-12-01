@@ -2,9 +2,8 @@
 """
 Multi-LLM real-time stock chart predictor.
 
-Captures a stock chart screenshot, sends it concurrently to OpenAI, Gemini,
-and Anthropic vision models, then aggregates their strict 8-point JSON scores
-into one trading decision.
+Captures a stock chart screenshot, sends it concurrently to OpenAI and Gemini,
+then aggregates their strict 8-point JSON scores into one trading decision.
 
 This script emits analysis only. It does not place broker orders.
 """
@@ -101,12 +100,6 @@ DEFAULT_MODELS = {
         api_key_env="GEMINI_API_KEY",
         api_key_placeholder="YOUR_GEMINI_API_KEY",
     ),
-    "anthropic": ModelConfig(
-        provider="anthropic",
-        model="claude-3-5-sonnet",
-        api_key_env="ANTHROPIC_API_KEY",
-        api_key_placeholder="YOUR_ANTHROPIC_API_KEY",
-    ),
 }
 
 
@@ -164,7 +157,6 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--openai-model", default=DEFAULT_MODELS["openai"].model)
     parser.add_argument("--gemini-model", default=DEFAULT_MODELS["gemini"].model)
-    parser.add_argument("--anthropic-model", default=DEFAULT_MODELS["anthropic"].model)
     return parser.parse_args()
 
 
@@ -431,50 +423,6 @@ async def call_gemini(
     return "".join(part.get("text", "") for part in parts)
 
 
-async def call_anthropic(
-    session: aiohttp.ClientSession,
-    config: ModelConfig,
-    image_b64: str,
-    media_type: str,
-    timeout: float,
-) -> str:
-    api_key = get_api_key(config)
-    payload = {
-        "model": config.model,
-        "max_tokens": 700,
-        "temperature": 0,
-        "system": SYSTEM_PROMPT,
-        "messages": [
-            {
-                "role": "user",
-                "content": [
-                    {
-                        "type": "image",
-                        "source": {
-                            "type": "base64",
-                            "media_type": media_type,
-                            "data": image_b64,
-                        },
-                    },
-                    {"type": "text", "text": USER_TEXT},
-                ],
-            }
-        ],
-    }
-    data = await post_json(
-        session,
-        "https://api.anthropic.com/v1/messages",
-        {
-            "x-api-key": api_key,
-            "anthropic-version": "2023-06-01",
-            "Content-Type": "application/json",
-        },
-        payload,
-        timeout,
-    )
-    return "".join(block.get("text", "") for block in data.get("content", []))
-
-
 def get_api_key(config: ModelConfig) -> str:
     value = os.getenv(config.api_key_env, "").strip()
     if not value or value == config.api_key_placeholder:
@@ -551,7 +499,6 @@ def mock_response(provider: str) -> str:
     presets = {
         "openai": [1, 1, 1, 1, 1, 0, 1, 1],
         "gemini": [1, 1, 1, 1, 0, 1, 1, 1],
-        "anthropic": [1, 0, 1, 1, 1, 1, 0, 1],
     }
     values = presets[provider]
     scores = dict(zip(SCORING_KEYS, values))
@@ -597,11 +544,6 @@ async def analyze_image(
                 "gemini",
                 call_gemini(session, configs["gemini"], image_b64, media_type, timeout),
                 configs["gemini"].model,
-            ),
-            safe_provider_call(
-                "anthropic",
-                call_anthropic(session, configs["anthropic"], image_b64, media_type, timeout),
-                configs["anthropic"].model,
             ),
         ]
         responses = await asyncio.gather(*tasks)
@@ -685,7 +627,7 @@ def print_report(
         print(json.dumps(report, indent=2))
         print(report["decision"])
         print(
-            "WARNING: Strict consensus requires OpenAI, Gemini, and Anthropic. Failures: "
+            "WARNING: Strict consensus requires OpenAI and Gemini. Failures: "
             + ", ".join(f"{failure.provider}={failure.error}" for failure in failures),
             file=sys.stderr,
         )
@@ -703,9 +645,6 @@ def build_model_configs(args: argparse.Namespace) -> dict[str, ModelConfig]:
         ),
         "gemini": ModelConfig(
             **{**DEFAULT_MODELS["gemini"].__dict__, "model": args.gemini_model}
-        ),
-        "anthropic": ModelConfig(
-            **{**DEFAULT_MODELS["anthropic"].__dict__, "model": args.anthropic_model}
         ),
     }
 
