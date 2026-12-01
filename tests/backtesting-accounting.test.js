@@ -88,7 +88,7 @@ test('flat candles never trade and null metrics stay null', () => {
   const result = runEmaCrossoverBacktest(candles, { fast: 3, slow: 5 });
   assert.equal(result.totalTrades, 0);
   assert.equal(result.hasTrades, false);
-  assert.equal(result.winRate, 0);
+  assert.equal(result.winRate, null);
   assert.equal(result.profitFactor, null);
   assert.equal(result.sharpe, null);
   assert.equal(result.sortino, null);
