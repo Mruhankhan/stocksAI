@@ -11,8 +11,8 @@ function sampleDeviation(values) {
   return Math.sqrt(values.reduce((sum, value) => sum + (value - average) ** 2, 0) / (values.length - 1));
 }
 
-/** Add an initial-capital anchor, then take UTC-day-end marks (time is Unix seconds). */
-export function dailyPeriodicEquity(equity, initialCapital) {
+/** Keep the last equity mark in each UTC day, in source order. */
+export function dailyPeriodicEquity(equity) {
   const byDay = new Map();
   for (const point of equity) {
     const day = Math.floor(point.time / SECONDS_PER_DAY) * SECONDS_PER_DAY;
