@@ -83,6 +83,7 @@ export function runEmaCrossoverBacktest(candles, options = {}) {
   const benchmarkEquity = [];
   let cash = initialCapital;
   let position = null;
+  let exitAtOpen = null;
   let exposedCandles = 0;
 
   const closePosition = (index, rawPrice, reason) => {
