@@ -53,7 +53,7 @@ Market data comes from Yahoo Finance through the local Python backend, with opti
 
 ## Optional FreeLLMAPI provider
 
-Copy `.env.example` to `.env` and set `FREELLMAPI_API_KEY` using the unified key from your local FreeLLMAPI dashboard. See `docs/FREELLMAPI_INTEGRATION.md` for verified endpoints, routing modes, testing, and the optional separate Claude launcher. No API key is required for charts or local technical analysis.
+Copy `.env.example` to `.env` and set `FREELLMAPI_API_KEY` using the unified key from your local FreeLLMAPI dashboard. See `docs/FREELLMAPI_INTEGRATION.md` for endpoints and routing modes. No API key is required for charts or local technical analysis.
 
 ## Tests
 
@@ -67,21 +67,13 @@ The JavaScript tests cover candle aggregation, EMA/VWAP calculations, reproducib
 
 ## Multi-LLM predictor
 
-`multi_llm_stock_predictor.py` captures a chart screenshot every 15 minutes during regular US market hours, sends the same image concurrently to OpenAI, Gemini, and Anthropic vision models, then prints a strict 8-point consensus decision.
-
-Install:
-
-```powershell
-python -m pip install -r requirements-predictor.txt
-python -m playwright install chromium
-```
+`multi_llm_stock_predictor.py` captures a chart screenshot every 15 minutes during regular US market hours, sends the same image concurrently to OpenAI and Gemini, then prints a strict 8-point consensus decision.
 
 Set API keys:
 
 ```powershell
 $env:OPENAI_API_KEY = "YOUR_OPENAI_API_KEY"
 $env:GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"
-$env:ANTHROPIC_API_KEY = "YOUR_ANTHROPIC_API_KEY"
 ```
 
 Test the consensus pipeline without API calls:
