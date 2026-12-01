@@ -39,6 +39,7 @@ The Python server serves `dist/` when a build exists. Open `http://localhost:417
 ## Features
 
 - Lazy-loaded Three.js cinematic scene with reduced-motion and WebGL fallbacks.
+- Quantitative backtesting engine (`src/backtesting/engine.js`): EMA-crossover signals evaluated at candle close with next-open execution, intrabar protective stop-loss and take-profit fills (conservative stop-before-target ordering, no same-candle re-entry), fees, slippage, position sizing, an equity ledger, and verified metrics (CAGR, Sharpe, Sortino, drawdown, VaR/CVaR, profit factor, expectancy, losing streaks).
 - Interactive Market Lab with clearly labeled illustrative data and optional provider data.
 - Six timeframes: 1m, 5m, 10m, 15m, 30m, and 1H.
 - High-DPI candlesticks, volume, crosshair, cursor-centered zoom, panning, and keyboard chart controls.
@@ -63,7 +64,7 @@ python -m unittest discover -s tests -p "test_*.py"
 npm run build
 ```
 
-The JavaScript tests cover candle aggregation, EMA/VWAP calculations, reproducible illustrative data, and technical snapshots. Python tests cover structured AI responses, credential-safe status, and input validation. Browser verification uses the local Puppeteer development dependency and an installed Chrome browser.
+The JavaScript tests cover candle aggregation, EMA/VWAP calculations, reproducible illustrative data, technical snapshots, and the backtesting engine: deterministic entries and exits at the next open, intrabar stop-loss/take-profit fills (including gaps, same-candle protective exits, and stop-before-target ordering), fee and slippage accounting, position sizing, equity identities, end-of-data liquidation, input validation, wrapper compatibility with the homepage contracts, and hand-computed performance metrics. Python tests cover structured AI responses, credential-safe status, and input validation. Browser verification uses the local Puppeteer development dependency and an installed Chrome browser.
 
 ## Multi-LLM predictor
 

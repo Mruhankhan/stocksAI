@@ -18,7 +18,7 @@ export function MarketCandles({ candles, progress = 1, trades = [], showIndicato
   const line = points => points.slice(0, values.length).map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)} ${y(point.value).toFixed(1)}`).join(' ');
   return <figure className="cinematic-chart market-candles">
     <figcaption><span>{title}</span><span>Illustrative historical data</span></figcaption>
-    <svg viewBox="0 0 960 chartHeight" role="img" aria-label="Illustrative candlestick chart with EMA indicators and volume" onPointerLeave={() => setHover(null)}>
+    <svg viewBox={`0 0 960 ${chartHeight}`} role="img" aria-label="Illustrative candlestick chart with EMA indicators and volume" onPointerLeave={() => setHover(null)}>
       <defs><linearGradient id="chart-paper" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#e5cfaa" stopOpacity=".08" /><stop offset="1" stopColor="#e5cfaa" stopOpacity=".03" /></linearGradient></defs>
       <rect width="960" height="360" fill="url(#chart-paper)" rx="6" />
       {[40, 105, 175, 245, 315].map((row, index) => <g key={row}><path d={`M28 ${row}H932`} stroke="#d8c9b3" strokeOpacity=".25" /><text x="938" y={row + 4} className="chart-axis-text">{priceDigits(max - index * range / 4)}</text></g>)}
@@ -66,7 +66,7 @@ export function EquityChart({ result, progress = 1, compare = false }) {
   const activePoint = hover !== null ? result.equity[hover] : null;
   return <figure className="cinematic-chart equity-chart">
     <figcaption><span>Equity curve</span><span>{compare ? 'Strategy vs buy-and-hold benchmark' : 'Illustrative strategy performance'}</span></figcaption>
-    <svg viewBox="0 0 960 chartHeight" role="img" aria-label="Illustrative equity curve and buy-and-hold benchmark" onPointerLeave={() => setHover(null)}>
+    <svg viewBox={`0 0 960 ${chartHeight}`} role="img" aria-label="Illustrative equity curve and buy-and-hold benchmark" onPointerLeave={() => setHover(null)}>
       <defs><linearGradient id="equity-fill" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#2a78d6" stopOpacity=".15" /><stop offset="1" stopColor="#2a78d6" stopOpacity="0" /></linearGradient></defs>
       {[60, 120, 180, 240, 295].map(row => <path key={row} d={`M28 ${row}H932`} stroke="#d8c9b3" strokeOpacity=".25" />)}
       <path d={`${path}L${x(points.at(-1).index)} 315L28 315Z`} fill="url(#equity-fill)" />
