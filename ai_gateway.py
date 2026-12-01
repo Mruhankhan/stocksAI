@@ -61,7 +61,7 @@ async def gateway_models(request):
         models = []
         for model in payload.get("data", []):
             model_id = model.get("id", "")
-            if model.get("execution_status") != "ready" or model_id.startswith("claude-") or not MODEL_PATTERN.match(model_id):
+            if model.get("execution_status") != "ready" or not MODEL_PATTERN.match(model_id):
                 continue
             parameters = model.get("supported_parameters") or []
             models.append({
