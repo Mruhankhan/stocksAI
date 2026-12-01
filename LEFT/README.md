@@ -1,6 +1,6 @@
 # StocksAI handoff
 
-Last checkpoint: `ce42213` on `main`, followed by this handoff commit.
+Last checkpoint: the quantitative backtesting engine (fixed execution ordering, compatibility wrapper, 32 deterministic tests) and the complete cinematic homepage styling landed on `main` after this file was written. Items 1 and 2 below are done and verified; the remaining items are unchanged.
 
 ## Start here
 
@@ -23,8 +23,8 @@ The Python server prefers `dist/` when it exists. Rebuild before testing product
 
 ## Remaining work
 
-1. **Homepage visibility and styling — highest priority.** `src/cinematic/cinematic.css` still targets the old `chapter-*` classes. The new `CinematicApp.jsx` uses `story-scene`, `market-world`, `opening-copy`, `scene-heading`, `scene-button`, `workbench-layout`, and other new class names. Add their complete layout, canvas sizing (`position: fixed; inset: 0; width/height: 100%`), header/mobile navigation, panels, responsive layout, focus styles, and reduced-motion rules. This is why the new cinematic experience was not visible properly.
-2. **Backtesting integration.** Review and test the quantitative agent's engine and numeric tests. `metrics.js` is present at `ce42213`. Connect fees, slippage, stop-loss, take-profit, and position sizing to real results. Preserve next-bar-open execution. Use `expectancyReturn` for percentage expectancy, `maxConsecutiveLosses` for longest losing streak, and `valueAtRisk`/`conditionalValueAtRisk` (aliases `var`/`cvar`). Do not display null CAGR/Sharpe/Sortino/profit factor as zero. Check `ResearchWorkbench.jsx`, `ResearchIntelligence.jsx`, `BacktestScene.jsx`, `AnalysisScene.jsx`, and `Charts.jsx`.
+1. ~~**Homepage visibility and styling — highest priority.**~~ **Done.** `src/cinematic/cinematic.css` was rewritten for the current class names (fixed full-viewport `.market-world`, header/mobile navigation, scrims for readability, responsive layouts, focus styles, reduced-motion rules) and verified in Chrome at desktop and mobile sizes with zero console errors. A broken SVG `viewBox` in `Charts.jsx` was fixed at the same time.
+2. ~~**Backtesting integration.**~~ **Done.** `engine.js` execution was corrected (entry-candle protective exits, no same-candle re-entry after an exit, exclusive option bounds), `illustrativeBacktest.js` now delegates to the engine, the workbench forwards fees/slippage/stop/TP/size to real results, and `ResearchWorkbench.jsx`, `ResearchIntelligence.jsx`, and `BacktestScene.jsx` use `expectancyReturn`, `maxConsecutiveLosses`, `valueAtRisk`/`conditionalValueAtRisk`, and render null ratios as `—`. 32 deterministic tests pass in `tests/backtesting*.test.js`.
 3. **AI gateway.** Review the FreeLLMAPI implementation and tests. Verify live chat and failover behavior before making claims. Use `FREELLMAPI_DEFAULT_MODEL`; do not expose credentials. Existing backend API is `http://127.0.0.1:3001/v1`, separate from the dashboard.
 4. **Browser QA.** Check screenshots at desktop and mobile sizes, page scroll, menu, links, form, charts, console, network, reduced motion, WebGL fallback/context loss, and scene teardown. Preview tooling was on port 4175; normal Vite is 4173.
 5. **Verification and documentation.** Run `npm test`, `npm run build`, and the Python tests. Investigate `.env` parse warnings without printing or unnecessarily changing secrets. Update README and provider documentation with verified behavior only.
