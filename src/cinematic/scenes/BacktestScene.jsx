@@ -10,7 +10,7 @@ export default function BacktestScene({ candles, result, progress, playing, onTo
     ['Total return', percent(result.totalReturn)],
     ['Win rate', percent(result.winRate)],
     ['Max drawdown', percent(result.maxDrawdown)],
-    ['Sharpe ratio', result.sharpe.toFixed(2)],
+    ['Sharpe ratio', Number.isFinite(result.sharpe) ? result.sharpe.toFixed(2) : '—'],
     ['Total trades', result.totalTrades.toString()],
   ];
   return <section className="story-scene backtest-scene" id="backtest" aria-labelledby="backtest-title">

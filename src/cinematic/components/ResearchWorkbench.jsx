@@ -4,6 +4,7 @@ import { EquityChart } from './Charts.jsx';
 import { SceneHeading } from './Scenes.jsx';
 
 const percent = value => `${(value * 100).toFixed(2)}%`;
+const ratio = value => Number.isFinite(value) ? value.toFixed(2) : '—';
 
 export default function ResearchWorkbench() {
   const [settings, setSettings] = useState({ symbol: 'ILLUSTRATIVE', fast: 9, slow: 21, initialCapital: 10000, feeBps: 5, slippageBps: 2, stopLoss: 0.08, takeProfit: 0.16, positionSize: 0.95 });
@@ -54,13 +55,13 @@ export default function ResearchWorkbench() {
           <EquityChart result={result} compare />
           <dl className="research-metrics">
             <div><dt>Total return</dt><dd>{percent(result.totalReturn)}</dd></div>
-            <div><dt>CAGR</dt><dd>{percent(result.cagr ?? 0)}</dd></div>
-            <div><dt>Sharpe</dt><dd>{Number(result.sharpe).toFixed(2)}</dd></div>
-            <div><dt>Sortino</dt><dd>{Number(result.sortino ?? 0).toFixed(2)}</dd></div>
+            <div><dt>CAGR</dt><dd>{Number.isFinite(result.cagr) ? percent(result.cagr) : '—'}</dd></div>
+            <div><dt>Sharpe</dt><dd>{ratio(result.sharpe)}</dd></div>
+            <div><dt>Sortino</dt><dd>{ratio(result.sortino)}</dd></div>
             <div><dt>Max drawdown</dt><dd>{percent(result.maxDrawdown)}</dd></div>
-            <div><dt>Profit factor</dt><dd>{Number(result.profitFactor ?? 0).toFixed(2)}</dd></div>
+            <div><dt>Profit factor</dt><dd>{ratio(result.profitFactor)}</dd></div>
             <div><dt>Win rate</dt><dd>{percent(result.winRate)}</dd></div>
-            <div><dt>Expectancy</dt><dd>{percent(result.expectancy ?? 0)}</dd></div>
+            <div><dt>Expectancy</dt><dd>{percent(result.expectancyReturn ?? 0)}</dd></div>
           </dl>
           {result.totalTrades === 0 && <p className="empty-notice">No crossover entries occurred in this illustrative window. Try a different EMA pair; no performance has been inferred.</p>}
           <p className="research-method">Signals are evaluated at candle close. New positions execute at the next candle’s open. Results include configured execution costs where supported. This is a learning tool, not investment advice.</p>

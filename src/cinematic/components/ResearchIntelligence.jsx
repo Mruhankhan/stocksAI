@@ -10,10 +10,10 @@ export default function ResearchIntelligence({ result }) {
         <dl className="risk-metrics">
           <div><dt>Maximum drawdown</dt><dd>{(result.maxDrawdown * 100).toFixed(2)}%</dd></div>
           <div><dt>Annualized volatility</dt><dd>{((result.volatility ?? 0) * 100).toFixed(2)}%</dd></div>
-          <div><dt>Historical VaR (95%)</dt><dd>{((result.var95 ?? 0) * 100).toFixed(2)}%</dd></div>
-          <div><dt>Historical CVaR (95%)</dt><dd>{((result.cvar95 ?? 0) * 100).toFixed(2)}%</dd></div>
+          <div><dt>Historical VaR (95%)</dt><dd>{((result.valueAtRisk ?? 0) * 100).toFixed(2)}%</dd></div>
+          <div><dt>Historical CVaR (95%)</dt><dd>{((result.conditionalValueAtRisk ?? 0) * 100).toFixed(2)}%</dd></div>
           <div><dt>Market exposure</dt><dd>{((result.exposure ?? 0) * 100).toFixed(1)}%</dd></div>
-          <div><dt>Longest losing streak</dt><dd>{result.consecutiveLosses ?? 0}</dd></div>
+          <div><dt>Longest losing streak</dt><dd>{result.maxConsecutiveLosses ?? 0}</dd></div>
         </dl>
       </div>
       <p className="section-note">This single-asset example does not establish portfolio correlation or a reliable probability of ruin. Historical tail estimates are not loss limits.</p>
