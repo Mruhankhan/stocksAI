@@ -1,4 +1,6 @@
 import { calculateEma, calculateVwap } from './math.js';
+import { buildVolumeProfile } from '../analysis/orderflow.js';
+import { supportResistanceLevels } from '../analysis/levels.js';
 
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const number = value => Number(value).toFixed(2);
@@ -15,7 +17,8 @@ export class TerminalChart {
     this.drawings = [];
     this.draft = null;
     this.tool = 'cursor';
-    this.indicators = { ema9: true, ema21: true, vwap: false, volume: true };
+    this.indicators = { ema9: true, ema21: true, vwap: false, volume: true, profile: false };
+    this.showLevels = false;
     this.spacing = 7;
     this.firstIndex = 0;
     this.followLive = true;
@@ -247,6 +250,8 @@ export class TerminalChart {
     if (this.indicators.ema9) this.drawSeries(calculateEma(this.candles, 9), css('--color-amber'));
     if (this.indicators.ema21) this.drawSeries(calculateEma(this.candles, 21), css('--color-violet'));
     if (this.indicators.vwap) this.drawSeries(calculateVwap(this.candles), css('--color-accent'));
+    if (this.indicators.profile) this.drawVolumeProfile(visible, first, last);
+    if (this.showLevels) this.drawSupportResistance();
     if (this.compare.length && this.compareSymbol) {
       const compareByTime = new Map(this.compare.map(candle => [candle.time, candle.close]));
       const paired = this.candles.filter(candle => compareByTime.has(candle.time));
@@ -280,6 +285,71 @@ export class TerminalChart {
     });
     this.drawCursor();
   }
+  /** Volume-at-price histogram over the VISIBLE candles, drawn in the right
+   * margin of the plot area. Estimated from OHLCV (no tick data exists). */
+  drawVolumeProfile(visible, first, last) {
+    if (visible.length < 4) return;
+    const profile = buildVolumeProfile(visible, Math.min(48, Math.max(12, Math.round(this.height / 14))));
+    if (!profile) return;
+    const ctx = this.ctx;
+    const width = Math.min(150, this.plotWidth * 0.3);
+    const x0 = this.plotWidth - width;
+    const maxVolume = profile.totalVolume || 1;
+    ctx.save();
+    for (const bin of profile.bins) {
+      if (bin.volume <= 0) continue;
+      const yTop = this.frame.y(bin.high);
+      const yBottom = this.frame.y(bin.low);
+      const barHeight = Math.max(1, yBottom - yTop - 0.5);
+      const barWidth = Math.min(width, bin.volume / maxVolume * width);
+      const inValueArea = bin.low >= profile.valueArea.low && bin.high <= profile.valueArea.high;
+      ctx.globalAlpha = inValueArea ? 0.34 : 0.18;
+      ctx.fillStyle = inValueArea ? css('--color-accent') : css('--color-muted');
+      ctx.fillRect(x0 + (width - barWidth), yTop, barWidth, barHeight);
+    }
+    ctx.globalAlpha = 1;
+    // Point of control line across the plot.
+    const pocY = this.frame.y(profile.poc.mid);
+    if (pocY > this.frame.pad && pocY < this.height) {
+      ctx.strokeStyle = css('--color-amber');
+      ctx.setLineDash([2, 3]);
+      ctx.beginPath(); ctx.moveTo(0, pocY); ctx.lineTo(this.plotWidth, pocY); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = css('--color-amber');
+      ctx.font = `500 9px ${css('--font-body')}`;
+      ctx.fillText('POC', 6, pocY - 4);
+    }
+    ctx.font = `500 9px ${css('--font-body')}`;
+    ctx.fillStyle = css('--color-muted');
+    ctx.fillText('Vol@Price (est.)', x0 + 4, this.frame.pad + 9);
+    ctx.restore();
+  }
+
+  /** Swing-clustered support/resistance lines across the loaded candles. */
+  drawSupportResistance() {
+    const { levels } = supportResistanceLevels(this.candles, { lookback: 5, tolerance: 0.004 });
+    const ctx = this.ctx;
+    const lastClose = this.candles.at(-1).close;
+    const supports = levels.filter(level => level.role === 'support').sort((a, b) => b.price - a.price).slice(0, 3);
+    const resistances = levels.filter(level => level.role === 'resistance').sort((a, b) => a.price - b.price).slice(0, 3);
+    ctx.save();
+    ctx.font = `500 10px ${css('--font-body')}`;
+    for (const level of [...supports, ...resistances]) {
+      const y = this.frame.y(level.price);
+      if (y < this.frame.pad || y > this.height - 24) continue;
+      const isSupport = level.price <= lastClose;
+      ctx.strokeStyle = isSupport ? css('--color-positive') : css('--color-negative');
+      ctx.globalAlpha = Math.min(0.9, 0.4 + level.touches * 0.12);
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.plotWidth, y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = ctx.strokeStyle;
+      ctx.fillText(`${isSupport ? 'S' : 'R'}${level.price.toFixed(2)} ×${level.touches}`, 8, y - 4);
+      ctx.globalAlpha = 1;
+    }
+    ctx.restore();
+  }
+
   drawCursor() {
     if (!this.cursor || !this.frame) {
       this.dataWindow.textContent = 'Move over the chart to inspect a candle';

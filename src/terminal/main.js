@@ -3,9 +3,11 @@ import { renderTerminal } from './page.js';
 import { TerminalChart } from '../charts/TerminalChart.js';
 import { fetchMarketChart } from '../charts/data.js';
 import { intervalSeconds, technicalSnapshot } from '../charts/math.js';
+import { aggressionSummary, buildVolumeProfile, cumulativeDeltaSeries, estimateCandleDelta } from '../analysis/orderflow.js';
+import { calculateRsi, floorPivots, mtfSnapshot, supportResistanceLevels } from '../analysis/levels.js';
 import { AIAnalysis } from '../ai/AIAnalysis.js';
 import { runEmaCrossoverBacktest } from '../backtesting/engine.js';
-import { loadDrawings, saveDrawings, loadAlerts, saveAlerts, loadBacktestSettings, saveBacktestSettings } from './storage.js';
+import { loadDrawings, saveDrawings, loadAlerts, saveAlerts, loadBacktestSettings, saveBacktestSettings, loadWatchlistSymbols, saveWatchlistSymbols } from './storage.js';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -33,6 +35,9 @@ const state = {
   replayIndex: 0,
   replaySpeed: 700,
   compareSymbol: '',
+  capabilities: {},
+  watchlistSymbols: loadWatchlistSymbols(),
+  mtfCache: null,
 };
 const chart = new TerminalChart($('#price-chart'), $('#data-window'));
 const ai = new AIAnalysis($('#ai-analysis'), () => ({ symbol: state.symbol, interval: state.interval, candles: state.candles }));
@@ -54,6 +59,7 @@ function syncIndicators() {
     ema21: $('#ema21-toggle').checked,
     vwap: $('#vwap-toggle').checked,
     volume: $('#volume-toggle').checked,
+    profile: $('#profile-toggle').checked,
   };
   chart.render();
 }
@@ -189,7 +195,9 @@ async function loadSymbol(symbol, { silent = false } = {}) {
     syncDrawings();
     if (!state.fullCandles.length) throw new Error(`No chart candles are available for ${normalized}.`);
     const chartMeta = candles.providerMeta || {};
+    state.capabilities = chartMeta.capabilities || {};
     setDataBadge({ provider: chartMeta.provider, delayed: chartMeta.delayed, stale: chartMeta.stale });
+    onCandlesChanged();
 
     try {
       const { summary, meta } = await fetchSummary(normalized, state.request.signal);
@@ -202,7 +210,7 @@ async function loadSymbol(symbol, { silent = false } = {}) {
     clearError();
     ai.reset();
     startRefresh();
-    feed.subscribe([state.symbol, ...WATCHLIST.filter(item => item !== state.symbol)]);
+    feed.subscribe([state.symbol, ...state.watchlistSymbols.filter(item => item !== state.symbol)]);
     const url = new URL(location.href);
     url.searchParams.set('symbol', state.symbol);
     url.searchParams.set('interval', state.interval);
@@ -230,6 +238,8 @@ function startRefresh() {
       state.candles = candles;
       chart.setData(candles);
       const chartMeta = candles.providerMeta || {};
+      state.capabilities = chartMeta.capabilities || {};
+      onCandlesChanged();
       if (summaryResult) renderSummary(summaryResult.summary, { ...summaryResult.meta, stale: chartMeta.stale, delayed: summaryResult.meta.delayed || chartMeta.delayed });
       else setDataBadge({ provider: chartMeta.provider, delayed: true, stale: chartMeta.stale });
       if (!chartMeta.stale && marketSession().live) {
@@ -241,7 +251,8 @@ function startRefresh() {
   }, 30000);
 }
 
-const WATCHLIST = ['SPY', 'QQQ', 'DIA', 'AAPL', 'NVDA', 'MSFT', 'TSLA'];
+const DEFAULT_WATCHLIST = ['SPY', 'QQQ', 'DIA', 'AAPL', 'NVDA', 'MSFT', 'TSLA'];
+if (!Array.isArray(state.watchlistSymbols) || !state.watchlistSymbols.length) state.watchlistSymbols = [...DEFAULT_WATCHLIST];
 
 // LiveFeed: WebSocket client for the backend quote hub. Auto-reconnects with
 // exponential backoff and forces a reconnect when the server heartbeat (15s
@@ -399,7 +410,7 @@ function renderWatchlistItem(symbol, summary) {
 async function refreshWatchlist() {
   clearTimeout(watchlistTimer);
   watchlistTimer = setTimeout(async () => {
-    const symbols = WATCHLIST.filter(symbol => symbol !== state.symbol);
+    const symbols = state.watchlistSymbols.filter(symbol => symbol !== state.symbol);
     for (const symbol of symbols) {
       if (state.watchlist.has(symbol)) continue;
       try {
@@ -407,7 +418,7 @@ async function refreshWatchlist() {
         renderWatchlistItem(symbol, summary);
       } catch { renderWatchlistItem(symbol, { display_name: symbol }); }
     }
-    feed.subscribe(WATCHLIST);
+    feed.subscribe(state.watchlistSymbols);
   }, 600);
 }
 function renderAlerts() {
@@ -470,6 +481,7 @@ function replayStep(direction = 1) {
   state.replayIndex = Math.max(2, Math.min(state.fullCandles.length, state.replayIndex + direction));
   state.candles = state.fullCandles.slice(0, state.replayIndex);
   chart.setData(state.candles);
+  onCandlesChanged();
   syncReplayControls();
   if (state.replayIndex >= state.fullCandles.length) pauseReplay();
 }
@@ -563,7 +575,8 @@ $('#clear-drawings').addEventListener('click', () => {
   status('Drawings cleared for this symbol and timeframe.');
 });
 $('#reset-view').addEventListener('click', () => chart.reset());
-['ema9', 'ema21', 'vwap', 'volume'].forEach(name => $(`#${name}-toggle`).addEventListener('change', syncIndicators));
+['ema9', 'ema21', 'vwap', 'volume', 'profile'].forEach(name => $(`#${name}-toggle`).addEventListener('change', syncIndicators));
+$('#levels-toggle').addEventListener('change', event => { chart.showLevels = event.target.checked; chart.render(); });
 $('#scale-input').addEventListener('input', event => { chart.padding = Number(event.target.value); chart.render(); });
 $('#indicator-menu-toggle').addEventListener('click', () => {
   const open = $('#indicator-panel').hidden;
@@ -618,6 +631,258 @@ $('#alert-form').addEventListener('submit', event => {
   status(`${state.symbol} alert saved locally. Alerts trigger while the terminal is open.`);
 });
 $('#retry-chart').addEventListener('click', () => loadSymbol(state.symbol));
+
+// ---------------------------------------------------------------- analysis
+// Order flow, levels, MTF and market overview. Every buy/sell figure is an
+// ESTIMATE from OHLCV anatomy; capability-gated features (depth, L2, trades,
+// aggressor) render explicit "unavailable" banners instead of fake data.
+const capabilityLabels = {
+  level2: 'Level 2 order book',
+  depth: 'Order-book depth',
+  trades: 'Time & sales trade tape',
+  aggressor: 'Aggressor-side classification',
+};
+const signed = value => Number.isFinite(value) ? `${value >= 0 ? '+' : ''}${compact.format(value)}` : '—';
+
+function onCandlesChanged() {
+  renderOrderFlow();
+  renderLevels();
+}
+
+function renderCapabilityBanner() {
+  const container = $('#orderflow-unavailable');
+  const label = $('#orderflow-capabilities');
+  if (!container) return;
+  const capabilities = state.capabilities || {};
+  const missing = Object.entries(capabilityLabels).filter(([key]) => capabilities[key] === false);
+  container.hidden = missing.length === 0;
+  container.replaceChildren(...missing.map(([key, text]) => {
+    const row = document.createElement('div');
+    row.className = 'capability-unavailable';
+    row.textContent = `Unavailable via provider: ${text}`;
+    return row;
+  }));
+  if (label) {
+    const provider = state.summary?.full_exchange_name === 'Illustrative Data' ? 'no provider' : 'active provider';
+    label.textContent = `Estimates from OHLCV · ${provider}${missing.length ? ` · ${missing.length} capability gap${missing.length === 1 ? '' : 's'}` : ''}`;
+  }
+}
+
+function deltaSparkline(series, { width = 100, height = 34 } = {}) {
+  if (series.length < 2) return '<span class="sparkline-empty">not enough candles</span>';
+  const values = series.map(point => point.cumulative);
+  const min = Math.min(...values, 0);
+  const max = Math.max(...values, 0);
+  const range = max - min || 1;
+  const x = index => index / (series.length - 1) * width;
+  const y = value => height - (value - min) / range * height;
+  const zero = y(0);
+  const path = series.map((point, index) => `${index ? 'L' : 'M'}${x(index).toFixed(1)} ${y(point.cumulative).toFixed(1)}`).join(' ');
+  return `<svg viewBox="0 0 ${width} ${height}" preserveAspectRatio="none" role="img" aria-label="Cumulative estimated delta">
+    <line x1="0" x2="${width}" y1="${zero.toFixed(1)}" y2="${zero.toFixed(1)}" stroke="var(--color-rule-2)" stroke-width="0.6"></line>
+    <path d="${path}" fill="none" stroke="${values.at(-1) >= 0 ? 'var(--color-positive)' : 'var(--color-negative)'}" stroke-width="1.6"></path>
+  </svg>`;
+}
+
+function renderOrderFlow() {
+  renderCapabilityBanner();
+  const statsEl = $('#orderflow-stats');
+  const deltaEl = $('#orderflow-delta');
+  const profileEl = $('#orderflow-profile');
+  const footprintEl = $('#orderflow-footprint');
+  if (!statsEl) return;
+  const candles = state.candles;
+  if (!candles || candles.length < 3) {
+    statsEl.innerHTML = '<p class="panel-note">Load a symbol to compute order-flow estimates.</p>';
+    deltaEl.innerHTML = '';
+    profileEl.innerHTML = '';
+    footprintEl.innerHTML = '';
+    return;
+  }
+  const summary = aggressionSummary(candles);
+  const deltaSeries = cumulativeDeltaSeries(candles);
+  const rsi = calculateRsi(candles, 14).at(-1)?.value;
+  const recent = candles.slice(-20);
+  const averageVolume = recent.reduce((sum, candle) => sum + (candle.volume || 0), 0) / recent.length;
+  const relativeVolume = averageVolume ? (candles.at(-1).volume || 0) / averageVolume : null;
+  const stats = [
+    ['Est. buy vol', compact.format(summary.buyVolume)],
+    ['Est. sell vol', compact.format(summary.sellVolume)],
+    ['Est. net delta', signed(summary.delta)],
+    ['Buy pressure', summary.buyRatio == null ? '—' : `${(summary.buyRatio * 100).toFixed(1)}%`],
+    ['Rel. volume (20)', relativeVolume == null ? '—' : `${relativeVolume.toFixed(2)}×`],
+    ['RSI 14', Number.isFinite(rsi) ? rsi.toFixed(1) : '—'],
+    ['Buy streak', String(summary.maxConsecutiveBuyCandles)],
+    ['Sell streak', String(summary.maxConsecutiveSellCandles)],
+  ];
+  statsEl.innerHTML = `<dl class="metric-grid">${stats.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    <p class="panel-note">Split method: close position within each candle's high-low range. This is not bid/ask volume.</p>`;
+  deltaEl.innerHTML = `<h3 class="panel-subhead">Cumulative delta (estimated)</h3>
+    <div class="delta-spark">${deltaSparkline(deltaSeries)}</div>
+    <p class="panel-note">Running sum of per-candle estimated delta over ${deltaSeries.length} candles.</p>`;
+  const profile = buildVolumeProfile(candles.slice(-Math.min(candles.length, 120)), 24);
+  if (profile) {
+    profileEl.innerHTML = `<h3 class="panel-subhead">Volume profile</h3>
+      <dl class="metric-grid">
+        <div><dt>POC</dt><dd>${profile.poc.mid.toFixed(2)}</dd></div>
+        <div><dt>Value area</dt><dd>${profile.valueArea.low.toFixed(2)} – ${profile.valueArea.high.toFixed(2)}</dd></div>
+        <div><dt>VA share</dt><dd>${(profile.valueArea.volumeShare * 100).toFixed(0)}%</dd></div>
+        <div><dt>Total vol</dt><dd>${compact.format(profile.totalVolume)}</dd></div>
+      </dl>
+      <p class="panel-note">Candle volume spread uniformly across each high-low range (no tick clustering).</p>`;
+  }
+  const recentCandles = candles.slice(-8);
+  const rows = recentCandles.slice().reverse().map(candle => {
+    const estimate = estimateCandleDelta(candle);
+    if (!estimate) return '';
+    const share = estimate.volume > 0 ? estimate.buyVolume / estimate.volume : 0.5;
+    return `<tr><td>${formatTime(candle.time)}</td><td class="positive">${compact.format(estimate.buyVolume)}</td><td class="negative">${compact.format(estimate.sellVolume)}</td>
+      <td><span class="imbalance-bar"><i class="buy" style="width:${(share * 100).toFixed(0)}%"></i><i class="sell" style="width:${(100 - share * 100).toFixed(0)}%"></i></span></td>
+      <td class="${estimate.delta >= 0 ? 'positive' : 'negative'}">${signed(estimate.delta)}</td></tr>`;
+  }).join('');
+  footprintEl.innerHTML = `<h3 class="panel-subhead">Per-candle estimated split</h3>
+    <table class="delta-table"><thead><tr><th>Time</th><th>Est. buy</th><th>Est. sell</th><th>Balance</th><th>Δ</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderLevels() {
+  const container = $('#levels-content');
+  if (!container) return;
+  const candles = state.fullCandles;
+  if (!candles || candles.length < 12) {
+    container.innerHTML = '<p class="panel-note">Load a symbol to compute swing-based support/resistance and floor pivots.</p>';
+    chart.showLevels = $('#levels-toggle')?.checked && false;
+    return;
+  }
+  const analysis = supportResistanceLevels(candles, { lookback: 5, tolerance: 0.004 });
+  const priorSession = candles.length >= 2 ? candles.at(-2) : null;
+  const pivots = floorPivots(priorSession);
+  const list = analysis.levels.slice(0, 8).map(level => `<tr>
+      <td class="${level.role === 'support' ? 'positive' : 'negative'}">${level.price.toFixed(2)}</td>
+      <td>${level.role}</td><td>×${level.touches}</td><td>${formatTime(level.lastTime)}</td></tr>`).join('');
+  const pivotRow = pivots ? [['R3', pivots.r3], ['R2', pivots.r2], ['R1', pivots.r1], ['P', pivots.pivot], ['S1', pivots.s1], ['S2', pivots.s2], ['S3', pivots.s3]]
+    .map(([name, value]) => `<div><dt>${name}</dt><dd>${value.toFixed(2)}</dd></div>`).join('') : '';
+  container.innerHTML = `
+    <h3 class="panel-subhead">Swing levels — ${analysis.derivedFrom || ''}</h3>
+    ${list ? `<table class="levels-table"><thead><tr><th>Price</th><th>Role</th><th>Touches</th><th>Last swing</th></tr></thead><tbody>${list}</tbody></table>` : '<p class="panel-note">No qualifying swings on this window; widen the range or load more candles.</p>'}
+    ${pivots ? `<h3 class="panel-subhead">Floor pivots (prior candle)</h3><dl class="metric-grid">${pivotRow}</dl>` : '<p class="panel-note">Pivots need a completed prior candle.</p>'}
+    <p class="panel-note">Toggle “Support / resistance” in the indicator menu to draw the nearest clusters on the chart.</p>`;
+  chart.showLevels = $('#levels-toggle')?.checked || false;
+}
+
+async function refreshMtf() {
+  const content = $('#mtf-content');
+  if (!content) return;
+  const symbol = state.symbol;
+  content.innerHTML = '<p class="panel-note">Loading 1m, 5m, 15m, 30m, 1h and 1D candles…</p>';
+  const intervals = ['1m', '5m', '15m', '30m', '1h', '1D'];
+  const byInterval = {};
+  for (const interval of intervals) {
+    try {
+      byInterval[interval] = await fetchMarketChart(symbol, interval);
+    } catch { byInterval[interval] = []; }
+  }
+  if (symbol !== state.symbol) return; // symbol switched while loading
+  const snapshot = mtfSnapshot(byInterval);
+  state.mtfCache = { snapshot, at: Date.now(), symbol };
+  const rows = snapshot.frames.map(frame => frame.available ? `<tr>
+      <td>${frame.interval}</td>
+      <td>${frame.close?.toFixed?.(2) ?? '—'}</td>
+      <td class="${frame.trend === 'up' ? 'positive' : frame.trend === 'down' ? 'negative' : ''}">${frame.trend}</td>
+      <td>${frame.emaSlope}</td>
+      <td>${frame.rsi ?? '—'}</td>
+      <td>${frame.vwapPosition ?? '—'}</td></tr>`
+    : `<tr><td>${frame.interval}</td><td colspan="5" class="muted">${frame.reason}</td></tr>`).join('');
+  content.innerHTML = `<table class="levels-table mtf-table"><thead><tr><th>TF</th><th>Close</th><th>Trend</th><th>EMA21</th><th>RSI</th><th>VWAP</th></tr></thead><tbody>${rows}</tbody></table>
+    <p class="panel-note">Alignment: <strong class="${snapshot.alignment === 'bullish' ? 'positive' : snapshot.alignment === 'bearish' ? 'negative' : ''}">${snapshot.alignment}</strong> (${snapshot.bullishFrames}↑ / ${snapshot.bearishFrames}↓ of ${snapshot.frames.filter(frame => frame.available).length}).</p>`;
+  status(`Multi-timeframe snapshot for ${symbol} computed from provider candles.`);
+}
+
+// Market overview strip: real delayed quotes for indices and sector ETFs.
+const OVERVIEW_SYMBOLS = [
+  { symbol: 'SPY', label: 'S&P 500' },
+  { symbol: 'QQQ', label: 'Nasdaq 100' },
+  { symbol: 'DIA', label: 'Dow 30' },
+  { symbol: 'IWM', label: 'Russell 2k' },
+  { symbol: 'VIXY', label: 'VIX proxy' },
+  { symbol: 'XLK', label: 'Tech' },
+  { symbol: 'XLF', label: 'Financials' },
+  { symbol: 'XLE', label: 'Energy' },
+];
+let overviewTimer;
+async function refreshOverview() {
+  const pills = $('#overview-pills');
+  const statusEl = $('#overview-status');
+  if (!pills) return;
+  let failures = 0;
+  for (const item of OVERVIEW_SYMBOLS) {
+    let pill = pills.querySelector(`[data-overview="${item.symbol}"]`);
+    if (!pill) {
+      pill = document.createElement('button');
+      pill.type = 'button';
+      pill.dataset.overview = item.symbol;
+      pill.className = 'overview-pill';
+      pill.setAttribute('role', 'listitem');
+      pill.addEventListener('click', () => loadSymbol(item.symbol));
+      pills.append(pill);
+    }
+    try {
+      const { summary } = await fetchSummary(item.symbol);
+      const current = summaryPrice(summary);
+      const previous = Number(summary.regular_market_previous_close ?? summary.previous_close ?? current);
+      const change = previous ? (current - previous) / previous * 100 : 0;
+      pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>${price(current)}</strong><span class="${change >= 0 ? 'positive' : 'negative'}">${change >= 0 ? '+' : ''}${change.toFixed(2)}%</span>`;
+      pill.title = `${item.symbol} · ${summary.display_name || ''}`;
+    } catch {
+      failures += 1;
+      pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>—</strong><span class="muted">unavailable</span>`;
+    }
+  }
+  if (statusEl) statusEl.textContent = failures ? `${OVERVIEW_SYMBOLS.length - failures}/${OVERVIEW_SYMBOLS.length} quotes` : '';
+  clearTimeout(overviewTimer);
+  overviewTimer = setTimeout(refreshOverview, 60000);
+}
+
+// Watchlist editing: persisted locally, add/remove symbols.
+function renderWatchlistChrome() {
+  const container = $('#watchlist');
+  for (const symbol of [...container.children]) {
+    const row = symbol.dataset.watchSymbol ? symbol : null;
+    if (row && !state.watchlistSymbols.includes(row.dataset.watchSymbol)) row.remove();
+  }
+}
+function addWatchlistSymbol(symbol) {
+  const normalized = normalize(symbol);
+  if (!normalized) return false;
+  if (!state.watchlistSymbols.includes(normalized)) {
+    state.watchlistSymbols.push(normalized);
+    saveWatchlistSymbols(state.watchlistSymbols);
+    refreshWatchlist();
+    feed.subscribe([normalized]);
+    status(`${normalized} added to the watchlist (saved locally).`);
+    return true;
+  }
+  status(`${normalized} is already on the watchlist.`);
+  return false;
+}
+function removeWatchlistSymbol(symbol) {
+  state.watchlistSymbols = state.watchlistSymbols.filter(item => item !== symbol);
+  saveWatchlistSymbols(state.watchlistSymbols);
+  renderWatchlistChrome();
+  status(`${symbol} removed from the watchlist.`);
+}
+$('#watchlist-add-form').addEventListener('submit', event => {
+  event.preventDefault();
+  const input = $('#watchlist-add-input');
+  addWatchlistSymbol(input.value);
+  input.value = '';
+});
+
+// Order-flow and levels panel toggles.
+$('#orderflow-panel-toggle').addEventListener('click', () => setPanel('#orderflow-panel', $('#orderflow-panel').hidden, $('#orderflow-panel-toggle')));
+$('#orderflow-panel-close').addEventListener('click', () => setPanel('#orderflow-panel', false, $('#orderflow-panel-toggle')));
+$('#levels-panel-toggle').addEventListener('click', () => setPanel('#levels-panel', $('#levels-panel').hidden, $('#levels-panel-toggle')));
+$('#levels-panel-close').addEventListener('click', () => setPanel('#levels-panel', false, $('#levels-panel-toggle')));
+$('#mtf-refresh').addEventListener('click', refreshMtf);
 
 // Backtesting window: the quantitative engine runs on the loaded candles while
 // the chart and its drawing tools stay on the normal page.

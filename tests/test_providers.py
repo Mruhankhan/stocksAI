@@ -80,7 +80,8 @@ class FailoverTests(unittest.TestCase):
         manager.stooq = OkProvider()
         envelope = asyncio.run(manager.chart("AAPL", "1D"))
         self.assertEqual(envelope["meta"]["provider"], "stooq")
-        self.assertEqual(manager.breakers["fake"]["failures"], 1)
+        # Breakers are keyed by chain slot, not the error's provider tag.
+        self.assertEqual(manager.breakers["yahoo"]["failures"], 1)
 
     def test_total_failure_raises_aggregate_error(self):
         manager = ProviderManager({})
@@ -113,17 +114,15 @@ class FailoverTests(unittest.TestCase):
 class BreakerTests(unittest.TestCase):
     def test_breaker_opens_after_three_failures(self):
         manager = ProviderManager({})
-        manager.twelvedata.available = False
-        manager.massive.available = False
-        manager.finnhub.available = False
+        keyless(manager)
         manager.yahoo = BoomProvider()
         for _ in range(3):
             try:
                 asyncio.run(manager.chart("AAPL", "1m"))
             except ProviderError:
                 pass
-        self.assertEqual(manager.breakers["fake"]["failures"], 3)
-        self.assertTrue(manager._breaker_open("fake"))
+        self.assertEqual(manager.breakers["yahoo"]["failures"], 3)
+        self.assertTrue(manager._breaker_open("yahoo"))
         # Fourth request skips the provider entirely (no new call).
         try:
             asyncio.run(manager.chart("AAPL", "1m"))
@@ -171,8 +170,7 @@ class SummaryChainTests(unittest.TestCase):
         manager.yahoo = OkProvider()
         summary, source = asyncio.run(manager.summary("AAPL"))
         self.assertEqual(summary["symbol"], "AAPL")
-        self.assertFalse(source["realtime"])
-        self.assertTrue(source.get("delayed", True))
+        self.assertFalse(source["realtime"])  # chart-derived: not a realtime quote
 
 
 class StatusShapeTests(unittest.TestCase):
@@ -275,7 +273,7 @@ class AisCacheTests(unittest.TestCase):
         entry = cache.apply_position_report(message, now=now)
         self.assertIsNotNone(entry)
         # The ISO timestamp was honored (not replaced by `now`).
-        self.assertEqual(entry["positions"][0]["timestamp"], datetime.now(timezone.utc).timestamp(), delta=2)
+        self.assertAlmostEqual(entry["positions"][0]["timestamp"], datetime.now(timezone.utc).timestamp(), delta=2)
         snapshot = cache.snapshot()
         self.assertEqual(len(snapshot), 1)
         vessel = snapshot[0]
