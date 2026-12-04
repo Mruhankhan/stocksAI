@@ -26,6 +26,7 @@ const paths = {
   panel: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M15 4v16"/>',
   home: '<path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-6h6v6"/>',
   refresh: '<path d="M20 7a8 8 0 1 0 1 7M20 3v6h-6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
   eye: '<path d="M3 12s3-6 9-6 9 6 9 6-3 6-9 6-9-6-9-6Z"/><circle cx="12" cy="12" r="2"/>',
   check: '<path d="m5 12 4 4L19 6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-11v1"/>',
