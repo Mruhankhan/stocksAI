@@ -1,10 +1,11 @@
 import '../../styles/terminal.css';
 import { renderTerminal } from './page.js';
 import { TerminalChart } from '../charts/TerminalChart.js';
-import { fetchMarketChart, createIllustrativeCandles } from '../charts/data.js';
+import { fetchMarketChart } from '../charts/data.js';
 import { intervalSeconds, technicalSnapshot } from '../charts/math.js';
 import { AIAnalysis } from '../ai/AIAnalysis.js';
-import { loadDrawings, saveDrawings, loadAlerts, saveAlerts } from './storage.js';
+import { runEmaCrossoverBacktest } from '../backtesting/engine.js';
+import { loadDrawings, saveDrawings, loadAlerts, saveAlerts, loadBacktestSettings, saveBacktestSettings } from './storage.js';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -84,7 +85,7 @@ function marketSession(summary = state.summary) {
 function summaryPrice(summary) {
   return Number(summary?.regular_market_price ?? summary?.current_price ?? summary?.close ?? state.candles.at(-1)?.close);
 }
-function renderSummary(summary, { fallback = false } = {}) {
+function renderSummary(summary, meta = {}) {
   state.summary = summary;
   const last = state.fullCandles.at(-1);
   const current = summaryPrice(summary);
@@ -92,15 +93,7 @@ function renderSummary(summary, { fallback = false } = {}) {
   const change = current - previous;
   const percentage = previous ? change / previous * 100 : 0;
   $('#quote-symbol').textContent = state.symbol;
-  
-  // Show if data is illustrative
-  const displayName = summary.display_name || summary.short_name || summary.long_name || state.symbol;
-  if (summary.is_illustrative) {
-    $('#quote-name').textContent = `${displayName} (Illustrative)`;
-  } else {
-    $('#quote-name').textContent = displayName;
-  }
-  
+  $('#quote-name').textContent = summary.display_name || summary.short_name || summary.long_name || state.symbol;
   $('#exchange').textContent = summary.full_exchange_name || summary.exchange || 'US';
   $('#quote-price').textContent = price(current);
   $('#ohlc-change').textContent = `${change >= 0 ? '+' : ''}${change.toFixed(2)} (${percentage >= 0 ? '+' : ''}${percentage.toFixed(2)}%)`;
@@ -111,20 +104,31 @@ function renderSummary(summary, { fallback = false } = {}) {
   $('#ohlc-low').textContent = price(summary.regular_market_day_low ?? summary.day_low ?? last?.low);
   $('#ohlc-close').textContent = price(current);
   $('#volume-value').textContent = Number.isFinite(Number(summary.regular_market_volume ?? summary.volume)) ? compact.format(Number(summary.regular_market_volume ?? summary.volume)) : compact.format(last?.volume || 0);
-  
-  // Update market state indicator
-  let marketStateText = marketSession().label;
-  if (fallback || summary.is_illustrative) {
-    marketStateText = 'Illustrative Data';
-    $('#market-state').classList.add('illustrative');
-  } else {
-    $('#market-state').classList.remove('illustrative');
-  }
-  $('#market-state').textContent = marketStateText;
-  
+  $('#market-state').textContent = marketSession().label;
+  setDataBadge(meta);
   $('#quote-range').textContent = state.interval;
   updateCountdown();
   renderWatchlistItem(state.symbol, { ...summary, current_price: current, previous_close: previous, display_name: $('#quote-name').textContent });
+}
+
+function setDataBadge(meta = {}) {
+  const badge = $('#data-provider');
+  if (!badge) return;
+  const provider = meta.provider || meta.feed || 'engine';
+  const stale = meta.stale === true;
+  const delayed = meta.delayed === true || meta.realtime === false || stale;
+  badge.classList.remove('feed-live', 'feed-delayed', 'feed-stale', 'feed-offline');
+  if (stale) {
+    badge.textContent = `STALE · ${provider}`;
+    badge.classList.add('feed-stale');
+  } else if (delayed) {
+    badge.textContent = `DELAYED · ${provider}`;
+    badge.classList.add('feed-delayed');
+  } else {
+    badge.textContent = `LIVE · ${provider}`;
+    badge.classList.add('feed-live');
+  }
+  badge.setAttribute('aria-label', `Market data source: ${badge.textContent}`);
 }
 function summaryFromCandles() {
   const last = state.fullCandles.at(-1);
@@ -159,9 +163,12 @@ function updateCountdown() {
 
 async function fetchSummary(symbol, signal) {
   const response = await fetch(`/api/summary?symbol=${encodeURIComponent(symbol)}`, { signal, cache: 'no-store' });
-  if (!response.ok) throw new Error('Summary feed unavailable');
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({}));
+    throw new Error(error.detail || 'Summary feed unavailable');
+  }
   const body = await response.json();
-  return body.result || body;
+  return { summary: body.result || body, meta: body.providerMeta || {} };
 }
 async function loadSymbol(symbol, { silent = false } = {}) {
   const normalized = normalize(symbol);
@@ -175,46 +182,37 @@ async function loadSymbol(symbol, { silent = false } = {}) {
   if (!silent) setLoading(true);
   status(`Loading ${normalized} ${state.interval} candles…`);
   try {
-    const result = await fetchMarketChart(normalized, state.interval, state.request.signal);
-    state.fullCandles = result;
+    const candles = await fetchMarketChart(normalized, state.interval, state.request.signal);
+    state.fullCandles = candles;
     state.candles = state.fullCandles;
     chart.setData(state.candles, true);
     syncDrawings();
     if (!state.fullCandles.length) throw new Error(`No chart candles are available for ${normalized}.`);
-    
-    // Check if we're using illustrative data
-    const isIllustrative = result.providerMeta?.provider === 'illustrative' || result.is_illustrative;
-    
+    const chartMeta = candles.providerMeta || {};
+    setDataBadge({ provider: chartMeta.provider, delayed: chartMeta.delayed, stale: chartMeta.stale });
+
     try {
-      const summary = await fetchSummary(normalized, state.request.signal);
-      // If we got illustrative data but have a real summary, mark it
-      if (isIllustrative && summary) {
-        summary.is_illustrative = true;
-      }
-      renderSummary(summary, { fallback: isIllustrative });
+      const { summary, meta } = await fetchSummary(normalized, state.request.signal);
+      renderSummary(summary, meta);
     } catch (error) {
       if (error.name === 'AbortError') throw error;
-      const fallbackSummary = summaryFromCandles();
-      fallbackSummary.is_illustrative = true;
-      renderSummary(fallbackSummary, { fallback: true });
-      status(`${normalized} chart loaded. Using illustrative data - all providers unavailable.`);
+      renderSummary(summaryFromCandles(), { provider: chartMeta.provider, delayed: true });
+      status(`${normalized} chart loaded. Quote feed unavailable; header values come from the latest candles.`);
     }
     clearError();
     ai.reset();
     startRefresh();
+    feed.subscribe([state.symbol, ...WATCHLIST.filter(item => item !== state.symbol)]);
     const url = new URL(location.href);
     url.searchParams.set('symbol', state.symbol);
     url.searchParams.set('interval', state.interval);
     history.replaceState(null, '', url);
-    
+
     const session = marketSession();
-    if (isIllustrative) {
-      status(`${normalized} loaded with illustrative data (all providers unavailable). Chart is fully functional.`);
-    } else if (session.live) {
-      status(`${normalized} loaded. Latest provider data refreshes every 15 seconds.`);
-    } else {
-      status(`${normalized} loaded. ${session.label}; showing latest available candles.`);
-    }
+    const provider = chartMeta.provider || 'engine';
+    if (chartMeta.stale) status(`${normalized} loaded. All providers are unreachable; showing the last cached real candles (stale).`);
+    else if (session.live) status(`${normalized} loaded via ${provider}. Live quotes stream over WebSocket; candles refresh every 30 seconds.`);
+    else status(`${normalized} loaded via ${provider}. ${session.label}; showing latest available candles.`);
   } catch (error) {
     if (error.name === 'AbortError') return;
     chartError(error.message || `Could not load ${normalized}.`);
@@ -227,29 +225,135 @@ function startRefresh() {
   refreshTimer = setInterval(async () => {
     if (state.replay || document.hidden) return;
     try {
-      const [candles, summary] = await Promise.all([fetchMarketChart(state.symbol, state.interval), fetchSummary(state.symbol)]);
+      const [candles, summaryResult] = await Promise.all([fetchMarketChart(state.symbol, state.interval), fetchSummary(state.symbol).catch(() => null)]);
       state.fullCandles = candles;
       state.candles = candles;
       chart.setData(candles);
-      
-      // Check if we're using illustrative data
-      const isIllustrative = candles.providerMeta?.provider === 'illustrative' || candles.is_illustrative;
-      if (isIllustrative && summary) {
-        summary.is_illustrative = true;
-      }
-      
-      renderSummary(summary, { fallback: isIllustrative });
-      
-      const session = marketSession();
-      if (isIllustrative) {
-        status(`${state.symbol} updated with illustrative data (providers unavailable).`);
-      } else if (session.live) {
-        status(`${state.symbol} updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`);
+      const chartMeta = candles.providerMeta || {};
+      if (summaryResult) renderSummary(summaryResult.summary, { ...summaryResult.meta, stale: chartMeta.stale, delayed: summaryResult.meta.delayed || chartMeta.delayed });
+      else setDataBadge({ provider: chartMeta.provider, delayed: true, stale: chartMeta.stale });
+      if (!chartMeta.stale && marketSession().live) {
+        status(`${state.symbol} candles refreshed ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`);
       }
     } catch {
-      status(`Waiting to reconnect ${state.symbol} market data.`);
+      status(`Waiting to reconnect ${state.symbol} market data — live feed keeps streaming.`);
     }
-  }, 15000);
+  }, 30000);
+}
+
+const WATCHLIST = ['SPY', 'QQQ', 'DIA', 'AAPL', 'NVDA', 'MSFT', 'TSLA'];
+
+// LiveFeed: WebSocket client for the backend quote hub. Auto-reconnects with
+// exponential backoff and forces a reconnect when the server heartbeat (15s
+// pings) goes silent, so the UI never shows a dead feed as live.
+class LiveFeed {
+  constructor() {
+    this.socket = null;
+    this.symbols = new Set();
+    this.attempt = 0;
+    this.closedByUser = false;
+    this.lastMessageAt = 0;
+    this.watchdog = null;
+  }
+  subscribe(symbols) {
+    const next = new Set(symbols.map(item => normalize(item)).filter(Boolean));
+    const added = [...next].filter(item => !this.symbols.has(item));
+    const changed = added.length > 0 || next.size !== this.symbols.size;
+    this.symbols = new Set([...this.symbols, ...next]);
+    if (!this.socket && changed) this.connect();
+    else if (this.socket && added.length) this.send({ type: 'subscribe', symbols: [...this.symbols] });
+    else if (!this.socket) this.connect();
+  }
+  send(payload) {
+    try { this.socket?.send(JSON.stringify(payload)); } catch { /* socket closing */ }
+  }
+  connect() {
+    if (this.socket || !this.symbols.size) return;
+    this.closedByUser = false;
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    this.socket = new WebSocket(`${protocol}//${location.host}/ws/quotes`);
+    this.socket.onopen = () => {
+      this.attempt = 0;
+      this.lastMessageAt = Date.now();
+      this.send({ type: 'subscribe', symbols: [...this.symbols] });
+      clearInterval(this.watchdog);
+      this.watchdog = setInterval(() => {
+        if (Date.now() - this.lastMessageAt > 45000) { this.reconnect(); return; }
+        this.send({ type: 'subscribe', symbols: [...this.symbols] });
+      }, 20000);
+    };
+    this.socket.onmessage = event => {
+      this.lastMessageAt = Date.now();
+      let message;
+      try { message = JSON.parse(event.data); } catch { return; }
+      this.handle(message);
+    };
+    this.socket.onclose = () => {
+      clearInterval(this.watchdog);
+      this.socket = null;
+      if (this.closedByUser) return;
+      const delay = Math.min(30000, 1000 * 2 ** this.attempt);
+      this.attempt += 1;
+      status(`Live quote feed reconnecting in ${Math.round(delay / 1000)}s…`);
+      setTimeout(() => this.connect(), delay);
+    };
+    this.socket.onerror = () => this.socket?.close();
+  }
+  reconnect() {
+    this.socket?.close();
+    this.socket = null;
+    this.connect();
+  }
+  handle(message) {
+    if (message.type === 'ping') { this.send({ type: 'pong' }); return; }
+    if (message.type === 'status') { setDataBadge({ feed: 'engine', provider: message.provider, realtime: message.realtime }); return; }
+    if (message.type !== 'quote' || !Number.isFinite(Number(message.price))) return;
+    applyQuote(message);
+  }
+}
+
+function applyQuote(quote) {
+  const symbol = normalize(quote.symbol);
+  const quotePrice = Number(quote.price);
+  if (!symbol || !Number.isFinite(quotePrice) || quotePrice <= 0) return;
+  if (symbol === state.symbol) {
+    if (!state.replay && state.fullCandles.length) {
+      const size = intervalSeconds[state.interval] || 60;
+      const bucket = Math.floor(Number(quote.time || Date.now() / 1000) / size) * size;
+      const last = state.fullCandles.at(-1);
+      let updated;
+      if (last && last.time === bucket) {
+        updated = { ...last, high: Math.max(last.high, quotePrice), low: Math.min(last.low, quotePrice), close: quotePrice, volume: (last.volume || 0) + Math.max(0, Number(quote.volume) || 0) };
+        state.fullCandles = [...state.fullCandles.slice(0, -1), updated];
+      } else if (!last || bucket > last.time) {
+        updated = { time: bucket, open: quotePrice, high: quotePrice, low: quotePrice, close: quotePrice, volume: Math.max(0, Number(quote.volume) || 0) };
+        state.fullCandles = [...state.fullCandles, updated];
+      }
+      if (updated && !state.replay) state.candles = state.fullCandles;
+      if (updated) chart.setData(state.replay ? state.candles : state.fullCandles);
+    }
+    if (quote.summary) {
+      renderSummary(quote.summary, { provider: quote.provider, delayed: quote.delayed, realtime: quote.realtime });
+    } else {
+      const previous = Number(state.summary?.regular_market_previous_close ?? state.summary?.previous_close);
+      const current = Number.isFinite(previous) && previous > 0 ? quotePrice : summaryPrice(state.summary) || quotePrice;
+      const merged = { ...(state.summary || { symbol, display_name: symbol, full_exchange_name: 'US' }), current_price: quotePrice, regular_market_price: quotePrice };
+      if (Number.isFinite(previous) && previous > 0) merged.regular_market_previous_close = previous;
+      renderSummary(merged, { provider: quote.provider, delayed: quote.delayed, realtime: quote.realtime });
+    }
+    checkAlerts(quotePrice);
+  }
+  const known = state.watchlist.get(symbol);
+  const base = quote.summary || known;
+  if (base) {
+    renderWatchlistItem(symbol, {
+      ...base,
+      symbol,
+      current_price: quotePrice,
+      regular_market_price: quotePrice,
+      display_name: base.display_name || symbol,
+    });
+  }
 }
 
 function renderWatchlistItem(symbol, summary) {
@@ -288,12 +392,15 @@ function renderWatchlistItem(symbol, summary) {
 async function refreshWatchlist() {
   clearTimeout(watchlistTimer);
   watchlistTimer = setTimeout(async () => {
-    const symbols = ['SPY', 'QQQ', 'DIA', 'AAPL', 'NVDA', 'MSFT', 'TSLA'].filter(symbol => symbol !== state.symbol);
+    const symbols = WATCHLIST.filter(symbol => symbol !== state.symbol);
     for (const symbol of symbols) {
       if (state.watchlist.has(symbol)) continue;
-      try { renderWatchlistItem(symbol, await fetchSummary(symbol)); }
-      catch { renderWatchlistItem(symbol, { display_name: symbol }); }
+      try {
+        const { summary } = await fetchSummary(symbol);
+        renderWatchlistItem(symbol, summary);
+      } catch { renderWatchlistItem(symbol, { display_name: symbol }); }
     }
+    feed.subscribe(WATCHLIST);
   }, 600);
 }
 function renderAlerts() {
@@ -472,13 +579,7 @@ $('#compare-form').addEventListener('submit', async event => {
     chart.compareSymbol = symbol;
     state.compareSymbol = symbol;
     chart.render();
-    
-    const isIllustrative = compareData.providerMeta?.provider === 'illustrative' || compareData.is_illustrative;
-    if (isIllustrative) {
-      status(`${symbol} comparison loaded with illustrative data (providers unavailable).`);
-    } else {
-      status(`${symbol} comparison normalized to ${state.symbol}'s visible price scale.`);
-    }
+    status(`${symbol} comparison loaded via ${compareData.providerMeta?.provider || 'engine'} and normalized to ${state.symbol}'s visible price scale.`);
   } catch { status(`Could not load comparison data for ${symbol}.`); }
 });
 $('#clear-compare').addEventListener('click', () => {
@@ -510,6 +611,149 @@ $('#alert-form').addEventListener('submit', event => {
   status(`${state.symbol} alert saved locally. Alerts trigger while the terminal is open.`);
 });
 $('#retry-chart').addEventListener('click', () => loadSymbol(state.symbol));
+
+// Backtesting window: the quantitative engine runs on the loaded candles while
+// the chart and its drawing tools stay on the normal page.
+const backtestDefaults = { fast: 9, slow: 21, feeBps: 5, slippageBps: 2, stopLoss: 0.08, takeProfit: 0.16, positionSize: 0.95 };
+let backtestSettings = { ...backtestDefaults, ...loadBacktestSettings() };
+let backtestLastFocus = null;
+const ratio = value => Number.isFinite(value) ? Number(value).toFixed(2) : '—';
+const percentOr = value => Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : '—';
+const barsPerDay = () => (390 * 60) / (intervalSeconds[state.interval] || 60);
+
+function backtestDataMode() {
+  return state.summary?.is_illustrative ? { mode: 'synthetic', label: 'Illustrative data (providers unavailable)' } : { mode: 'historical', label: 'Real market data' };
+}
+
+function readBacktestOptions() {
+  return {
+    fast: Number($('#bt-fast').value),
+    slow: Number($('#bt-slow').value),
+    feeBps: Number($('#bt-fees').value),
+    slippageBps: Number($('#bt-slippage').value),
+    stopLoss: Number($('#bt-stop').value) || null,
+    takeProfit: Number($('#bt-target').value) || null,
+    positionSize: Number($('#bt-size').value),
+  };
+}
+
+function openBacktest() {
+  backtestLastFocus = document.activeElement;
+  $('#backtest-overlay').hidden = false;
+  $('#backtest-toggle').setAttribute('aria-expanded', 'true');
+  $('#bt-fast').value = backtestSettings.fast;
+  $('#bt-slow').value = backtestSettings.slow;
+  $('#bt-fees').value = backtestSettings.feeBps;
+  $('#bt-slippage').value = backtestSettings.slippageBps;
+  $('#bt-stop').value = backtestSettings.stopLoss ?? 0;
+  $('#bt-target').value = backtestSettings.takeProfit ?? 0;
+  $('#bt-size').value = backtestSettings.positionSize;
+  $('#bt-size-out').textContent = `${Math.round(backtestSettings.positionSize * 100)}%`;
+  document.body.classList.add('backtest-open');
+  runBacktest();
+  $('#bt-fast').focus();
+}
+
+function closeBacktest() {
+  $('#backtest-overlay').hidden = true;
+  $('#backtest-toggle').setAttribute('aria-expanded', 'false');
+  document.body.classList.remove('backtest-open');
+  backtestLastFocus?.focus?.();
+}
+
+function backtestEquitySvg(result) {
+  const width = 720;
+  const height = 210;
+  const padX = 8;
+  const padY = 12;
+  const values = [...result.equity.map(point => point.value), ...result.benchmarkEquity.map(point => point.value)];
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const range = max - min || 1;
+  const x = index => padX + index / Math.max(1, result.equity.length - 1) * (width - padX * 2);
+  const y = value => padY + (1 - (value - min) / range) * (height - padY * 2);
+  const line = points => points.map((point, index) => `${index ? 'L' : 'M'}${x(point.index).toFixed(1)} ${y(point.value).toFixed(1)}`).join(' ');
+  const strategy = line(result.equity);
+  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Backtest equity curve versus buy-and-hold benchmark">
+    <path d="${strategy}L${x(result.equity.at(-1).index).toFixed(1)} ${height - padY}L${padX} ${height - padY}Z" fill="rgba(140,66,232,0.14)" stroke="none"></path>
+    <path d="${line(result.benchmarkEquity)}" fill="none" stroke="var(--color-muted)" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"></path>
+    <path d="${strategy}" fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linejoin="round"></path>
+  </svg>
+  <div class="backtest-legend"><span><i class="bt-strategy"></i>Strategy equity</span><span><i class="bt-benchmark"></i>Buy &amp; hold</span><span>Initial ${price(result.initialCapital)} → Final ${price(result.finalCapital)}</span></div>`;
+}
+
+function backtestMetricsHtml(result) {
+  const metrics = [
+    ['Total return', percentOr(result.totalReturn)],
+    ['Benchmark', percentOr(result.benchmarkReturn)],
+    ['CAGR', percentOr(result.cagr)],
+    ['Sharpe', ratio(result.sharpe)],
+    ['Sortino', ratio(result.sortino)],
+    ['Max drawdown', percentOr(result.maxDrawdown)],
+    ['Recovery factor', ratio(result.recoveryFactor)],
+    ['Profit factor', ratio(result.profitFactor)],
+    ['Win rate', percentOr(result.winRate)],
+    ['Expectancy', percentOr(result.expectancyReturn)],
+    ['Trades', String(result.totalTrades)],
+    ['Exposure', percentOr(result.exposure)],
+    ['VaR 95%', percentOr(result.valueAtRisk)],
+    ['Losing streak', String(result.maxConsecutiveLosses)],
+  ];
+  const rows = result.trades.slice(-40).reverse().map(trade => `<tr>
+    <td>${formatTime(trade.entryTime)}</td><td>${formatTime(trade.exitTime)}</td>
+    <td>${price(trade.entryPrice)}</td><td>${price(trade.exitPrice)}</td>
+    <td class="${trade.netPnl >= 0 ? 'positive' : 'negative'}">${percentOr(trade.return)}</td>
+    <td>${trade.exitReason}</td></tr>`).join('');
+  const tradesBlock = result.totalTrades
+    ? `<details class="backtest-trades"><summary>Trade history (${result.totalTrades})</summary><div class="backtest-trade-scroll"><table><thead><tr><th>Entry</th><th>Exit</th><th>Entry</th><th>Exit</th><th>Return</th><th>Reason</th></tr></thead><tbody>${rows}</tbody></table></div></details>`
+    : '<p class="backtest-empty">No crossover entries occurred on this window. Adjust the EMA pair and run again; nothing was inferred.</p>';
+  const warnings = result.warnings.length ? `<ul class="backtest-warnings">${result.warnings.map(warning => `<li>${warning}</li>`).join('')}</ul>` : '';
+  return `<dl class="backtest-metrics">${metrics.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
+    <figure class="backtest-equity">${backtestEquitySvg(result)}</figure>
+    ${tradesBlock}${warnings}`;
+}
+
+function runBacktest() {
+  const subject = `${state.symbol} · ${state.interval} · ${state.fullCandles.length} candles`;
+  $('#backtest-subject').textContent = subject;
+  const dataMode = backtestDataMode();
+  $('#bt-data-note').textContent = `Signals evaluate at candle close and fill at the next open. Running on ${dataMode.label}. Not investment advice.`;
+  const results = $('#bt-results');
+  const options = readBacktestOptions();
+  if (!Number.isFinite(options.fast) || !Number.isFinite(options.slow) || options.fast >= options.slow) {
+    results.innerHTML = '<p class="backtest-error">The fast EMA must be a positive integer below the slow EMA.</p>';
+    return;
+  }
+  try {
+    const result = runEmaCrossoverBacktest(state.fullCandles, {
+      ...options,
+      dataMode: dataMode.mode,
+      annualization: Math.max(2, Math.round(252 * barsPerDay())),
+    });
+    backtestSettings = options;
+    saveBacktestSettings(options);
+    results.innerHTML = backtestMetricsHtml(result);
+    status(`Backtest on ${state.symbol} ${state.interval}: ${result.totalTrades} closed trade${result.totalTrades === 1 ? '' : 's'}, total return ${percentOr(result.totalReturn)}.`);
+  } catch (error) {
+    results.innerHTML = `<p class="backtest-error">${error.message} Load more candles or adjust the EMA pair.</p>`;
+  }
+}
+
+$('#backtest-toggle').addEventListener('click', () => ($('#backtest-overlay').hidden ? openBacktest() : closeBacktest()));
+$('#backtest-close').addEventListener('click', closeBacktest);
+$('#backtest-overlay').addEventListener('pointerdown', event => { if (event.target === $('#backtest-overlay')) closeBacktest(); });
+$('#backtest-form').addEventListener('submit', event => { event.preventDefault(); runBacktest(); });
+$('#bt-size').addEventListener('input', event => { $('#bt-size-out').textContent = `${Math.round(Number(event.target.value) * 100)}%`; });
+$('#backtest-overlay').addEventListener('keydown', event => {
+  if (event.key === 'Escape') { closeBacktest(); return; }
+  if (event.key !== 'Tab') return;
+  const focusable = [...$('#backtest-overlay').querySelectorAll('button, input, select, [href]')].filter(element => !element.disabled && element.offsetParent !== null);
+  if (!focusable.length) return;
+  const first = focusable[0];
+  const last = focusable.at(-1);
+  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+});
 
 function setPanel(id, open, trigger) {
   $(id).hidden = !open;

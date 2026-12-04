@@ -13,3 +13,5 @@ export function loadDrawings() { return read('stocksai.drawings', []); }
 export function saveDrawings(drawings) { write('stocksai.drawings', drawings); }
 export function loadAlerts() { return read('stocksai.alerts', []); }
 export function saveAlerts(alerts) { write('stocksai.alerts', alerts); }
+export function loadBacktestSettings() { return read('stocksai.backtest', {}); }
+export function saveBacktestSettings(settings) { write('stocksai.backtest', settings); }
