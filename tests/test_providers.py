@@ -1,82 +1,205 @@
-"""Tests for provider health tracking, capability honesty, and AIS gating."""
+"""Tests for the provider engine: failover, circuit breakers, stale labeling,
+capability honesty, and AIS gating. No network access — providers are faked."""
 
+import asyncio
 import os
 import time
 import unittest
+from datetime import datetime, timezone
 from unittest import mock
 
 os.environ.setdefault("AISSTREAM_API_KEY", "")
 
 from providers.ais import AisCache, ais_configured, ais_status
-from providers.base import DataEnvelope
-from providers.manager import ProviderManager, create_illustrative_payload
+from providers.base import DataEnvelope, ProviderError, aggregate_candles, us_session_key
+from providers.manager import ProviderManager
 
 
-class IllustrativePayloadTests(unittest.TestCase):
-    def test_payload_is_deterministic_per_symbol_interval(self):
-        first = create_illustrative_payload("NVDA", "5m")
-        second = create_illustrative_payload("NVDA", "5m")
-        self.assertEqual([c["close"] for c in first["candles"]], [c["close"] for c in second["candles"]])
-        self.assertTrue(first["is_illustrative"])
-
-    def test_payload_varies_by_symbol(self):
-        self.assertNotEqual(
-            create_illustrative_payload("NVDA", "5m")["candles"][10]["close"],
-            create_illustrative_payload("AAPL", "5m")["candles"][10]["close"],
-        )
-
-    def test_payload_labels_itself_illustrative(self):
-        payload = create_illustrative_payload("TSLA", "1D")
-        self.assertEqual(payload["summary"]["full_exchange_name"], "Illustrative Data")
-        self.assertTrue(payload["is_illustrative"])
+def candle(time, close=10.0, volume=100):
+    return {"time": time, "open": close * 0.99, "high": close * 1.01, "low": close * 0.98, "close": close, "volume": volume}
 
 
-class ProviderHealthTests(unittest.TestCase):
-    def _manager(self):
-        return ProviderManager({})
+def payload(symbol, interval, count=3, start=1):
+    return {
+        "symbol": symbol,
+        "interval": interval,
+        "candles": [candle(start + index * 60) for index in range(count)],
+        "summary": {
+            "symbol": symbol,
+            "display_name": symbol,
+            "current_price": 10.0,
+            "regular_market_time": "2026-12-01T15:00:00+00:00",
+        },
+    }
 
-    def test_success_records_health(self):
-        manager = self._manager()
 
-        class OkProvider:
-            async def chart(self, symbol, interval):
-                return {"symbol": symbol, "interval": interval, "candles": [{"time": 1, "open": 1, "high": 1, "low": 1, "close": 1, "volume": 0}]}
+class OkProvider:
+    def __init__(self, result=None):
+        self.result = result
+        self.calls = 0
 
+    async def chart(self, symbol, interval):
+        self.calls += 1
+        if self.result is None:
+            raise ProviderError("no data", provider="fake")
+        return self.result or payload(symbol, interval)
+
+
+class BoomProvider:
+    def __init__(self, message="upstream down"):
+        self.message = message
+        self.calls = 0
+
+    async def chart(self, symbol, interval):
+        self.calls += 1
+        raise ProviderError(self.message, provider="fake")
+
+
+def keyless(manager):
+    """Make every keyed provider unavailable (available reads api_key)."""
+    for name in ("twelvedata", "massive", "finnhub"):
+        getattr(manager, name).api_key = ""
+
+
+class FailoverTests(unittest.TestCase):
+
+    def test_first_provider_success_is_used(self):
+        manager = ProviderManager({})
+        keyless(manager)
         manager.yahoo = OkProvider()
-        import asyncio
-        envelope = asyncio.run(manager.chart("AAPL", "1D"))
-        health = manager.health["yahoo"]
-        self.assertIsNotNone(health["lastSuccessAt"])
-        self.assertEqual(health["consecutiveFailures"], 0)
-        self.assertEqual(envelope["meta"]["provider"], "yahoo")
-        self.assertEqual(envelope["meta"]["status"], "DELAYED")
-
-    def test_failure_then_illustrative_fallback_records_both(self):
-        manager = self._manager()
-
-        class BadProvider:
-            async def chart(self, symbol, interval):
-                raise RuntimeError("upstream down")
-
-        manager.yahoo = BadProvider()
-        import asyncio
         envelope = asyncio.run(manager.chart("AAPL", "1m"))
-        self.assertEqual(manager.health["yahoo"]["consecutiveFailures"], 1)
-        self.assertIn("upstream down", manager.health["yahoo"]["lastError"])
-        self.assertEqual(envelope["meta"]["provider"], "illustrative")
-        self.assertTrue(envelope["data"]["is_illustrative"])
+        self.assertEqual(envelope["meta"]["provider"], "yahoo")
+        self.assertEqual(envelope["meta"]["status"], "OK")
+        self.assertEqual(len(envelope["data"]["candles"]), 3)
 
+    def test_failover_to_next_provider(self):
+        manager = ProviderManager({})
+        keyless(manager)
+        manager.yahoo = BoomProvider()
+        manager.stooq = OkProvider()
+        envelope = asyncio.run(manager.chart("AAPL", "1D"))
+        self.assertEqual(envelope["meta"]["provider"], "stooq")
+        self.assertEqual(manager.breakers["fake"]["failures"], 1)
+
+    def test_total_failure_raises_aggregate_error(self):
+        manager = ProviderManager({})
+        manager.offline = True
+        with self.assertRaises(ProviderError) as context:
+            asyncio.run(manager.chart("AAPL", "1m"))
+        self.assertEqual(context.exception.status, 502)
+
+    def test_stale_cache_served_when_every_provider_fails(self):
+        manager = ProviderManager({})
+        manager.offline = True
+        manager.cache["AAPL:1m"] = {
+            "stored": time.monotonic() - 5000,
+            "payload": payload("AAPL", "1m"),
+            "provider": "yahoo",
+            "fetched_at": "2026-12-01T00:00:00+00:00",
+            "attempts": 1,
+        }
+        envelope = asyncio.run(manager.chart("AAPL", "1m"))
+        self.assertEqual(envelope["meta"]["status"], "STALE")
+        self.assertTrue(envelope["meta"]["stale"])
+        self.assertTrue(envelope["meta"]["cached"])
+        self.assertEqual(envelope["data"]["summary"]["symbol"], "AAPL")
+
+    def test_no_synthetic_payload_exists_anymore(self):
+        import providers.manager as module
+        self.assertFalse(any("illustrative" in name.lower() for name in dir(module)))
+
+
+class BreakerTests(unittest.TestCase):
+    def test_breaker_opens_after_three_failures(self):
+        manager = ProviderManager({})
+        manager.twelvedata.available = False
+        manager.massive.available = False
+        manager.finnhub.available = False
+        manager.yahoo = BoomProvider()
+        for _ in range(3):
+            try:
+                asyncio.run(manager.chart("AAPL", "1m"))
+            except ProviderError:
+                pass
+        self.assertEqual(manager.breakers["fake"]["failures"], 3)
+        self.assertTrue(manager._breaker_open("fake"))
+        # Fourth request skips the provider entirely (no new call).
+        try:
+            asyncio.run(manager.chart("AAPL", "1m"))
+        except ProviderError:
+            pass
+        self.assertEqual(manager.yahoo.calls, 3)
+
+    def test_success_resets_breaker(self):
+        manager = ProviderManager({})
+        manager._record_failure("yahoo")
+        manager._record_failure("yahoo")
+        manager._record_success("yahoo")
+        self.assertFalse(manager._breaker_open("yahoo"))
+
+
+class StaleDetectionTests(unittest.TestCase):
+    def test_regular_session_flags_old_data(self):
+        manager = ProviderManager({})
+        with mock.patch("providers.manager.us_session_key", return_value="REGULAR"):
+            self.assertTrue(manager._detect_stale({"candles": [candle(int(time.time()) - 3600)]}, "1m"))
+            self.assertFalse(manager._detect_stale({"candles": [candle(int(time.time()) - 30)]}, "1m"))
+
+    def test_closed_session_allows_weekend_age(self):
+        manager = ProviderManager({})
+        with mock.patch("providers.manager.us_session_key", return_value="CLOSED"):
+            self.assertFalse(manager._detect_stale({"candles": [candle(int(time.time()) - 2 * 86400)]}, "1D"))
+            self.assertTrue(manager._detect_stale({"candles": [candle(int(time.time()) - 7 * 86400)]}, "1D"))
+
+
+class SummaryChainTests(unittest.TestCase):
+    def test_realtime_quote_chain_first(self):
+        manager = ProviderManager({})
+        manager.finnhub.api_key = "test-key"
+        async def fake_quote(symbol):
+            return {"symbol": symbol, "current_price": 123.45, "regular_market_price": 123.45}
+        manager.finnhub.quote = fake_quote
+        summary, source = asyncio.run(manager.summary("AAPL"))
+        self.assertEqual(summary["current_price"], 123.45)
+        self.assertTrue(source["realtime"])
+        self.assertFalse(summary.get("delayed", False))
+
+    def test_chart_derived_summary_marked_delayed(self):
+        manager = ProviderManager({})
+        keyless(manager)
+        manager.yahoo = OkProvider()
+        summary, source = asyncio.run(manager.summary("AAPL"))
+        self.assertEqual(summary["symbol"], "AAPL")
+        self.assertFalse(source["realtime"])
+        self.assertTrue(source.get("delayed", True))
+
+
+class StatusShapeTests(unittest.TestCase):
     def test_status_reports_capabilities_honestly(self):
-        status = self._manager().status()
-        by_name = {provider["name"]: provider for provider in status["providers"]}
-        self.assertFalse(by_name["yahoo"]["capabilities"]["level2"])
-        self.assertFalse(by_name["yahoo"]["capabilities"]["depth"])
-        self.assertFalse(by_name["yahoo"]["capabilities"]["trades"])
-        self.assertFalse(by_name["yahoo"]["capabilities"]["aggressor"])
-        self.assertFalse(by_name["yahoo"]["capabilities"]["realtime"])
-        self.assertTrue(by_name["yahoo"]["capabilities"]["historical"])
-        self.assertTrue(by_name["illustrative"]["capabilities"]["synthetic"])
-        self.assertIn("never", status["orderFlow"]["note"].lower() or "no connected provider")
+        status = ProviderManager({}).status()
+        self.assertIn("session", status)
+        yahoo = status["providers"]["yahoo"]
+        self.assertFalse(yahoo["capabilities"]["realtime"])
+        self.assertTrue(yahoo["capabilities"]["historical"])
+        for name in ("twelvedata", "massive", "finnhub"):
+            self.assertIn("configured", status["providers"][name])
+            self.assertIn("capabilities", status["providers"][name])
+
+    def test_order_flow_note_is_honest_in_api_payload(self):
+        from server import handle_providers
+
+        class FakeRequest:
+            app = {}
+
+            class query:
+                pass
+
+        response = asyncio.run(handle_providers(FakeRequest()))
+        import json
+        body = json.loads(response.body.decode())
+        self.assertFalse(body["orderFlow"]["level2"])
+        self.assertFalse(body["orderFlow"]["aggressor"])
+        self.assertIn("estimates", body["orderFlow"]["note"])
 
 
 class DataEnvelopeTests(unittest.TestCase):
@@ -84,18 +207,40 @@ class DataEnvelopeTests(unittest.TestCase):
         envelope = DataEnvelope(
             data={"candles": []},
             provider="yahoo",
-            status="DELAYED",
+            status="OK",
             fetched_at="2026-12-01T00:00:00+00:00",
             source_time="2026-12-01T00:00:00+00:00",
             cached=False,
+            stale=False,
+            delayed=True,
+            attempts=2,
             age_seconds=0,
             capabilities={"level2": False},
         )
         serialized = envelope.serialize()
         self.assertEqual(serialized["meta"]["provider"], "yahoo")
-        self.assertEqual(serialized["meta"]["status"], "DELAYED")
-        self.assertFalse(serialized["meta"]["cached"])
-        self.assertEqual(serialized["meta"]["capabilities"]["level2"], False)
+        self.assertTrue(serialized["meta"]["delayed"])
+        self.assertEqual(serialized["meta"]["attempts"], 2)
+        self.assertFalse(serialized["meta"]["capabilities"]["level2"])
+
+
+class UtilityTests(unittest.TestCase):
+    def test_aggregate_candles_buckets_and_validates(self):
+        fine = [candle(60, close=10), candle(120, close=11), candle(180, close=12), candle(240, close=13)]
+        aggregated = aggregate_candles(fine, "5m")
+        self.assertEqual(len(aggregated), 1)
+        self.assertEqual(aggregated[0]["time"], 0)
+        self.assertEqual(aggregated[0]["open"], fine[0]["open"])
+        self.assertEqual(aggregated[0]["close"], 13)
+        self.assertEqual(aggregated[0]["volume"], 400)
+
+    def test_us_session_key_boundaries(self):
+        from datetime import datetime
+        self.assertEqual(us_session_key(datetime(2026, 12, 1, 10, 30)), "REGULAR")  # Tue
+        self.assertEqual(us_session_key(datetime(2026, 12, 1, 7, 0)), "PRE")
+        self.assertEqual(us_session_key(datetime(2026, 12, 1, 17, 0)), "POST")
+        self.assertEqual(us_session_key(datetime(2026, 12, 1, 22, 0)), "CLOSED")
+        self.assertEqual(us_session_key(datetime(2026, 12, 5, 12, 0)), "CLOSED")    # Saturday
 
 
 class AisStatusTests(unittest.TestCase):
@@ -120,18 +265,30 @@ class AisStatusTests(unittest.TestCase):
 class AisCacheTests(unittest.TestCase):
     def test_position_report_is_cached_with_timestamp(self):
         cache = AisCache()
+        now = time.time()
+        recent_iso = datetime.now(timezone.utc).isoformat()
         message = {
-            "MetaData": {"MMSI": 123456789, "latitude": 51.9, "longitude": 4.4, "time_utc": "2026-12-01T10:00:00Z"},
+            "MetaData": {"MMSI": 123456789, "latitude": 51.9, "longitude": 4.4, "time_utc": recent_iso},
             "Message": {"PositionReport": {"UserID": 123456789, "Sog": 12.5, "Cog": 270.0, "TrueHeading": 268, "NavigationalStatus": 0}},
         }
-        entry = cache.apply_position_report(message)
+        entry = cache.apply_position_report(message, now=now)
         self.assertIsNotNone(entry)
+        # The ISO timestamp was honored (not replaced by `now`).
+        self.assertEqual(entry["positions"][0]["timestamp"], datetime.now(timezone.utc).timestamp(), delta=2)
         snapshot = cache.snapshot()
         self.assertEqual(len(snapshot), 1)
         vessel = snapshot[0]
         self.assertEqual(vessel["mmsi"], "123456789")
         self.assertEqual(vessel["latest"]["latitude"], 51.9)
         self.assertEqual(vessel["latest"]["sog"], 12.5)
+
+    def test_old_positions_are_pruned_from_snapshot(self):
+        cache = AisCache()
+        cache.apply_position_report({
+            "MetaData": {"MMSI": 9, "latitude": 1.0, "longitude": 2.0, "time_utc": "2020-01-01T00:00:00Z"},
+            "Message": {"PositionReport": {"UserID": 9}},
+        })
+        self.assertEqual(cache.snapshot(), [])  # 2020 data is beyond the 6h cache TTL
 
     def test_position_history_is_capped(self):
         cache = AisCache()
@@ -154,16 +311,15 @@ class AisCacheTests(unittest.TestCase):
         by_mmsi = cache.snapshot(mmsi="2")
         self.assertEqual([vessel["mmsi"] for vessel in by_mmsi], ["2"])
 
-    def test_static_data_adds_identity(self):
+    def test_static_data_adds_identity_but_not_positions(self):
         cache = AisCache()
         cache.apply_vessel_static({
             "MetaData": {"MMSI": 5},
-            "Message": {"ShipStaticData": {"UserID": 5, "Name": "EVER GIVEN", "CallSign": "H3RC", "Type": 79, "Destination": "ROTTERDAM", "Dimension": {"A": 50, "B": 250}}},
+            "Message": {"ShipStaticData": {"UserID": 5, "Name": "STOLT SAGA", "CallSign": "C6FQ9", "Type": 80, "Destination": "ROTTERDAM", "Dimension": {"A": 50, "B": 150}}},
         })
-        snapshot = cache.snapshot()
-        self.assertEqual(snapshot, [])  # no positions yet: identity alone is not a position
-        self.assertEqual(cache.vessels["5"]["static"]["name"], "EVER GIVEN")
-        self.assertEqual(cache.vessels["5"]["static"]["category"], "tanker")
+        self.assertEqual(cache.snapshot(), [])  # identity alone is not a position
+        self.assertEqual(cache.vessels["5"]["static"]["name"], "STOLT SAGA")
+        self.assertEqual(cache.vessels["5"]["static"]["category"], "tanker")  # 80-89 = tanker
 
     def test_malformed_reports_are_ignored(self):
         cache = AisCache()
