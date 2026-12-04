@@ -175,7 +175,8 @@ export function portfolioVolatility(weights, covariances, symbols, periods = 252
       variance += (weights[a] ?? 0) * (weights[b] ?? 0) * covariances[a][b];
     }
   }
-  return variance > 0 ? Math.sqrt(variance * periods) : null;
+  // A quadratic form can only be numerically negative through rounding; clamp.
+  return Math.sqrt(Math.max(0, variance) * periods);
 }
 
 /** Percent contribution of each position to portfolio variance. */
@@ -202,6 +203,8 @@ export function diversificationStats(weights, covariances, correlations, symbols
   const hhi = symbols.reduce((sum, symbol) => sum + normalized[symbol] ** 2, 0);
   const weightedVol = symbols.reduce((sum, symbol) => sum + normalized[symbol] * Math.sqrt((covariances[symbol]?.[symbol] ?? 0) * periods), 0);
   const portfolioVol = portfolioVolatility(normalized, covariances, symbols, periods);
+  // Perfectly offsetting positions can drive portfolio volatility to exactly
+  // zero: the diversification ratio is then unbounded, reported as Infinity.
   let pairs = 0;
   let correlationSum = 0;
   for (let a = 0; a < symbols.length; a += 1) {
@@ -216,7 +219,7 @@ export function diversificationStats(weights, covariances, correlations, symbols
     hhi,
     effectivePositions: hhi > 0 ? 1 / hhi : null,
     averagePairCorrelation: pairs ? correlationSum / pairs : null,
-    diversificationRatio: portfolioVol > 0 ? weightedVol / portfolioVol : null,
+    diversificationRatio: portfolioVol > 0 ? weightedVol / portfolioVol : weightedVol > 0 ? Infinity : null,
     portfolioVolatility: portfolioVol,
   };
 }
