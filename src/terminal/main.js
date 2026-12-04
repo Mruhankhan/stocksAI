@@ -312,6 +312,13 @@ class LiveFeed {
   }
 }
 
+const feed = new LiveFeed();
+window.addEventListener('beforeunload', () => { feed.closedByUser = true; feed.socket?.close(); });
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && feed.socket && Date.now() - feed.lastMessageAt > 45000) feed.reconnect();
+  else if (!document.hidden) loadSymbol(state.symbol, { silent: true });
+});
+
 function applyQuote(quote) {
   const symbol = normalize(quote.symbol);
   const quotePrice = Number(quote.price);
@@ -622,7 +629,7 @@ const percentOr = value => Number.isFinite(value) ? `${(value * 100).toFixed(2)}
 const barsPerDay = () => (390 * 60) / (intervalSeconds[state.interval] || 60);
 
 function backtestDataMode() {
-  return state.summary?.is_illustrative ? { mode: 'synthetic', label: 'Illustrative data (providers unavailable)' } : { mode: 'historical', label: 'Real market data' };
+  return { mode: 'historical', label: `Real market data via ${state.summary ? 'provider feed' : 'loaded candles'}` };
 }
 
 function readBacktestOptions() {
@@ -772,7 +779,6 @@ $('#watchlist-expand').addEventListener('click', () => {
 $('#mobile-watchlist-toggle').addEventListener('click', event => setPanel('#watchlist-panel', $('#watchlist-panel').hidden, event.currentTarget));
 $('#mobile-ai-toggle').addEventListener('click', event => setPanel('#ai-analysis', $('#ai-analysis').hidden, event.currentTarget));
 if (location.hash === '#ai-analysis') setPanel('#ai-analysis', true, $('#ai-panel-toggle'));
-document.addEventListener('visibilitychange', () => { if (!document.hidden && !state.replay) loadSymbol(state.symbol, { silent: true }); });
 $('#symbol-input').addEventListener('change', () => {
   const symbol = normalize($('#symbol-input').value);
   if ([...$('#symbol-options').options].some(option => option.value === symbol)) loadSymbol(symbol);

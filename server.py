@@ -14,7 +14,8 @@ from fastapi.responses import FileResponse, JSONResponse
 from dotenv import load_dotenv
 
 from ai_gateway import analyze_chart, gateway_models, gateway_status
-from providers.base import ProviderError
+from providers.ais import AisCache, AisStreamClient, ais_status
+from providers.base import ProviderError, utc_now
 from providers.manager import ProviderManager
 
 
@@ -312,6 +313,77 @@ async def handle_health(request):
     return JSONResponse({"backend": "ok", **manager.status()})
 
 
+async def handle_providers(request):
+    """Full capability + status report used by the terminal provider panel."""
+    manager = get_manager(request)
+    payload = manager.status()
+    payload["ais"] = ais_status()
+    payload["orderFlow"] = {
+        "level2": False,
+        "depth": False,
+        "trades": any(provider.get("capabilities", {}).get("websocket") for provider in payload["providers"].values()),
+        "aggressor": False,
+        "note": (
+            "No connected provider offers Level 2 order-book depth or aggressor-tagged "
+            "trades. Order-flow panels show clearly-labeled OHLCV estimates only; "
+            "Finnhub trade ticks (when FINNHUB_API_KEY is set) power the live tape "
+            "but still do not identify the aggressor side."
+        ),
+    }
+    return JSONResponse(payload)
+
+
+def parse_bbox(value):
+    if not value:
+        return None
+    try:
+        west, south, east, north = (float(part) for part in value.split(","))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="bbox must be west,south,east,north in degrees.")
+    if not (-180 <= west < east <= 180 and -90 <= south < north <= 90):
+        raise HTTPException(status_code=400, detail="bbox is out of range.")
+    return {"west": west, "south": south, "east": east, "north": north}
+
+
+async def handle_ais_status(store=None):
+    payload = ais_status()
+    cache = store.get("ais_cache") if isinstance(store, dict) else None
+    if cache:
+        payload["cache"] = {
+            "vessels": len(cache.vessels),
+            "messagesReceived": cache.messages_received,
+            "connection": cache.connection,
+        }
+    return JSONResponse(payload)
+
+
+async def handle_ais_positions(request):
+    status = ais_status()
+    if not status["configured"]:
+        # Honest refusal: never fabricate vessel positions to fill the map.
+        return JSONResponse(status, status_code=501)
+    store = request.app
+    cache = store.setdefault("ais_cache", AisCache())
+    client = store.setdefault("ais_client", None)
+    if client is None:
+        client = AisStreamClient(cache)
+        store["ais_client"] = client
+    client.ensure_started()
+    mmsi = (request.query.get("mmsi") or "").strip() or None
+    bbox = parse_bbox(request.query.get("bbox"))
+    positions = cache.snapshot(mmsi=mmsi, bbox=bbox)
+    return JSONResponse({
+        "mode": "live",
+        "provider": "aisstream.io",
+        "positions": positions,
+        "vesselCount": len(positions),
+        "messagesReceived": cache.messages_received,
+        "connection": cache.connection,
+        "serverTime": utc_now(),
+        "historyNote": "Tracks are session-cache only (server memory) and reset on restart; no historical AIS database is connected.",
+    })
+
+
 async def handle_static(request):
     path = request.match_info.get("path") or "index.html"
     static_root = ROOT / "dist" if (ROOT / "dist" / "index.html").is_dir() else ROOT
@@ -428,15 +500,14 @@ class QuoteHub:
             for symbol in self.upstream_wanted:
                 await ws.send_json({"type": "subscribe", "symbol": symbol})
             await self.broadcast({"type": "status", "feed": "live", "provider": "finnhub", "realtime": True})
-            last_message = asyncio.get_event_loop().time()
             while True:
                 message = await asyncio.wait_for(ws.receive(), timeout=self.UPSTREAM_SILENCE_TIMEOUT)
-                last_message = asyncio.get_event_loop().time()
-                if message.type != 1:  # aiohttp WSMsgType.TEXT
-                    if message.type in (8, 257):  # CLOSED / ERROR
-                        raise ConnectionError("finnhub websocket closed")
+                if message.type == WSMsgType.TEXT:
+                    payload = json.loads(message.data)
+                elif message.type == WSMsgType.CLOSE:
+                    raise ConnectionError("finnhub websocket closed")
+                else:
                     continue
-                payload = json.loads(message.data)
                 if payload.get("type") != "trade":
                     continue
                 for trade in payload.get("data", []):
@@ -459,11 +530,12 @@ class QuoteHub:
             await self.broadcast({"type": "status", "feed": "live", "provider": "twelvedata", "realtime": True})
             while True:
                 message = await asyncio.wait_for(ws.receive(), timeout=self.UPSTREAM_SILENCE_TIMEOUT)
-                if message.type != 1:
-                    if message.type in (8, 257):
-                        raise ConnectionError("twelvedata websocket closed")
+                if message.type == WSMsgType.TEXT:
+                    payload = json.loads(message.data)
+                elif message.type == WSMsgType.CLOSE:
+                    raise ConnectionError("twelvedata websocket closed")
+                else:
                     continue
-                payload = json.loads(message.data)
                 for event in payload.get("data", []):
                     if event.get("type") not in ("price", "heartbeat"):
                         continue
@@ -553,6 +625,7 @@ def _iso_to_epoch(value):
 def create_app():
     app = FastAPI()
     app.state.store = {}
+    app_state = app.state.store
     quote_hub = None
 
     @app.on_event("startup")
@@ -590,6 +663,18 @@ def create_app():
     async def health(request: Request):
         return await handle_health(adapt_request(request))
 
+    @app.get("/api/providers")
+    async def providers(request: Request):
+        return await handle_providers(adapt_request(request))
+
+    @app.get("/api/ais/status")
+    async def ais_state():
+        return await handle_ais_status(app.state.store)
+
+    @app.get("/api/ais/positions")
+    async def ais_positions(request: Request):
+        return await handle_ais_positions(adapt_request(request))
+
     @app.get("/api/ai/status")
     async def ai_status():
         return gateway_status()
@@ -605,7 +690,7 @@ def create_app():
     @app.websocket("/ws/quotes")
     async def ws_quotes(websocket: WebSocket):
         nonlocal quote_hub
-        manager = ProviderManager(app.state.store)
+        manager = app.state.store.setdefault("market", ProviderManager(app.state.store))
         if quote_hub is None:
             quote_hub = QuoteHub(manager)
         await websocket.accept()
@@ -614,6 +699,14 @@ def create_app():
     @app.get("/terminal")
     async def terminal():
         return FileResponse(ROOT / "terminal.html")
+
+    @app.get("/portfolio")
+    async def portfolio():
+        return FileResponse(ROOT / "portfolio.html")
+
+    @app.get("/maritime")
+    async def maritime():
+        return FileResponse(ROOT / "maritime.html")
 
     @app.get("/")
     async def root(request: Request):

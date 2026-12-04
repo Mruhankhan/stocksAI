@@ -51,10 +51,10 @@ test('floorPivots reproduces the classic formulas', () => {
   assert.ok(Math.abs(pivots.pivot - 25) < 1e-12);
   assert.ok(Math.abs(pivots.r1 - 30) < 1e-12);
   assert.ok(Math.abs(pivots.s1 - 20) < 1e-12);
-  assert.ok(Math.abs(pivots.r2 - 30) < 1e-12);
-  assert.ok(Math.abs(pivots.s2 - 20) < 1e-12);
-  assert.ok(Math.abs(pivots.r3 - 35) < 1e-12);
-  assert.ok(Math.abs(pivots.s3 - 15) < 1e-12);
+  assert.ok(Math.abs(pivots.r2 - 35) < 1e-12); // P + range
+  assert.ok(Math.abs(pivots.s2 - 15) < 1e-12); // P - range
+  assert.ok(Math.abs(pivots.r3 - 40) < 1e-12); // H + 2(P - L)
+  assert.ok(Math.abs(pivots.s3 - 10) < 1e-12); // L - 2(H - P)
   assert.equal(floorPivots(null), null);
   assert.equal(floorPivots({ time: 1, high: NaN, low: 1, close: 1 }), null);
 });

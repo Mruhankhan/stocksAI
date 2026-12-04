@@ -1,5 +1,10 @@
 import { aggregateCandles, intervalSeconds, seededRandom } from './math.js';
 
+// Fetches normalized OHLCV candles from the unified market-data engine.
+// The envelope carries providerMeta: { provider, status, cached, stale, delayed,
+// attempts } so the UI can label exactly what it is showing. There is no
+// synthetic-price fallback here: if every provider fails the caller receives
+// the thrown error and shows an explicit error + retry state.
 export async function fetchMarketChart(symbol, interval, signal) {
   const response = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}`, { cache: 'no-store', signal });
   if (!response.ok) {
@@ -18,9 +23,11 @@ export async function fetchMarketChart(symbol, interval, signal) {
     close: quote.close?.[index],
     volume: quote.volume?.[index] || 0,
   })).filter(candle => ['time', 'open', 'high', 'low', 'close'].every(key => Number.isFinite(candle[key])));
-  return Object.assign(aggregateCandles(candles, interval), { providerMeta: data.providerMeta || null, is_illustrative: data.providerMeta?.provider === 'illustrative' });
+  return Object.assign(aggregateCandles(candles, interval), { providerMeta: data.providerMeta || null });
 }
 
+// Deterministic demo candles used ONLY by the homepage Market Lab, where every
+// view explicitly labels them as illustrative. Never used by the terminal.
 export function createIllustrativeCandles(symbol = 'NVDA', interval = '15m', count = 96) {
   const random = seededRandom([...`${symbol}:${interval}`].reduce((sum, letter) => sum + letter.charCodeAt(0), 0));
   const size = intervalSeconds[interval] || 900;

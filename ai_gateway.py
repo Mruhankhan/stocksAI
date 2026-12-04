@@ -16,7 +16,6 @@ ROUTING_MODES = (
 MODEL_PATTERN = __import__("re").compile(r"^[A-Za-z0-9][A-Za-z0-9._:/+ -]{0,199}$")
 ANALYSIS_SECTIONS = ("trend", "structure", "momentum", "volume", "levels", "scenarios", "risk")
 REQUEST_WINDOWS = {}
-DISCOVERED_MODELS = {"auto", "auto:fast"}
 
 
 def gateway_config():
@@ -39,6 +38,9 @@ def configured_models():
         if value and MODEL_PATTERN.match(value):
             models.add(value)
     return models
+
+
+DISCOVERED_MODELS = configured_models()
 
 
 def gateway_status():
@@ -92,7 +94,7 @@ async def gateway_models(request):
                 "vision": "advertised separately by FreeLLMAPI; this endpoint does not assume it",
             })
         DISCOVERED_MODELS.clear()
-        DISCOVERED_MODELS.update(("auto", "auto:fast", *(model["id"] for model in models)))
+        DISCOVERED_MODELS.update((*configured_models(), *(model["id"] for model in models)))
         return JSONResponse({**gateway_status(), "models": models})
     except HTTPException:
         raise
@@ -129,7 +131,19 @@ def parse_analysis(text):
     cleaned = text.strip()
     if cleaned.startswith("```"):
         cleaned = cleaned.removeprefix("```json").removeprefix("```").removesuffix("```").strip()
-    data = json.loads(cleaned)
+    # Reasoning models sometimes prepend prose or <think> traces around the JSON
+    # object. Try the raw text first, then fall back to the outermost {...}
+    # substring. Still fail closed when no parseable object exists.
+    try:
+        data = json.loads(cleaned)
+    except json.JSONDecodeError:
+        start, end = cleaned.find("{"), cleaned.rfind("}")
+        if start < 0 or end <= start:
+            raise ValueError("The provider response contained no JSON object.") from None
+        try:
+            data = json.loads(cleaned[start:end + 1])
+        except json.JSONDecodeError as error:
+            raise ValueError(f"The provider response was not valid JSON: {error}") from None
     if not isinstance(data, dict):
         raise ValueError("The analysis must be a JSON object.")
     result = {}
@@ -166,27 +180,19 @@ async def analyze_chart(request: Request):
         "Mention that the data is a limited candle window where relevant. Return a strict JSON object with "
         "these string fields: trend, structure, momentum, volume, levels, scenarios, risk. "
         "Each field should be one concise paragraph. Scenarios must include a condition that would confirm or invalidate them. "
-        "Do not return markdown or reasoning traces.\n"
+        "Do not return markdown, explanations, or reasoning traces. Your entire reply must be exactly one JSON object and nothing else.\n"
         f"Symbol: {symbol}; timeframe: {interval}; candles are oldest to newest:\n{json.dumps(candles, separators=(',', ':'))}"
     )
+    # No `response_format` here: live verification showed FreeLLMAPI marks most
+    # ready models as "cannot honor response_format", which exhausts the fallback
+    # chain and fails analysis even when providers are healthy. The prompt asks
+    # for strict JSON and parse_analysis validates every required section, so a
+    # malformed reply still fails closed with a 502 instead of leaking prose.
     request_payload = {
         "model": model,
         "messages": [{"role": "user", "content": prompt}],
         "max_tokens": 4096,
         "stream": False,
-        "response_format": {
-            "type": "json_schema",
-            "json_schema": {
-                "name": "market_analysis",
-                "strict": True,
-                "schema": {
-                    "type": "object",
-                    "properties": {key: {"type": "string"} for key in ANALYSIS_SECTIONS},
-                    "required": list(ANALYSIS_SECTIONS),
-                    "additionalProperties": False,
-                },
-            },
-        },
     }
     try:
         http = request.app.state.store["http"]
@@ -199,9 +205,10 @@ async def analyze_chart(request: Request):
             body = await response.json()
             if response.status != 200:
                 error = body.get("error", {})
-                detail = error.get("message", "The selected model could not complete this analysis.") if isinstance(error, dict) else str(error)
+                # `or` keeps empty provider messages from surfacing as blank UI errors.
+                detail = (error.get("message") if isinstance(error, dict) else str(error)) or "The selected model could not complete this analysis."
                 status = response.status if response.status in {400, 401, 404, 413, 422, 429} else 502
-                return JSONResponse(status_code=status, content={"error": {"message": detail[:500], "provider": "freellmapi", "requestedModel": model}})
+                return JSONResponse(status_code=status, content={"error": {"message": str(detail)[:500], "provider": "freellmapi", "requestedModel": model}})
             content = body.get("choices", [{}])[0].get("message", {}).get("content")
             try:
                 analysis = parse_analysis(content)
