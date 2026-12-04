@@ -1,221 +1,257 @@
-"""AIS (Automatic Identification System) provider.
+"""AIS vessel tracking (aisstream.io) — optional live maritime layer.
 
 Data honesty contract:
-- Live vessel positions are ONLY available when AISSTREAM_API_KEY is set.
-- Without a key every endpoint answers with an explicit "not configured"
-  payload (HTTP 501) describing exactly what to configure. No synthetic
-  vessels are ever returned by this module.
-- With a key, positions are cached in server memory with their original AIS
-  timestamps. History is limited to this process's lifetime: there is no
-  historical track database, and responses state that fact.
+- Without AISSTREAM_API_KEY the maritime map stays EMPTY. StocksAI never
+  fabricates ship positions; there is no demo fleet and no synthetic traffic.
+- With a key, positions come exclusively from the aisstream.io WebSocket
+  (wss://stream.aisstream.io/v0/stream) PositionReport / ShipStaticData
+  messages, cached in memory with a 6-hour TTL and a 500-point history cap.
 """
-
 import asyncio
 import json
-import logging
 import os
 import time
 from datetime import datetime, timezone
 
-logger = logging.getLogger("stocksai.ais")
+POSITION_TTL = 6 * 3600          # seconds a position stays in the cache
+POSITION_HISTORY_CAP = 500       # max retained positions per vessel
 
-AISSTREAM_WS = "wss://stream.aisstream.io/v0/stream"
-MAX_HISTORY_PER_VESSEL = 500
-CACHE_TTL_SECONDS = 6 * 3600
+# AIS ship-type codes (transmitting class A). 80-89 are tankers.
+SHIP_CATEGORIES = [
+    ((0, 19), "other"), ((20, 29), "wing-in-ground"), ((30, 39), "fishing"),
+    ((40, 49), "tug"), ((50, 59), "pilot"), ((60, 69), "passenger"),
+    ((70, 79), "cargo"), ((80, 89), "tanker"), ((90, 99), "other"),
+]
 
-VESSEL_TYPE_RANGES = {
-    "fishing": (30, 31),
-    "tug": (31, 33),
-    "pilot": (35, 36),
-    "search_rescue": (50, 52),
-    "passenger": (60, 70),
-    "cargo": (70, 80),
-    "tanker": (80, 90),
-}
+
+def _category(ship_type):
+    try:
+        value = int(ship_type)
+    except (TypeError, ValueError):
+        return "unknown"
+    for (low, high), name in SHIP_CATEGORIES:
+        if low <= value <= high:
+            return name
+    return "unknown"
 
 
 def ais_configured():
-    return bool(os.getenv("AISSTREAM_API_KEY", "").strip())
+    return bool(os.getenv("AISSTREAM_API_KEY", ""))
 
 
 def ais_status():
     configured = ais_configured()
     return {
-        "provider": "aisstream.io",
         "configured": configured,
         "mode": "live-websocket" if configured else "unavailable",
-        "capabilities": {
-            "livePositions": configured,
-            "positionHistory": "session-cache only (server memory, lost on restart)" if configured else False,
-            "vesselStaticData": configured,
-            "portActivity": "derived from live positions only" if configured else False,
-            "historicalTracks": False,
-            "simulatedFeed": "available client-side, clearly labeled, never mixed with live data",
-        },
-        "message": None if configured else (
-            "AIS data is not configured. Set AISSTREAM_API_KEY in .env "
-            "(free key at https://aisstream.io) to enable live vessel positions. "
-            "StocksAI never fabricates vessel positions."
+        "capabilities": {"livePositions": configured, "staticData": configured, "history": configured},
+        "message": (
+            "Live AIS vessel positions stream from aisstream.io using AISSTREAM_API_KEY."
+            if configured else
+            "Set AISSTREAM_API_KEY to stream live vessel positions from aisstream.io. "
+            "StocksAI never fabricates ship traffic; without a key the maritime map stays empty."
         ),
     }
 
 
-def classify_vessel_type(ship_type):
-    try:
-        value = int(ship_type)
-    except (TypeError, ValueError):
-        return "unclassified"
-    for name, (low, high) in VESSEL_TYPE_RANGES.items():
-        if low <= value < high:
-            return name
-    return "other"
-
-
 class AisCache:
-    """In-memory AIS position store keyed by MMSI with per-vessel track history."""
+    """In-memory store of recent AIS positions and vessel static data."""
 
-    def __init__(self):
-        self.vessels = {}
-        self.updated_at = None
+    def __init__(self, ttl=POSITION_TTL, history_cap=POSITION_HISTORY_CAP):
+        self.ttl = ttl
+        self.history_cap = history_cap
+        self.vessels = {}  # mmsi(str) -> {"static": {...}?, "positions": [...]}
         self.messages_received = 0
-        self.connection = {"connected": False, "lastError": None, "startedAt": None}
+        self.connection = "idle"
+
+    # ---------------------------------------------------------------- parsing
+    def _parse_timestamp(self, raw, now):
+        if raw:
+            try:
+                parsed = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+                if parsed.tzinfo is None:
+                    parsed = parsed.replace(tzinfo=timezone.utc)
+                return parsed.timestamp()
+            except ValueError:
+                pass
+        return now
 
     def apply_position_report(self, message, now=None):
-        """Normalize an aisstream.io `PositionReport` message into the cache."""
-        now = now or time.time()
-        meta = message.get("MetaData", {}) or {}
-        report = message.get("Message", {}).get("PositionReport", {}) or {}
-        mmsi = report.get("UserID") or meta.get("MMSI")
+        now = time.time() if now is None else now
+        meta = (message or {}).get("MetaData") or {}
+        report = ((message or {}).get("Message") or {}).get("PositionReport") or {}
+        mmsi = str(meta.get("MMSI") or report.get("UserID") or "").strip()
         latitude = meta.get("latitude")
         longitude = meta.get("longitude")
-        if not mmsi or latitude is None or longitude is None:
+        try:
+            latitude = float(latitude)
+            longitude = float(longitude)
+        except (TypeError, ValueError):
             return None
-        timestamp = meta.get("time_utc")
-        if isinstance(timestamp, str):
-            try:
-                timestamp = datetime.fromisoformat(timestamp.replace("Z", "+00:00")).timestamp()
-            except ValueError:
-                timestamp = now
-        else:
-            timestamp = now
-        entry = self.vessels.setdefault(str(mmsi), {"positions": [], "static": {}})
-        entry["positions"].append({
-            "timestamp": round(float(timestamp), 3),
-            "latitude": float(latitude),
-            "longitude": float(longitude),
-            "sog": report.get("Sog"),
-            "cog": report.get("Cog"),
-            "heading": report.get("TrueHeading"),
-            "navStatus": report.get("NavigationalStatus"),
-        })
-        entry["positions"] = entry["positions"][-MAX_HISTORY_PER_VESSEL:]
+        if not mmsi or not (-90 <= latitude <= 90) or not (-180 <= longitude <= 180):
+            return None
         self.messages_received += 1
-        self.updated_at = now
-        return entry
+        entry = {
+            "latitude": latitude,
+            "longitude": longitude,
+            "sog": _optional_float(report.get("Sog")),
+            "cog": _optional_float(report.get("Cog")),
+            "heading": _optional_float(report.get("TrueHeading")),
+            "navigational_status": report.get("NavigationalStatus"),
+            "timestamp": self._parse_timestamp(meta.get("time_utc"), now),
+        }
+        vessel = self.vessels.setdefault(mmsi, {"positions": []})
+        vessel["positions"] = [point for point in vessel["positions"] if point["timestamp"] <= entry["timestamp"]]
+        vessel["positions"].append(entry)
+        if len(vessel["positions"]) > self.history_cap:
+            vessel["positions"] = vessel["positions"][-self.history_cap:]
+        return vessel
 
     def apply_vessel_static(self, message):
-        """Normalize a `ShipStaticData`/vessel-data message for identity fields."""
-        meta = message.get("MetaData", {}) or {}
-        static = message.get("Message", {}).get("ShipStaticData", {}) or {}
-        mmsi = static.get("UserID") or meta.get("MMSI")
+        meta = (message or {}).get("MetaData") or {}
+        static = ((message or {}).get("Message") or {}).get("ShipStaticData") or {}
+        mmsi = str(meta.get("MMSI") or static.get("UserID") or "").strip()
         if not mmsi:
-            return
-        entry = self.vessels.setdefault(str(mmsi), {"positions": [], "static": {}})
-        entry["static"] = {
-            "name": (static.get("Name") or meta.get("ShipName") or "").strip(),
-            "callSign": (static.get("CallSign") or "").strip() or None,
-            "shipType": static.get("Type"),
-            "category": classify_vessel_type(static.get("Type")),
-            "destination": (static.get("Destination") or "").strip() or None,
-            "imo": static.get("ImoNumber"),
-            "dimensionA": static.get("Dimension", {}).get("A"),
-            "dimensionB": static.get("Dimension", {}).get("B"),
+            return None
+        self.messages_received += 1
+        vessel = self.vessels.setdefault(mmsi, {"positions": []})
+        ship_type = static.get("Type")
+        vessel["static"] = {
+            "name": (static.get("Name") or "").strip(),
+            "callsign": (static.get("CallSign") or "").strip(),
+            "type": ship_type,
+            "category": _category(ship_type),
+            "destination": (static.get("Destination") or "").strip(),
+            "dimension": static.get("Dimension") or {},
         }
-        self.updated_at = time.time()
+        return vessel
 
-    def prune(self, now=None):
-        now = now or time.time()
-        for mmsi in list(self.vessels):
-            entry = self.vessels[mmsi]
-            positions = [p for p in entry["positions"] if now - p["timestamp"] <= CACHE_TTL_SECONDS]
-            if not positions and not entry["static"]:
-                del self.vessels[mmsi]
-            else:
-                entry["positions"] = positions
+    # --------------------------------------------------------------- snapshot
+    def _live_positions(self, vessel, now):
+        cutoff = now - self.ttl
+        return [point for point in vessel.get("positions", []) if point["timestamp"] >= cutoff]
 
-    def snapshot(self, mmsi=None, bbox=None, limit=400):
-        """Serialize latest positions (and optional tracks) for the API layer."""
-        self.prune()
-        result = []
-        for key, entry in self.vessels.items():
-            if mmsi and key != str(mmsi):
+    def snapshot(self, bbox=None, mmsi=None):
+        now = time.time()
+        results = []
+        for key, vessel in self.vessels.items():
+            if mmsi and key != str(mmsi).strip():
                 continue
-            positions = entry["positions"]
+            positions = self._live_positions(vessel, now)
             if not positions:
                 continue
             latest = positions[-1]
-            if bbox and not (bbox["west"] <= latest["longitude"] <= bbox["east"] and bbox["south"] <= latest["latitude"] <= bbox["north"]):
+            if bbox and not _in_bbox(latest, bbox):
                 continue
-            result.append({
+            record = {
                 "mmsi": key,
-                "name": entry["static"].get("name") or f"MMSI {key}",
-                "category": entry["static"].get("category", "unclassified"),
-                "shipType": entry["static"].get("shipType"),
-                "destination": entry["static"].get("destination"),
-                "latest": latest,
-                "track": positions if mmsi else None,
-                "positionCount": len(positions),
-            })
-            if len(result) >= limit:
-                break
-        return result
+                "latest": {
+                    "latitude": latest["latitude"],
+                    "longitude": latest["longitude"],
+                    "sog": latest["sog"],
+                    "cog": latest["cog"],
+                    "heading": latest["heading"],
+                    "timestamp": latest["timestamp"],
+                },
+                "positions": positions,
+            }
+            if vessel.get("static"):
+                record["static"] = vessel["static"]
+            results.append(record)
+        results.sort(key=lambda item: item["latest"]["timestamp"], reverse=True)
+        return results
+
+
+def _optional_float(value):
+    try:
+        result = float(value)
+    except (TypeError, ValueError):
+        return None
+    return result
+
+
+def _in_bbox(point, bbox):
+    west = float(bbox.get("west", -180))
+    east = float(bbox.get("east", 180))
+    south = float(bbox.get("south", -90))
+    north = float(bbox.get("north", 90))
+    return west <= point["longitude"] <= east and south <= point["latitude"] <= north
 
 
 class AisStreamClient:
-    """Background websocket subscriber for aisstream.io. Started lazily."""
+    """Background WebSocket client for aisstream.io.
 
-    def __init__(self, cache: AisCache):
+    Subscribes to PositionReport + ShipStaticData worldwide (server-side bbox
+    filtering happens per API request). Reconnects with exponential backoff;
+    connection state is mirrored onto the cache for /api/ais/status.
+    """
+
+    STREAM_URL = "wss://stream.aisstream.io/v0/stream"
+    MAX_BACKOFF = 60.0
+
+    def __init__(self, cache, api_key=None):
         self.cache = cache
-        self.task = None
+        self.api_key = api_key if api_key is not None else os.getenv("AISSTREAM_API_KEY", "")
+        self._task = None
+        self._stopping = False
+
+    @property
+    def running(self):
+        return self._task is not None and not self._task.done()
 
     def ensure_started(self):
-        if self.task is None or self.task.done():
-            self.task = asyncio.get_event_loop().create_task(self._run())
+        if self._stopping or self.running:
+            return
+        if not self.api_key:
+            self.cache.connection = "unconfigured"
+            return
+        self.cache.connection = "starting"
+        self._task = asyncio.create_task(self._run())
+
+    def stop(self):
+        self._stopping = True
+        if self._task:
+            self._task.cancel()
+        self.cache.connection = "stopped"
 
     async def _run(self):
-        import aiohttp
+        from aiohttp import ClientSession, ClientTimeout, WSMsgType
 
-        api_key = os.getenv("AISSTREAM_API_KEY", "").strip()
-        if not api_key:
-            return
-        self.cache.connection = {"connected": False, "lastError": None, "startedAt": datetime.now(timezone.utc).isoformat()}
-        try:
-            session = aiohttp.ClientSession()
+        backoff = 1.0
+        while not self._stopping:
             try:
-                async with session.ws_connect(AISSTREAM_WS, heartbeat=30) as ws:
-                    await ws.send_str(json.dumps({
-                        "APIKey": api_key,
-                        "BoundingBoxes": [[[[-90, -180], [90, 180]]]],
-                        "FilterMessageTypes": ["PositionReport", "ShipStaticData"],
-                    }))
-                    self.cache.connection["connected"] = True
-                    async for message in ws:
-                        if message.type == aiohttp.WSMsgType.TEXT:
-                            try:
-                                payload = json.loads(message.data)
-                            except ValueError:
-                                continue
-                            kind = payload.get("MessageType")
-                            if kind == "PositionReport":
-                                self.cache.apply_position_report(payload)
-                            elif kind in {"ShipStaticData", "VesselData"}:
-                                self.cache.apply_vessel_static(payload)
-                        elif message.type in (aiohttp.WSMsgType.ERROR, aiohttp.WSMsgType.CLOSED):
-                            break
-            finally:
-                await session.close()
-        except Exception as error:  # noqa: BLE001 - connection loop must record, not crash
-            self.cache.connection["lastError"] = str(error)[:300]
-            logger.warning("AIS stream disconnected: %s", error)
-        finally:
-            self.cache.connection["connected"] = False
+                self.cache.connection = "connecting"
+                async with ClientSession(timeout=ClientTimeout(total=None, sock_connect=15, sock_receive=90)) as session:
+                    async with session.ws_connect(self.STREAM_URL) as ws:
+                        await ws.send_json({
+                            "APIKey": self.api_key,
+                            "BoundingBoxes": [[[-90, -180], [90, 180]]],
+                            "FilterMessageTypes": ["PositionReport", "ShipStaticData"],
+                        })
+                        self.cache.connection = "live"
+                        backoff = 1.0
+                        async for message in ws:
+                            if self._stopping:
+                                break
+                            if message.type == WSMsgType.TEXT:
+                                try:
+                                    payload = json.loads(message.data)
+                                except ValueError:
+                                    continue
+                                kind = (payload.get("Message") or {})
+                                if "PositionReport" in kind:
+                                    self.cache.apply_position_report(payload)
+                                elif "ShipStaticData" in kind:
+                                    self.cache.apply_vessel_static(payload)
+                            elif message.type == WSMsgType.ERROR:
+                                break
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                if self._stopping:
+                    break
+                self.cache.connection = "reconnecting"
+                await asyncio.sleep(backoff)
+                backoff = min(backoff * 2, self.MAX_BACKOFF)
+        if not self._stopping:
+            self.cache.connection = "disconnected"
