@@ -14,18 +14,22 @@ import {
 } from '../src/research/portfolio.js';
 
 const DAY = 86400;
-// 40 trading days of deterministic prices.
-function series(start, dailyGain) {
-  return Array.from({ length: 40 }, (_, index) => ({
-    time: (index + 1) * DAY,
-    open: start * (1 + dailyGain) ** index,
-    high: start * (1 + dailyGain) ** (index + 1),
-    low: start * (1 + dailyGain) ** index,
-    close: start * (1 + dailyGain) ** (index + 1),
-    volume: 1000,
-  }));
+// 40 trading days of deterministic prices, with one sharp down day so the
+// return series exercises downside deviation (Sortino) as well as Sharpe.
+function series(start, dailyGain, { dipDay = 20, dipPct = 0 } = {}) {
+  return Array.from({ length: 40 }, (_, index) => {
+    const growth = (1 + dailyGain) ** index * (index > dipDay ? 1 + dipPct : 1);
+    return {
+      time: (index + 1) * DAY,
+      open: start * growth,
+      high: start * growth * (1 + dailyGain),
+      low: start * growth,
+      close: start * growth * (1 + dailyGain),
+      volume: 1000,
+    };
+  });
 }
-const AAA = series(100, 0.01);   // +1%/day
+const AAA = series(100, 0.01, { dipDay: 20, dipPct: -0.05 });  // +1%/day, -5% shock on day 21
 const BBB = series(200, 0.002);  // +0.2%/day
 const CCC = series(50, -0.005);  // -0.5%/day
 
@@ -56,13 +60,16 @@ test('equityCurveMetrics reuses the backtesting metrics engine', () => {
   const aligned = alignReturns({ AAA: returnsByTime(AAA) });
   const returns = portfolioReturns(aligned, { AAA: 1 });
   const { equity, metrics } = equityCurveMetrics(aligned.times, returns, 10000);
-  // 1% daily for 39 days: final = 10000 * 1.01^39.
-  assert.ok(Math.abs(equity.at(-1).value - 10000 * 1.01 ** 39) < 1e-6);
+  // AAA: +1% daily with a -5% shock after day 20 → final = 10000 * 1.01^39 * 0.95.
+  assert.ok(Math.abs(equity.at(-1).value - 10000 * 1.01 ** 39 * 0.95) < 1e-6);
   assert.equal(metrics.totalTrades, 0);
   assert.equal(metrics.winRate, null);           // no fabricated trade stats
-  assert.equal(metrics.totalReturn, 1.01 ** 39 - 1);
-  assert.equal(metrics.maxDrawdown, 0);          // monotonic series never draws down
-  assert.ok(metrics.valueAtRisk >= 0);
+  assert.ok(Math.abs(metrics.totalReturn - (1.01 ** 39 * 0.95 - 1)) < 1e-12);
+  assert.ok(metrics.maxDrawdown > 0.04);         // the shock creates a real drawdown
+  // With a single loss day in 39, the 95% historical quantile is a positive
+  // return, so VaR is negative: at this confidence there is no expected loss.
+  assert.ok(Number.isFinite(metrics.valueAtRisk) && metrics.valueAtRisk < 0);
+  assert.ok(Number.isFinite(metrics.sortino));   // downside days exist in this series
 });
 
 test('correlation of a series with itself is 1, and opposite series is -1', () => {
@@ -105,9 +112,9 @@ test('diversificationStats: equal-weight two uncorrelated assets gives effective
   const stats = diversificationStats({ AAA: 1, BBB: 1 }, covariances, correlations, ['AAA', 'BBB']);
   assert.ok(Math.abs(stats.effectivePositions - 2) < 1e-9);
   assert.ok(Math.abs(stats.hhi - 0.5) < 1e-9);
-  // Perfectly anti-correlated pair: portfolio variance collapses toward 0.
-  assert.ok(stats.portfolioVolatility < 1e-6);
-  assert.ok(stats.diversificationRatio > 10);
+  // Perfectly anti-correlated pair: portfolio variance collapses to exactly 0.
+  assert.equal(stats.portfolioVolatility, 0);
+  assert.equal(stats.diversificationRatio, Infinity);
 });
 
 test('benchmarkComparison recovers beta of 1 against itself and flags alpha null-safety', () => {
@@ -132,7 +139,8 @@ test('buildPortfolioReport produces a full multi-asset report on real-shaped can
   assert.ok(Number.isFinite(report.metrics.sharpe));
   assert.ok(Number.isFinite(report.metrics.sortino));
   assert.ok(report.metrics.maxDrawdown >= 0);
-  assert.ok(report.tailRisk.valueAtRisk >= 0);
+  // One loss day in the blend → negative 95% VaR is the honest reading.
+  assert.ok(Number.isFinite(report.tailRisk.valueAtRisk));
   assert.ok(report.tailRisk.conditionalValueAtRisk >= report.tailRisk.valueAtRisk);
   // Risk contributions sum to 1.
   const share = report.riskContributions.reduce((sum, item) => sum + item.shareOfRisk, 0);

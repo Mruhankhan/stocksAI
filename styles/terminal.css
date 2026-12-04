@@ -20,7 +20,12 @@ body.terminal-page { height: 100dvh; overflow: hidden; background: var(--color-c
 .global-search button, .compare-form button { height: var(--control-height); border: 1px solid var(--color-rule); border-radius: var(--radius-control); padding-inline: var(--space-sm); background: var(--color-paper-2); color: var(--color-ink-2); font-size: var(--text-xs); cursor: pointer; }
 .global-search button:hover, .compare-form button:hover { border-color: var(--color-accent); color: var(--color-accent); }
 .market-state { color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; }
-.market-state.illustrative { color: var(--color-amber); background: rgba(245, 158, 11, 0.1); padding: 2px 8px; border-radius: var(--radius-control); border: 1px solid var(--color-amber); }
+.data-provider { display: inline-flex; align-items: center; gap: 6px; font-size: var(--text-xs); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; white-space: nowrap; }
+.data-provider::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.data-provider.feed-live { color: var(--color-positive); }
+.data-provider.feed-delayed { color: var(--color-amber); }
+.data-provider.feed-stale { color: var(--color-negative); }
+.data-provider.feed-offline { color: var(--color-negative); }
 .app-icon { display: inline-grid; place-items: center; width: var(--control-height); height: var(--control-height); border: 1px solid transparent; border-radius: var(--radius-control); background: transparent; color: var(--color-muted); cursor: pointer; }
 .app-icon:hover { background: var(--color-paper-3); color: var(--color-ink); }
 .mobile-panel-button { display: none; }

@@ -62,7 +62,7 @@ export function renderTerminal() {
             <input id="replay-position" class="replay-position" type="range" min="0" max="100" value="100" aria-label="Replay timeline" disabled>
             <span id="replay-time" class="replay-time">Latest available data</span>
           </div>
-          <footer class="workspace-status"><span id="status" role="status">Connecting to market data…</span><span id="quote-range">1m</span><span>Yahoo Finance via local server</span></footer>
+          <footer class="workspace-status"><span id="status" role="status">Connecting to market data…</span><span id="quote-range">1m</span><span id="data-provider" class="data-provider">CONNECTING…</span></footer>
         </main>
 
         <aside class="watchlist-panel" id="watchlist-panel" aria-label="Watchlist">
