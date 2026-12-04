@@ -34,14 +34,15 @@ def payload(symbol, interval, count=3, start=1):
 
 
 class OkProvider:
+    """Always succeeds with a small deterministic payload."""
     def __init__(self, result=None):
         self.result = result
         self.calls = 0
 
     async def chart(self, symbol, interval):
         self.calls += 1
-        if self.result is None:
-            raise ProviderError("no data", provider="fake")
+        if isinstance(self.result, Exception):
+            raise self.result
         return self.result or payload(symbol, interval)
 
 
