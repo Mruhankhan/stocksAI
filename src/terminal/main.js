@@ -381,11 +381,15 @@ function renderWatchlistItem(symbol, summary) {
   const change = previous ? (current - previous) / previous * 100 : 0;
   let row = $(`[data-watch-symbol="${symbol}"]`);
   if (!row) {
-    row = document.createElement('button');
-    row.type = 'button';
+    row = document.createElement('div');
     row.dataset.watchSymbol = symbol;
     row.className = 'watchlist-row';
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
     row.addEventListener('click', () => loadSymbol(symbol));
+    row.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); loadSymbol(symbol); }
+    });
     $('#watchlist').append(row);
   }
   row.replaceChildren();
@@ -404,6 +408,15 @@ function renderWatchlistItem(symbol, summary) {
   percent.className = change >= 0 ? 'positive' : 'negative';
   values.append(last, percent);
   row.append(identity, values);
+  if (symbol !== state.symbol) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'watchlist-remove';
+    remove.setAttribute('aria-label', `Remove ${symbol} from watchlist`);
+    remove.textContent = '×';
+    remove.addEventListener('click', event => { event.stopPropagation(); removeWatchlistSymbol(symbol); });
+    row.append(remove);
+  }
   row.classList.toggle('selected', symbol === state.symbol);
   row.setAttribute('aria-label', `${symbol} ${price(current)} ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(2)} percent`);
 }
@@ -856,7 +869,9 @@ function addWatchlistSymbol(symbol) {
   if (!state.watchlistSymbols.includes(normalized)) {
     state.watchlistSymbols.push(normalized);
     saveWatchlistSymbols(state.watchlistSymbols);
-    refreshWatchlist();
+    // Reuse the cached summary when we have one; otherwise fetch fresh.
+    if (state.watchlist.has(normalized)) renderWatchlistItem(normalized, state.watchlist.get(normalized));
+    else refreshWatchlist();
     feed.subscribe([normalized]);
     status(`${normalized} added to the watchlist (saved locally).`);
     return true;
@@ -1053,7 +1068,9 @@ renderAlerts();
 syncDrawings();
 syncIndicators();
 syncReplayControls();
+onCandlesChanged();
 countdownTimer = setInterval(updateCountdown, 1000);
 loadSymbol(state.symbol);
 refreshWatchlist();
+refreshOverview();
 setInterval(() => checkAlerts(summaryPrice(state.summary)), 15000);
