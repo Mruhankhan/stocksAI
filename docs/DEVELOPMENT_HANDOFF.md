@@ -125,8 +125,9 @@ Research (`research/api.py`, prefix `/api/research`):
 ## 5. Open items (not done, intentionally)
 
 1. **The research UI panels** (`src/backtesting/research/*`) are built but not
-   mounted, because there is no tab controller. The backend contract they
-   target works.
+   mounted. The backtesting terminal (`docs/BACKTEST_TERMINAL.md`) now has the
+   tab controller, and its Optimize tab is the natural place to mount them for
+   EMA strategies via `/api/research/experiment`.
 2. **Unreachable legacy files** were left in place because ownership is
    unclear. They are listed in the audit §4. Delete them after the owner
    confirms.

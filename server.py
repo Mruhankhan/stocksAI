@@ -727,6 +727,10 @@ def create_app():
     async def terminal():
         return page("terminal.html")
 
+    @app.get("/backtest")
+    async def backtest():
+        return page("backtest.html")
+
     @app.get("/portfolio")
     async def portfolio():
         return page("portfolio.html")

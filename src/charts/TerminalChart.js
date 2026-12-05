@@ -22,6 +22,7 @@ export class TerminalChart {
     this.spacing = 7;
     this.firstIndex = 0;
     this.followLive = true;
+    this.formatTime = formatTime; // overridable label formatter (e.g. date-only for daily bars)
     this.padding = 0.12;
     this.cursor = null;
     this.dragging = false;
@@ -281,7 +282,7 @@ export class TerminalChart {
     visible.forEach((candle, index) => {
       const actualIndex = first + index;
       if (actualIndex % Math.max(1, Math.ceil(95 / this.spacing)) !== 0) return;
-      ctx.fillText(formatTime(candle.time).replace(',', ''), (actualIndex - this.firstIndex) * this.spacing - 30, this.height - 6);
+      ctx.fillText(this.formatTime(candle.time).replace(',', ''), (actualIndex - this.firstIndex) * this.spacing - 30, this.height - 6);
     });
     this.drawCursor();
   }
@@ -366,7 +367,7 @@ export class TerminalChart {
     ctx.moveTo(0, this.cursor.y); ctx.lineTo(this.plotWidth, this.cursor.y);
     ctx.stroke(); ctx.setLineDash([]);
     const price = this.frame.max - (this.cursor.y - this.frame.pad) / this.frame.height * this.frame.span;
-    this.dataWindow.textContent = `${formatTime(candle.time)}  O ${number(candle.open)}  H ${number(candle.high)}  L ${number(candle.low)}  C ${number(candle.close)}  Vol ${new Intl.NumberFormat('en-US', { notation: 'compact' }).format(candle.volume)}  |  ${number(price)}`;
+    this.dataWindow.textContent = `${this.formatTime(candle.time)}  O ${number(candle.open)}  H ${number(candle.high)}  L ${number(candle.low)}  C ${number(candle.close)}  Vol ${new Intl.NumberFormat('en-US', { notation: 'compact' }).format(candle.volume)}  |  ${number(price)}`;
   }
   destroy() { this.resizeObserver.disconnect(); this.listeners.forEach(remove => remove()); }
 }

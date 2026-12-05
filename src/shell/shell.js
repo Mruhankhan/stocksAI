@@ -13,6 +13,7 @@ const PANEL_STORAGE = 'stocksai.shell.panelWidth';
 
 const WORKSPACES = [
   { key: 'terminal', label: 'Terminal', detail: 'Charting and execution context', href: '/terminal.html', icon: 'chart', hint: 'G T' },
+  { key: 'backtest', label: 'Backtesting', detail: 'Strategy research, replay and paper trading', href: '/backtest.html', icon: 'replay', hint: 'G B' },
   { key: 'portfolio', label: 'Portfolio', detail: 'Allocation, correlation and risk', href: '/portfolio.html', icon: 'portfolio', hint: 'G P' },
   { key: 'maritime', label: 'Maritime', detail: 'AIS, ports and freight context', href: '/maritime.html', icon: 'globe', hint: 'G M' },
   { key: 'home', label: 'Research home', detail: 'Research narrative and documentation', href: '/', icon: 'home', hint: 'G H' },
@@ -41,6 +42,7 @@ const SYMBOL_STOPWORDS = new Set([
 
 function inferWorkspace() {
   const file = location.pathname.split('/').pop() || 'index.html';
+  if (file.startsWith('backtest')) return 'backtest';
   if (file.startsWith('portfolio')) return 'portfolio';
   if (file.startsWith('maritime')) return 'maritime';
   if (file.startsWith('terminal')) return 'terminal';
@@ -228,8 +230,8 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
 
     const backtestToggle = $('#backtest-toggle', app);
     if (backtestToggle) {
-      if (!backtestToggle.getAttribute('aria-label')) backtestToggle.setAttribute('aria-label', 'Run strategy backtest');
-      backtestToggle.setAttribute('title', 'Backtest this chart');
+      if (!backtestToggle.getAttribute('aria-label')) backtestToggle.setAttribute('aria-label', 'Open the backtesting terminal');
+      backtestToggle.setAttribute('title', 'Open the backtesting terminal for this symbol');
     }
   }
 
@@ -283,7 +285,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
     });
   }
   if (canRunAction('watchlist')) commands.push({ group: 'Terminal', label: 'Toggle watchlist', detail: 'Saved locally · select a row to load its chart', icon: 'list', run: () => runAction('watchlist') });
-  if (canRunAction('backtest')) commands.push({ group: 'Terminal', label: 'Run strategy backtest', detail: 'The backtesting window on the loaded candles', icon: 'replay', run: () => runAction('backtest') });
+  if (canRunAction('backtest')) commands.push({ group: 'Terminal', label: 'Open backtesting terminal', detail: 'Strategy research, replay and paper trading for this symbol', icon: 'replay', run: () => runAction('backtest') });
   if (canRunAction('ai')) commands.push({ group: 'Terminal', label: 'Toggle market intelligence', detail: 'Local technical engine or configured model', icon: 'spark', run: () => runAction('ai') });
   if (canRunAction('orderflow')) commands.push({ group: 'Terminal', label: 'Toggle order flow', detail: 'Estimated buy/sell balance from OHLCV', icon: 'chart', run: () => runAction('orderflow') });
   if (canRunAction('levels')) commands.push({ group: 'Terminal', label: 'Toggle levels & timeframes', detail: 'Swings, pivots and multi-timeframe alignment', icon: 'layers', run: () => runAction('levels') });
@@ -868,7 +870,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
       return;
     }
     if (pendingChord === 'g') {
-      const destination = { t: '/terminal.html', p: '/portfolio.html', m: '/maritime.html', h: '/' }[event.key.toLowerCase()];
+      const destination = { t: '/terminal.html', b: '/backtest.html', p: '/portfolio.html', m: '/maritime.html', h: '/' }[event.key.toLowerCase()];
       pendingChord = null;
       if (destination) { event.preventDefault(); navigate(destination); }
     }
