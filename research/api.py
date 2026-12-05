@@ -78,8 +78,8 @@ async def capabilities():
         "selectionStatistics": list(SUPPORTED_STATISTICS),
         "data": {
             "interval": "1D",
-            "sources": ["yahoo", "massive", "stooq"],
-            "adjustment": "provider adjusted close (dividend and split adjusted OHLC)",
+            "sources": ["yahoo", "massive (key)", "nasdaq", "stooq (key)"],
+            "adjustment": "Yahoo/Massive/Stooq: adjusted OHLC; Nasdaq fallback: not dividend adjusted (recorded in provenance.adjusted)",
             "syntheticData": False,
             "note": "Real provider candles only. If every provider fails the request fails; no prices are ever generated.",
         },
@@ -237,7 +237,7 @@ async def history(request: Request, symbol: str = "AAPL", start: str | None = No
             max_bars=query.maxBars,
         )
     except HistoricalDataError as error:
-        raise HTTPException(status_code=502, detail=str(error))
+        raise HTTPException(status_code=404 if error.not_found else 502, detail=str(error))
     return JSONResponse(series.to_payload(include_candles=query.includeCandles))
 
 
@@ -251,7 +251,7 @@ async def experiment(request: Request, payload: ExperimentRequest):
     except (ResearchInputError, ValueError) as error:
         raise HTTPException(status_code=400, detail=str(error))
     except HistoricalDataError as error:
-        raise HTTPException(status_code=502, detail=str(error))
+        raise HTTPException(status_code=404 if error.not_found else 502, detail=str(error))
     return JSONResponse(record)
 
 

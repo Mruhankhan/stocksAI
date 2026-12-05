@@ -5,6 +5,7 @@
 // historicalTailRisk). No synthetic prices anywhere: if a symbol's candles
 // fail to load the report says so per-symbol and the metrics only use
 // symbols that actually loaded.
+import { BACKEND_UNREACHABLE, apiError } from '../../charts/data.js';
 import '../../../styles/terminal.css';
 import { renderPortfolio } from './page.js';
 import { LineChart } from '../../charts/LineChart.js';
@@ -94,11 +95,13 @@ function renderAllocations() {
 }
 
 async function fetchSymbolCandles(symbol, rangeDays) {
-  const response = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&interval=1D`, { cache: 'no-store' });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.detail || `${symbol}: market data unavailable (${response.status})`);
+  let response;
+  try {
+    response = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&interval=1D`, { cache: 'no-store' });
+  } catch {
+    throw Object.assign(new Error(BACKEND_UNREACHABLE), { kind: 'backend' });
   }
+  if (!response.ok) throw await apiError(response, `${symbol}: market data unavailable (${response.status})`);
   const data = await response.json();
   const result = data?.chart?.result?.[0];
   if (!result) throw new Error(`${symbol}: no chart data.`);
@@ -136,7 +139,7 @@ async function buildReport() {
     } catch (error) {
       if (token !== runToken) return;
       state.candles.delete(symbol);
-      state.providerMeta.set(symbol, { error: error.message.slice(0, 80) });
+      state.providerMeta.set(symbol, { error: error.kind === 'not_found' ? 'ticker not found' : error.message.slice(0, 80), kind: error.kind });
     }
     renderAllocations();
   };
@@ -148,7 +151,8 @@ async function buildReport() {
   const loaded = symbols.filter(symbol => state.candles.has(symbol));
   const missing = symbols.filter(symbol => !loaded.includes(symbol));
   if (!loaded.length) {
-    setStatus(`No usable daily candles loaded${missing.length ? ` (${missing.join(', ')} failed)` : ''}. Check the backend and ticker spellings.`);
+    const backendDown = missing.some(symbol => state.providerMeta.get(symbol)?.kind === 'backend');
+    setStatus(backendDown ? BACKEND_UNREACHABLE : `No usable daily candles loaded${missing.length ? ` (${missing.join(', ')} failed)` : ''}. Check the ticker spellings.`);
     return;
   }
   const candlesBySymbol = Object.fromEntries(loaded.map(symbol => [symbol, state.candles.get(symbol)]));

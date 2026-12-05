@@ -1,16 +1,35 @@
 import { aggregateCandles, intervalSeconds, seededRandom } from './math.js';
 
+export const BACKEND_UNREACHABLE = 'The StocksAI backend is not reachable. Start it with `npm run backend` (FastAPI on port 4185) and retry.';
+
+// Turns a failed /api response into an Error with a readable message and a
+// `kind`: 'backend' when the dev proxy answered because the backend is down
+// (Vite replies 502/504 without a JSON body), 'not_found' for unknown tickers,
+// 'unsupported' for intervals no provider serves, else 'provider'.
+export async function apiError(response, fallback) {
+  const body = await response.json().catch(() => null);
+  const detail = body?.detail || body?.error?.message;
+  if (!detail && [500, 502, 503, 504].includes(response.status)) {
+    return Object.assign(new Error(BACKEND_UNREACHABLE), { kind: 'backend', status: response.status });
+  }
+  const kind = response.status === 404 ? 'not_found' : response.status === 422 ? 'unsupported' : 'provider';
+  return Object.assign(new Error(detail || fallback), { kind, status: response.status });
+}
+
 // Fetches normalized OHLCV candles from the unified market-data engine.
 // The envelope carries providerMeta: { provider, status, cached, stale, delayed,
 // attempts } so the UI can label exactly what it is showing. There is no
 // synthetic-price fallback here: if every provider fails the caller receives
 // the thrown error and shows an explicit error + retry state.
 export async function fetchMarketChart(symbol, interval, signal) {
-  const response = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}`, { cache: 'no-store', signal });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.detail || error.error?.message || `Market data unavailable (${response.status})`);
+  let response;
+  try {
+    response = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&interval=${encodeURIComponent(interval)}`, { cache: 'no-store', signal });
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw Object.assign(new Error(BACKEND_UNREACHABLE), { kind: 'backend' });
   }
+  if (!response.ok) throw await apiError(response, `Market data unavailable (${response.status})`);
   const data = await response.json();
   const result = data?.chart?.result?.[0];
   if (!result) throw new Error(`No chart data found for ${symbol}.`);

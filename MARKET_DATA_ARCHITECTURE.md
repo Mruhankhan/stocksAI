@@ -31,18 +31,19 @@ The terminal showed `Market data could not be loaded. / Market data unavailable 
 | **Twelve Data** | Primary historical + quotes (when key set) | `TWELVEDATA_API_KEY` | 8 credits/min, 800/day (1 credit per symbol/request) | 1m,5m,15m,30m,1h,1D,1W,1M — **10m aggregated from 5m** | Regular only (extended hours need Pro) | Yes (US equities); WS available |
 | **Massive** (formerly Polygon.io) | Secondary historical (when key set) | `MASSIVE_API_KEY` | 5 REST req/min, 2y history, EOD/15-min delayed | 1,5,**10**,15,30,60 × minute/hour + day/week/month (all native) | Regular | **No — always labeled delayed** |
 | **Finnhub** | Real-time quotes + **live WebSocket trades** (free); historical candles are **paid** | `FINNHUB_API_KEY` | 60 calls/min | `/stock/candle` 403s on free tier → capability auto-blocked after first 403 | Regular | **Yes** — `/quote` + `wss://ws.finnhub.io` trades |
-| **Yahoo Finance** | Keyless default historical + summaries | none | unofficial; ~1k req/hr, 429 on abuse | 1m,5m,15m,30m,1h(60m),1D,1W,1M | **Pre + regular + post** (`includePrePost`) | Delayed/unofficial — labeled |
-| **Stooq** | Keyless daily fallback | none | light limit | 1D,1W,1M | Regular (EOD) | No — labeled delayed |
+| **Yahoo Finance** | Keyless default historical + quotes (query1 → query2 host fallback) | none | unofficial; ~1k req/hr, 429 on abuse | 1m,5m,15m,30m,1h(60m),1D,1W,1M (10m/4h aggregated) | **Pre + regular + post** (`includePrePost`) | Delayed/unofficial — labeled |
+| **Nasdaq** (`api.nasdaq.com`) | Keyless second source for daily/weekly/monthly candles and quotes | none | unofficial; needs `assetclass=stocks` or `etf` and Origin/Referer headers; windows over ~5y error | 1D (1W/1M aggregated by calendar); intraday has no OHLC, so unsupported | Regular | Delayed — labeled |
+| **Stooq** | Optional daily fallback | `STOOQ_API_KEY` | keys are now issued via a CAPTCHA; without one Stooq serves a JS proof-of-work page, so it is skipped | 1D,1W,1M | Regular (EOD) | No — labeled delayed |
 
 ### Failover chain
 
 ```
-candles:  twelvedata → massive → finnhub → yahoo → stooq(1D/1W/1M only)
-quotes:   finnhub    → twelvedata → (chart-derived summary, labeled delayed)
+candles:  twelvedata → massive → finnhub → yahoo → nasdaq(1D/1W/1M) → stooq(1D/1W/1M, key only)
+quotes:   finnhub    → twelvedata → yahoo → nasdaq → (chart-derived summary, labeled delayed)
 live WS:  finnhub WS → twelvedata WS → engine polling (5s, delayed)
 ```
 
-Only providers with configured keys enter the chain (except Yahoo/Stooq which are always-on). A provider whose key is missing is skipped instantly; Finnhub is dropped from the *candle* chain permanently after the first 403 (free plan) but keeps serving live quotes.
+Only providers with configured keys enter the chain (Yahoo and Nasdaq are keyless and always on; Stooq needs `STOOQ_API_KEY`). Cboe's public CDN was evaluated and rejected (Cloudflare 307 challenge). A provider whose key is missing is skipped instantly; Finnhub is dropped from the *candle* chain permanently after the first 403 (free plan) but keeps serving live quotes.
 
 ---
 
@@ -54,7 +55,11 @@ Only providers with configured keys enter the chain (except Yahoo/Stooq which ar
 4. **Circuit breaker.** 3 consecutive failures open the provider for 120s (half-open retry after). Skipped providers appear in the failure list.
 5. **Stale detection.** During an active US session, candles older than `max(3×interval, 15min)` are flagged `stale: true`. On closed sessions, up to 6 days of age is acceptable.
 6. **Honest metadata on every response** (`providerMeta`): `provider`, `status` (OK/CACHED/STALE), `cached`, `stale`, `delayed`, `attempts`, `fetchedAt`, `sourceTime`, `capabilities`.
-7. **Status leaks no secrets.** `/api/health` and `/api/providers` report boolean `configured` flags only.
+7. **Honest errors.** `not_found` and `unsupported` errors describe the request, not the provider's health, and never trip the circuit breaker. If every provider says the symbol does not exist → **404**; if the interval is unsupported everywhere → **422**; otherwise **502** with each provider's reason. HTML/challenge pages and redirects are classified as `blocked`. A response for a different symbol than requested is rejected — data is never substituted across symbols.
+8. **Timestamp alignment.** Every daily bar is stamped at 09:30 America/New_York on its trading date (DST-aware), whatever the provider's convention, so providers can be mixed and compared. Weekly/monthly bars are built by ISO week / calendar month.
+9. **Freshness label** on every chart (`meta.freshness`): `live`, `delayed`, `cached`, `stale` or `end-of-day`. The terminal badge shows LIVE only when a provider explicitly reports real-time data.
+10. **Proxy-aware HTTP.** All aiohttp sessions use `trust_env=True` so `HTTPS_PROXY` is honoured (without it every provider looked "unreachable" behind a proxy). Chart requests have a 25s overall deadline; quotes are cached for 15s and de-duplicated.
+11. **Status leaks no secrets.** `/api/health` and `/api/providers` report boolean `configured` flags only.
 
 ---
 
@@ -97,6 +102,7 @@ Copy `.env.example` → `.env` and set any keys you have (all optional):
 TWELVEDATA_API_KEY=…   # primary historical
 MASSIVE_API_KEY=…      # secondary historical (delayed)
 FINNHUB_API_KEY=…      # real-time quotes + live WS trades
+STOOQ_API_KEY=…        # optional daily fallback
 AISSTREAM_API_KEY=…    # optional maritime AIS layer
 FINIMPULSE_TOKEN=…     # optional summary enrichment
 FREELLMAPI_API_KEY=…   # optional AI models
@@ -108,7 +114,7 @@ FREELLMAPI_API_KEY=…   # optional AI models
 
 ```powershell
 # Terminal 1 — backend (dev port 4185)
-$env:PORT=4185; python server.py          # or: .\run-app.bat
+npm run backend                           # or: $env:PORT=4185; python server.py  /  .\run-app.bat
 
 # Terminal 2 — frontend
 npm run dev                               # http://localhost:4173/terminal.html
@@ -131,10 +137,14 @@ Production: `npm run build` then `python server.py` (serves `dist/` on 4173).
 | Symptom | Cause | Fix |
 |---|---|---|
 | `Market data unavailable (502)` on every request | Backend not running on 4185 (Vite proxy upstream down) | Start backend: `$env:PORT=4185; python server.py` |
-| 502 with "unavailable from all configured providers: yahoo (…)" | Yahoo/Stooq both failing (network/429) | Add a provider key to `.env`; engine then fails over automatically |
+| 502 with "unavailable from all configured providers: yahoo (…)" | Yahoo and Nasdaq both failing (network/429) | Add a provider key to `.env`; engine then fails over automatically |
 | Footer shows `STALE · yahoo` | All providers down; cached real candles served | Check network; badge flips back when providers recover |
 | No live ticks (quiet market closed) | US session closed; WS falls back to polling | Normal — see session label in header |
 | `finnhub candles 403` in provider failures | Free Finnhub key | Expected; candles come from yahoo/td/massive |
+| Terminal stuck on `CONNECTING`, WS upgrade returns 404 | `websockets` package missing, so uvicorn rejects WebSocket upgrades | `pip install -r requirements.txt` (adds `websockets`) |
+| Every provider "unreachable" behind a corporate/agent proxy | aiohttp ignored `HTTPS_PROXY` | Fixed (`trust_env=True`); make sure the proxy env vars are set |
+| `UNAVAILABLE · backend` badge | Frontend cannot reach `/api` | Start the backend (`npm run backend`) |
+| 404 `symbol not found` | Every provider reports the symbol unknown | Check the ticker (BRK.B, not BRKB) |
 | Watchlist rows show `—` | Summary feed cold-start ordering | They populate as WS/polling quotes arrive |
 
 ---
@@ -145,3 +155,10 @@ Production: `npm run build` then `python server.py` (serves `dist/` on 4173).
 - `npm test` → **69 tests OK**.
 - ASGI smoke: `/api/health` 200; `/api/chart AAPL 1m` → 790 real candles; `10m` → 444 aggregated; `/api/summary` real price; `/api/providers` honest order-flow note; `/api/ais/positions` → 501 without key.
 - Browser verification (AAPL/NVDA/MSFT/TSLA × all intervals, console + network, failure simulation) — see final section of the commit message / session log.
+
+### Verification after the recovery
+
+- Python unit tests: 157 ran, OK (1 skipped), including `tests/test_recovery.py` (hermetic provider, alignment, freshness, breaker and research tests).
+- `npm test`: 73 pass. `npm run build`: OK.
+- `npm run smoke:live` (`scripts/live_smoke.py`): 12/12 live checks against real providers with no keys configured.
+- Browser E2E (`tests/e2e/app.e2e.mjs`): 14/14 in Vite dev mode and against the production build. The terminal shows real SPY candles, the overview loads 8/8 quotes, `/ws/quotes` connects, unknown symbols show "not found", and the portfolio loads SPY/QQQ/GLD.

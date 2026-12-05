@@ -77,9 +77,9 @@ class FailoverTests(unittest.TestCase):
         manager = ProviderManager({})
         keyless(manager)
         manager.yahoo = BoomProvider()
-        manager.stooq = OkProvider()
+        manager.nasdaq = OkProvider()
         envelope = asyncio.run(manager.chart("AAPL", "1D"))
-        self.assertEqual(envelope["meta"]["provider"], "stooq")
+        self.assertEqual(envelope["meta"]["provider"], "nasdaq")
         # Breakers are keyed by chain slot, not the error's provider tag.
         self.assertEqual(manager.breakers["yahoo"]["failures"], 1)
 
@@ -167,7 +167,8 @@ class SummaryChainTests(unittest.TestCase):
     def test_chart_derived_summary_marked_delayed(self):
         manager = ProviderManager({})
         keyless(manager)
-        manager.yahoo = OkProvider()
+        manager.yahoo = OkProvider()   # no quote() -> quote chain falls through
+        manager.nasdaq = OkProvider()
         summary, source = asyncio.run(manager.summary("AAPL"))
         self.assertEqual(summary["symbol"], "AAPL")
         self.assertFalse(source["realtime"])  # chart-derived: not a realtime quote
