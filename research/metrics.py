@@ -72,6 +72,17 @@ def kurtosis(values):
     return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * m4 / deviation ** 4 - 3 * (n - 2) / (n - 1)
 
 
+def median(values):
+    """Sample median."""
+    values = sorted(float(value) for value in values)
+    if not values:
+        return None
+    middle = len(values) // 2
+    if len(values) % 2:
+        return values[middle]
+    return (values[middle - 1] + values[middle]) / 2
+
+
 def quantile(values, probability):
     """Linear-interpolation quantile (same convention as numpy's default)."""
     values = sorted(float(value) for value in values)
