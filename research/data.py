@@ -101,10 +101,26 @@ def _iso(timestamp):
     return datetime.fromtimestamp(timestamp, tz=timezone.utc).isoformat()
 
 
+def _as_datetime(value):
+    """Coerce an ISO string / epoch number into an aware UTC datetime."""
+    if value is None or value == "":
+        return None
+    if isinstance(value, datetime):
+        return value if value.tzinfo else value.replace(tzinfo=timezone.utc)
+    if isinstance(value, (int, float)):
+        return datetime.fromtimestamp(float(value), tz=timezone.utc)
+    text = str(value).strip()
+    if text.endswith("Z"):
+        text = text[:-1] + "+00:00"
+    parsed = datetime.fromisoformat(text)
+    return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+
+
 class _YahooHistoryProvider(HttpProvider):
     """Yahoo Finance daily history with adjusted close and corporate actions."""
 
     name = "yahoo-history"
+    source_name = "yahoo"
     timeout_seconds = 30
 
     async def daily(self, symbol, start=None, end=None):
@@ -210,6 +226,7 @@ class _MassiveHistoryProvider(HttpProvider):
     """Massive (Polygon) daily aggregates - secondary source."""
 
     name = "massive-history"
+    source_name = "massive"
     timeout_seconds = 30
 
     async def daily(self, symbol, start=None, end=None):
@@ -277,6 +294,7 @@ class _StooqHistoryProvider(HttpProvider):
     """Stooq daily CSV - keyless fallback."""
 
     name = "stooq-history"
+    source_name = "stooq"
     timeout_seconds = 30
 
     async def daily(self, symbol, start=None, end=None):
@@ -337,11 +355,21 @@ class HistoricalDataService:
 
     def __init__(self, app_store: dict):
         self.app_store = app_store if isinstance(app_store, dict) else {}
+        # The HTTP session is shared with the rest of the app when one exists;
+        # in that case the service must not close it.
+        self._owns_session = "http" not in self.app_store
         self._providers = [
             _YahooHistoryProvider(self.app_store),
             _MassiveHistoryProvider(self.app_store),
             _StooqHistoryProvider(self.app_store),
         ]
+
+    async def close(self):
+        """Close the HTTP session when this service created it."""
+        session = self.app_store.get("http")
+        if self._owns_session and session is not None and not session.closed:
+            await session.close()
+            self.app_store.pop("http", None)
 
     def _cache(self):
         return self.app_store.setdefault("research_history_cache", {})
@@ -363,6 +391,9 @@ class HistoricalDataService:
         symbol = (symbol or "").strip().upper()
         if not symbol:
             raise HistoricalDataError("A symbol is required.")
+        start = _as_datetime(start)
+        end = _as_datetime(end)
+        as_of = _as_datetime(as_of)
         cache_key = json.dumps(
             [symbol, _iso(start.timestamp()) if start else None, _iso(end.timestamp()) if end else None, provider],
             sort_keys=True,
@@ -388,7 +419,7 @@ class HistoricalDataService:
             except Exception as error:  # defensive: never leak a traceback as data
                 failures.append({"provider": source.name, "message": f"{type(error).__name__}: {error}"[:200], "kind": "unexpected"})
                 continue
-            series = self._build_series(symbol, {**payload, "provider": source.name}, failures)
+            series = self._build_series(symbol, {**payload, "provider": source.source_name}, failures)
             self._cache()[cache_key] = {"stored": now, "series": series}
             return self._apply_window(series, start, end, as_of, max_bars)
         raise HistoricalDataError(
