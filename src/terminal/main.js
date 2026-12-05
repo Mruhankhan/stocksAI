@@ -3,7 +3,7 @@ import '../shell/shell.css';
 import { renderTerminal } from './page.js';
 import { mountShell } from '../shell/shell.js';
 import { TerminalChart } from '../charts/TerminalChart.js';
-import { fetchMarketChart } from '../charts/data.js';
+import { BACKEND_UNREACHABLE, apiError, fetchMarketChart } from '../charts/data.js';
 import { intervalSeconds, technicalSnapshot } from '../charts/math.js';
 import { aggressionSummary, buildVolumeProfile, cumulativeDeltaSeries, estimateCandleDelta } from '../analysis/orderflow.js';
 import { calculateRsi, floorPivots, mtfSnapshot, supportResistanceLevels } from '../analysis/levels.js';
@@ -70,10 +70,15 @@ function setLoading(value) {
   state.loading = value;
   $('#chart-loading').hidden = !value;
 }
-function chartError(message) {
+function chartError(message, kind = 'provider') {
   $('#chart-error-message').textContent = message;
   $('#chart-error').hidden = false;
   status(message);
+  // An unknown ticker is a user error, not a dead feed: keep the badge of the
+  // last good load. Anything else means no data is flowing right now.
+  if (kind !== 'not_found' && kind !== 'unsupported' && !state.fullCandles.length) {
+    setDataBadge({ offline: true, provider: kind === 'backend' ? 'backend' : 'providers' });
+  }
 }
 function clearError() { $('#chart-error').hidden = true; }
 
@@ -120,18 +125,24 @@ function renderSummary(summary, meta = {}) {
   renderWatchlistItem(state.symbol, { ...summary, current_price: current, previous_close: previous, display_name: $('#quote-name').textContent });
 }
 
+// Feed badge. `LIVE` is only shown for an explicit real-time source
+// (`realtime === true` or freshness 'live'); anything unknown is DELAYED.
 function setDataBadge(meta = {}) {
   const badge = $('#data-provider');
   if (!badge) return;
   const provider = meta.provider || meta.feed || 'engine';
-  const stale = meta.stale === true;
-  const delayed = meta.delayed === true || meta.realtime === false || stale;
+  const stale = meta.stale === true || meta.freshness === 'stale';
+  const live = !stale && (meta.realtime === true || meta.freshness === 'live') && meta.delayed !== true;
+  const delayed = !live;
   badge.classList.remove('feed-live', 'feed-delayed', 'feed-stale', 'feed-offline');
-  if (stale) {
+  if (meta.offline) {
+    badge.textContent = `UNAVAILABLE · ${provider}`;
+    badge.classList.add('feed-offline');
+  } else if (stale) {
     badge.textContent = `STALE · ${provider}`;
     badge.classList.add('feed-stale');
   } else if (delayed) {
-    badge.textContent = `DELAYED · ${provider}`;
+    badge.textContent = `${meta.freshness === 'end-of-day' ? 'END-OF-DAY' : 'DELAYED'} · ${provider}`;
     badge.classList.add('feed-delayed');
   } else {
     badge.textContent = `LIVE · ${provider}`;
@@ -171,11 +182,14 @@ function updateCountdown() {
 }
 
 async function fetchSummary(symbol, signal) {
-  const response = await fetch(`/api/summary?symbol=${encodeURIComponent(symbol)}`, { signal, cache: 'no-store' });
-  if (!response.ok) {
-    const error = await response.json().catch(() => ({}));
-    throw new Error(error.detail || 'Summary feed unavailable');
+  let response;
+  try {
+    response = await fetch(`/api/summary?symbol=${encodeURIComponent(symbol)}`, { signal, cache: 'no-store' });
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    throw Object.assign(new Error(BACKEND_UNREACHABLE), { kind: 'backend' });
   }
+  if (!response.ok) throw await apiError(response, 'Summary feed unavailable');
   const body = await response.json();
   return { summary: body.result || body, meta: body.providerMeta || {} };
 }
@@ -199,7 +213,7 @@ async function loadSymbol(symbol, { silent = false } = {}) {
     if (!state.fullCandles.length) throw new Error(`No chart candles are available for ${normalized}.`);
     const chartMeta = candles.providerMeta || {};
     state.capabilities = chartMeta.capabilities || {};
-    setDataBadge({ provider: chartMeta.provider, delayed: chartMeta.delayed, stale: chartMeta.stale });
+    setDataBadge({ provider: chartMeta.provider, delayed: chartMeta.delayed, stale: chartMeta.stale, freshness: chartMeta.freshness });
     onCandlesChanged();
 
     try {
@@ -226,7 +240,7 @@ async function loadSymbol(symbol, { silent = false } = {}) {
     else status(`${normalized} loaded via ${provider}. ${session.label}; showing latest available candles.`);
   } catch (error) {
     if (error.name === 'AbortError') return;
-    chartError(error.message || `Could not load ${normalized}.`);
+    chartError(error.message || `Could not load ${normalized}.`, error.kind);
   } finally {
     if (!state.request.signal.aborted) setLoading(false);
   }
@@ -244,7 +258,7 @@ function startRefresh() {
       state.capabilities = chartMeta.capabilities || {};
       onCandlesChanged();
       if (summaryResult) renderSummary(summaryResult.summary, { ...summaryResult.meta, stale: chartMeta.stale, delayed: summaryResult.meta.delayed || chartMeta.delayed });
-      else setDataBadge({ provider: chartMeta.provider, delayed: true, stale: chartMeta.stale });
+      else setDataBadge({ provider: chartMeta.provider, delayed: true, stale: chartMeta.stale, freshness: chartMeta.freshness });
       if (!chartMeta.stale && marketSession().live) {
         status(`${state.symbol} candles refreshed ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`);
       }
@@ -320,7 +334,20 @@ class LiveFeed {
   }
   handle(message) {
     if (message.type === 'ping') { this.send({ type: 'pong' }); return; }
-    if (message.type === 'status') { setDataBadge({ feed: 'engine', provider: message.provider, realtime: message.realtime }); return; }
+    if (message.type === 'status') {
+      // feed: live | polling | degraded | reconnecting. Only an explicit
+      // real-time upstream may show LIVE; polling is delayed data.
+      if (message.feed === 'degraded' || message.feed === 'reconnecting') {
+        status(`Live quote feed ${message.feed} (${message.provider || 'engine'}); showing the last loaded candles.`);
+        return;
+      }
+      // The polling hub reports itself as 'engine'; keep the provider name the
+      // chart load already established in that case.
+      const shown = $('#data-provider')?.textContent.split('·').pop().trim();
+      const provider = message.provider === 'engine' && shown && shown !== '—' ? shown : message.provider;
+      setDataBadge({ provider, realtime: message.realtime === true });
+      return;
+    }
     if (message.type !== 'quote' || !Number.isFinite(Number(message.price))) return;
     applyQuote(message);
   }
@@ -829,8 +856,7 @@ async function refreshOverview() {
   const pills = $('#overview-pills');
   const statusEl = $('#overview-status');
   if (!pills) return;
-  let failures = 0;
-  for (const item of OVERVIEW_SYMBOLS) {
+  const pillFor = item => {
     let pill = pills.querySelector(`[data-overview="${item.symbol}"]`);
     if (!pill) {
       pill = document.createElement('button');
@@ -839,21 +865,34 @@ async function refreshOverview() {
       pill.className = 'overview-pill';
       pill.setAttribute('role', 'listitem');
       pill.addEventListener('click', () => loadSymbol(item.symbol));
+      pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>…</strong><span class="muted">loading</span>`;
       pills.append(pill);
     }
+    return pill;
+  };
+  // Quotes load in parallel (the backend deduplicates and caches them), so
+  // one slow symbol cannot hold the whole strip on "loading".
+  const outcomes = await Promise.allSettled(OVERVIEW_SYMBOLS.map(async item => {
+    const pill = pillFor(item);
     try {
-      const { summary } = await fetchSummary(item.symbol);
+      const { summary, meta } = await fetchSummary(item.symbol);
       const current = summaryPrice(summary);
-      const previous = Number(summary.regular_market_previous_close ?? summary.previous_close ?? current);
-      const change = previous ? (current - previous) / previous * 100 : 0;
-      pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>${price(current)}</strong><span class="${change >= 0 ? 'positive' : 'negative'}">${change >= 0 ? '+' : ''}${change.toFixed(2)}%</span>`;
-      pill.title = `${item.symbol} · ${summary.display_name || ''}`;
-    } catch {
-      failures += 1;
+      const previous = Number(summary.regular_market_previous_close ?? summary.previous_close);
+      const change = Number.isFinite(previous) && previous > 0 ? (current - previous) / previous * 100 : null;
+      const changeHtml = change === null ? '<span class="muted">—</span>' : `<span class="${change >= 0 ? 'positive' : 'negative'}">${change >= 0 ? '+' : ''}${change.toFixed(2)}%</span>`;
+      pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>${price(current)}</strong>${changeHtml}`;
+      pill.title = `${item.symbol} · ${summary.display_name || ''} · ${meta.provider || 'provider'} (${meta.realtime ? 'real-time' : 'delayed'})`;
+    } catch (error) {
       pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>—</strong><span class="muted">unavailable</span>`;
+      pill.title = `${item.symbol}: ${error.message || 'quote unavailable'}`;
+      throw error;
     }
+  }));
+  const failures = outcomes.filter(outcome => outcome.status === 'rejected').length;
+  if (statusEl) {
+    statusEl.textContent = failures ? `${OVERVIEW_SYMBOLS.length - failures}/${OVERVIEW_SYMBOLS.length} quotes` : 'delayed quotes';
+    statusEl.title = failures ? (outcomes.find(outcome => outcome.status === 'rejected')?.reason?.message || '') : 'Keyless quotes are delayed; add a Finnhub or Twelve Data key for real-time.';
   }
-  if (statusEl) statusEl.textContent = failures ? `${OVERVIEW_SYMBOLS.length - failures}/${OVERVIEW_SYMBOLS.length} quotes` : '';
   clearTimeout(overviewTimer);
   overviewTimer = setTimeout(refreshOverview, 60000);
 }

@@ -439,7 +439,7 @@ export function renderStatistics(container, record) {
         metricRow('PSR', formatRatio(psr.probabilisticSharpeRatio, { digits: 4 })),
         metricRow('Observed Sharpe (ann.)', formatRatio(psr.observedSharpe)),
         metricRow('Skewness', formatRatio(psr.skewness)),
-        metricRow('Kurtosis (excess)', formatRatio(psr.kurtosis)),
+        metricRow('Kurtosis (excess)', formatRatio(psr.excessKurtosis ?? (Number.isFinite(psr.kurtosis) ? psr.kurtosis - 3 : null))),
         metricRow('Observations', formatInteger(psr.observations)),
       ]) + `<p class="research-note">PSR = P(SR > 0 | observed SR, skewness, kurtosis, T). Accounts for non-normal returns.</p></details>`
     : `<details class="research-details"><summary>Probabilistic Sharpe Ratio</summary>${insufficient('Not computed.')}</details>`;
@@ -457,7 +457,7 @@ export function renderStatistics(container, record) {
         metricRow('Trials (parameter combos)', formatInteger(dsr.nTrials)),
         metricRow('Sharpe std dev', formatRatio(dsr.sharpeStdDev)),
         metricRow('Skewness', formatRatio(dsr.skewness)),
-        metricRow('Kurtosis (excess)', formatRatio(dsr.kurtosis)),
+        metricRow('Kurtosis (excess)', formatRatio(dsr.excessKurtosis ?? (Number.isFinite(dsr.kurtosis) ? dsr.kurtosis - 3 : null))),
       ]) + `<p class="research-note">${escapeHtml(dsr.formula)}</p></details>`
     : `<details class="research-details"><summary>Deflated Sharpe Ratio</summary>${insufficient('Not computed (need ≥ 2 trials).')}</details>`;
 

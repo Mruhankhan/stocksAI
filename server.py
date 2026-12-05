@@ -3,19 +3,18 @@ import json
 import logging
 import mimetypes
 import os
-import re
 from datetime import datetime, time, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from aiohttp import ClientSession, ClientTimeout, WSMsgType
+from aiohttp import WSMsgType
 from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from dotenv import load_dotenv
 
 from ai_gateway import analyze_chart, gateway_models, gateway_status
 from providers.ais import AisCache, AisStreamClient, ais_status
-from providers.base import ProviderError, utc_now
+from providers.base import ProviderError, make_session, normalize_symbol, utc_now
 from providers.manager import ProviderManager
 from research.api import router as research_router
 
@@ -23,13 +22,15 @@ from research.api import router as research_router
 ROOT = Path(__file__).resolve().parent
 load_dotenv(ROOT / ".env")
 USER_AGENT = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-SYMBOL_RE = re.compile(r"[^A-Z0-9.-]")
 SYMBOL_CACHE = None
+SYMBOL_CACHE_TIME = 0.0
+SYMBOL_CACHE_TTL = 12 * 3600
 logger = logging.getLogger("stocksai.server")
 
 
 def clean_symbol(value):
-    return SYMBOL_RE.sub("", (value or "AAPL").upper())
+    """Canonical ticker (BRK-B -> BRK.B, strips anything unsafe)."""
+    return normalize_symbol(value if value not in (None, "") else "AAPL")
 
 
 def yahoo_interval(interval):
@@ -46,7 +47,7 @@ def yahoo_interval(interval):
 
 async def get_http(app):
     if "http" not in app or app["http"].closed:
-        app["http"] = ClientSession(timeout=ClientTimeout(total=30))
+        app["http"] = make_session(30)
     return app["http"]
 
 
@@ -219,8 +220,8 @@ def parse_other_listed(text):
 
 
 async def exchange_symbols(app):
-    global SYMBOL_CACHE
-    if SYMBOL_CACHE is not None:
+    global SYMBOL_CACHE, SYMBOL_CACHE_TIME
+    if SYMBOL_CACHE is not None and _monotonic() - SYMBOL_CACHE_TIME < SYMBOL_CACHE_TTL:
         return SYMBOL_CACHE
 
     nasdaq_url = "https://www.nasdaqtrader.com/dynamic/SymDir/nasdaqlisted.txt"
@@ -231,7 +232,13 @@ async def exchange_symbols(app):
     for item in parse_nasdaq_listed(nasdaq_text) + parse_other_listed(other_text):
         unique[item["symbol"]] = item
     SYMBOL_CACHE = sorted(unique.values(), key=lambda item: item["symbol"])
+    SYMBOL_CACHE_TIME = _monotonic()
     return SYMBOL_CACHE
+
+
+def _monotonic():
+    import time as _time
+    return _time.monotonic()
 
 
 def get_manager(request):
@@ -252,7 +259,8 @@ async def handle_chart(request):
         result = {
             "meta": {
                 "currency": payload.get("summary", {}).get("currency", "USD"),
-                "symbol": symbol,
+                "symbol": payload.get("symbol", symbol),
+                "dataGranularity": interval,
                 "fullExchangeName": payload.get("summary", {}).get("full_exchange_name"),
                 "regularMarketPrice": payload.get("summary", {}).get("current_price"),
                 "regularMarketTime": payload.get("summary", {}).get("regular_market_time"),
@@ -271,7 +279,12 @@ async def handle_chart(request):
         }
         return JSONResponse({"chart": {"result": [result], "error": None}, "providerMeta": meta})
     except ProviderError as error:
-        detail = f"Market data for {symbol} is unavailable ({error.kind}): {error}"
+        if error.kind == "not_found":
+            detail = f"{symbol} was not found by any market-data provider. {error}"
+        elif error.kind == "unsupported":
+            detail = str(error)
+        else:
+            detail = f"Market data for {symbol} is unavailable ({error.kind}): {error}"
         raise HTTPException(status_code=error.status, detail=detail)
     except ValueError as error:
         raise HTTPException(status_code=502, detail=f"Provider returned invalid data for {symbol}: {error}")
@@ -290,7 +303,7 @@ async def handle_summary(request):
 
 
 async def handle_symbols(request):
-    query = (request.query.get("q") or "").upper()
+    query = (request.query.get("q") or "").strip().upper()[:40]
     try:
         symbols = await exchange_symbols(request.app)
         if query:
@@ -305,8 +318,9 @@ async def handle_symbols(request):
             ]
             symbols = starts + contains
         return JSONResponse(symbols[:80])
-    except Exception:
-        raise HTTPException(status_code=502, detail="Could not load NYSE/Nasdaq symbol list.")
+    except Exception as error:
+        logger.warning("symbol directory unavailable: %s", type(error).__name__)
+        raise HTTPException(status_code=502, detail="Could not load the NYSE/Nasdaq symbol directory (nasdaqtrader.com). You can still type a ticker directly.")
 
 
 async def handle_health(request):
@@ -387,7 +401,7 @@ async def handle_ais_positions(request):
 
 async def handle_static(request):
     path = request.match_info.get("path") or "index.html"
-    static_root = ROOT / "dist" if (ROOT / "dist" / "index.html").is_dir() else ROOT
+    static_root = ROOT / "dist" if (ROOT / "dist" / "index.html").is_file() else ROOT
     if static_root == ROOT and path == "index.html":
         return FileResponse(ROOT / "index.html", media_type="text/html")
     file_path = (static_root / path).resolve()
@@ -701,17 +715,22 @@ def create_app():
         await websocket.accept()
         await quote_hub.client_session(websocket)
 
+    def page(name):
+        # Prefer the production build; source HTML only works under Vite.
+        built = ROOT / "dist" / name
+        return FileResponse(built if built.is_file() else ROOT / name, media_type="text/html")
+
     @app.get("/terminal")
     async def terminal():
-        return FileResponse(ROOT / "terminal.html")
+        return page("terminal.html")
 
     @app.get("/portfolio")
     async def portfolio():
-        return FileResponse(ROOT / "portfolio.html")
+        return page("portfolio.html")
 
     @app.get("/maritime")
     async def maritime():
-        return FileResponse(ROOT / "maritime.html")
+        return page("maritime.html")
 
     @app.get("/")
     async def root(request: Request):

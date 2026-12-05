@@ -108,7 +108,7 @@ Response (experiment record):
 {
   "experimentId": "exp_2f1c...",        // hash of request + data hashes + engine version
   "createdAt": "2026-12-04T10:00:00+00:00",
-  "engine": { "name": "stocksai-research-engine", "version": "1.0.0",
+  "engine": { "name": "stocksai-research-engine", "version": "1.1.0",
               "executionModel": "...", "python": "3.12.10" },
   "request": { ...normalised request... },
   "seed": 20260404,
@@ -129,6 +129,9 @@ Response (experiment record):
     "crossAsset":    { "assets": [...], "aggregate": {...}, "caveats": [...] },
     "primary":       { "metrics": {...}, "trades": [...], "equity": [...] }
   },
+  "evidence": { "label": "no-reliable-edge", "explanation": "...", "coreChecks": [...],
+                "checks": [...], "failedChecks": [...], "insufficientSamples": [...],
+                "provesEdge": false, "policy": "..." },
   "sampleQuality": [ { "label": ..., "observations": ..., "minimum": ..., "sufficient": ..., "reasons": [...] } ],
   "warnings": ["..."],
   "limitations": ["..."],
@@ -139,7 +142,8 @@ Response (experiment record):
 ```
 
 Errors: `422` (invalid request), `400` (invalid strategy/data window),
-`502` (no provider could supply the data), `404` (unknown experiment).
+`502` (no provider could supply the data), `404` (unknown experiment, or every
+provider reports the symbol as not found).
 
 ### 2.5 `GET /api/research/experiments`, `GET /api/research/experiments/{experimentId}`
 
@@ -182,6 +186,18 @@ anchored folds keep the first bar and grow the window. The test windows are
 stitched into one continuous out-of-sample series, whose metrics are reported
 together with the share of profitable folds and the dispersion of the test
 statistic.
+
+Since engine 1.1.0:
+
+* **Indicator warm-up.** Each test fold receives up to `slow × 3` bars that
+  precede the test window (strictly past data) so its EMAs are initialised;
+  trading still starts at the first test bar. Before 1.1.0 short test windows
+  failed with "At least N candles are required".
+* **Fold cap before evaluation.** `MAX_FOLDS` keeps the most recent folds and
+  is applied *before* any fold is evaluated; `availableFolds` reports how many
+  folds the data allowed.
+* `positiveFoldRatio` is computed over folds that traded; `foldsWithTrades`
+  and `noTradeFolds` are reported separately.
 
 ### 3.3 Parameter sensitivity and heatmaps (`sensitivity`)
 
@@ -280,9 +296,12 @@ and both Sharpe ratios.
 Named scenarios: `base`, `double_fees`, `wide_spread`, `high_slippage`,
 `illiquid` (5 % of each bar's volume, three-bar partial fills) and
 `institutional_worst_case`. Each scenario reports the metrics and the deltas
-against the base case. `breakEvenCost` bisects the additional one-way cost at
-which the strategy's net profit over the sample is exactly zero (the reported
-value is the per-side cost; the round-trip equivalent is twice that). When the
+against the base case. `breakEvenCost` bisects the additional one-way cost (added to
+slippage only) at which the strategy's net profit over the sample is exactly
+zero. It reports `configuredOneWayBps` (spread/2 + slippage),
+`additionalOneWayBps`, `breakEvenOneWayBps` (configured + additional),
+`breakEvenRoundTripBps` and `feeBpsPerSide`. Before 1.1.0 the extra cost was
+also applied to the spread, overstating it by 1.5×. When the
 strategy is already unprofitable at the configured costs, the block refuses to
 report a break-even cost and explains why.
 
@@ -352,7 +371,13 @@ trade's **entry** bar.
 * `experimentId = "exp_" + sha256(normalised request + data content hashes +
   engine version)[:16]` — the same experiment always has the same id.
 * `resultHash = sha256(canonical JSON of results)` — the same inputs and data
-  always produce the same hash.
+  always produce the same hash. Numbers are canonicalised before hashing
+  (integral floats → ints, other floats → 12 significant digits, non-finite →
+  null) so a replay that round-trips through JSON hashes identically.
+* Yahoo history is back-adjusted for dividends deterministically from the
+  dividend events, anchored to the last bar of the requested window. Yahoo's
+  own `adjclose` is not used: it is anchored to "today" and jitters in the
+  last float32 digit between requests, which broke reproducibility.
 * `data.provenance[SYMBOL].contentHash` is the SHA-256 of the canonical candle
   series, so "the same data" is verifiable.
 * `engine.version` and `engine.executionModel` are part of the record, so a
@@ -400,8 +425,39 @@ Regenerate the fixtures with `python tests/make-parity-fixture.py` and
 | `research/regimes.py` | Causal regime classification and regime performance |
 | `research/validation.py` | Split, walk-forward, cross-asset, cross-period studies, benchmark comparison, statistics block |
 | `research/experiment.py` | Experiment records, hashing, store |
+| `research/evidence.py` | Conservative evidence label (never claims a proven edge) |
 | `research/contracts.py` | Pydantic request models |
 | `research/api.py` | FastAPI router |
 
 No new runtime dependency was added: the engine uses the Python standard
 library only (no numpy/scipy).
+
+---
+
+## 9. Evidence block (engine 1.1.0)
+
+Every record carries `evidence`, produced by `research/evidence.py`. Labels:
+
+| Label | Meaning |
+|---|---|
+| `insufficient-data` | a sample-size requirement failed |
+| `incomplete` | a core analysis was not run or could not be evaluated |
+| `no-reliable-edge` | at least one core check failed |
+| `consistent-with-edge` | every core check passed — **not proof** |
+
+Core checks (all must pass): walk-forward OOS Sharpe > 0 with ≥ 50 % of folds
+profitable; deflated Sharpe ≥ 0.95; PBO ≤ 0.5; random-entry null p ≤ 0.05;
+worst cost-stress scenario still profitable. Benchmark (permutation p ≤ 0.05
+and positive excess return), cross-asset and cross-period checks are reported
+as supporting evidence only. `provesEdge` is always `false`.
+
+A deflated Sharpe near 1 only says the Sharpe ratio is above zero after
+selection; it says nothing about beating buy-and-hold or random entries. For
+example, EMA crossover on SPY/QQQ/GLD 2012–2025 has DSR ≈ 0.99 but PBO ≈ 0.54
+and a random-entry p ≈ 0.6, so it is labelled `no-reliable-edge`.
+
+Other 1.1.0 changes: `skewness` is the population-moment G1, `kurtosis` is
+bias-corrected G2 + 3 (non-excess, as PSR/DSR require), and the PSR/DSR blocks
+also report `excessKurtosis`. Before 1.1.0 kurtosis came out near −3. The
+Nasdaq history source (unadjusted, flagged with `adjusted: false` and a
+warning) is used when Yahoo is unavailable.

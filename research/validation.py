@@ -178,6 +178,7 @@ def run_walk_forward(
     step=None,
     anchored=False,
     statistic="sharpe",
+    max_folds=None,
 ):
     """Rolling or anchored walk-forward validation.
 
@@ -190,6 +191,15 @@ def run_walk_forward(
     built = build_grid(grid_spec.get("fastValues", []), grid_spec.get("slowValues", []))
     grid = built["grid"]
     folds_spec = walk_forward_folds(candles, train_bars, test_bars, step=step, anchored=anchored)
+    total_folds = len(folds_spec["folds"])
+    if max_folds is not None and total_folds > max_folds:
+        # Keep the most recent folds: they are the most relevant evidence and
+        # the cap is applied BEFORE evaluation so the aggregate describes
+        # exactly the folds that are reported.
+        folds_spec["folds"] = folds_spec["folds"][-max_folds:]
+        folds_spec["warnings"].append(
+            f"{total_folds} folds fit the sample; only the most recent {max_folds} were evaluated (compute limit)."
+        )
     folds = []
     oos_returns = []
     oos_times = []
@@ -225,7 +235,11 @@ def run_walk_forward(
             risk_free_rate=base_params.risk_free_rate,
             confidence_level=base_params.confidence_level,
         )
-        test_result = run_ema_crossover(test_candles, selected, costs)
+        # Indicators warm up on the bars that precede the test window (the
+        # training window and anything before it) - past data only. Trading,
+        # equity and metrics are confined to the test window, which starts flat.
+        warmup = candles[max(0, fold["test"]["startIndex"] - selected.slow * 3):fold["test"]["startIndex"]]
+        test_result = run_ema_crossover(test_candles, selected, costs, warmup_candles=warmup)
         test_returns = _periodic_returns_of(test_result, base_params.initial_capital)
         oos_returns.extend(test_returns)
         oos_times.extend(point["time"] for point in daily_periodic_equity(test_result.equity))
@@ -247,7 +261,10 @@ def run_walk_forward(
             }
         )
     evaluated = [fold for fold in folds if fold.get("supported")]
-    positive = sum(1 for fold in evaluated if (fold.get("testTotalReturn") or 0) > 0)
+    # A fold with no trades is flat, not a loss: the profitable share is
+    # computed over folds that traded, and flat folds are reported separately.
+    traded = [fold for fold in evaluated if fold.get("testTrades")]
+    positive = sum(1 for fold in traded if (fold.get("testTotalReturn") or 0) > 0)
     aggregate = None
     if len(oos_returns) >= 2:
         equity = []
@@ -277,9 +294,12 @@ def run_walk_forward(
             "skippedCombinations": built["skippedCombinations"],
         },
         "aggregate": {
+            "availableFolds": total_folds,
             "folds": len(folds),
             "evaluatedFolds": len(evaluated),
-            "positiveFoldRatio": positive / len(evaluated) if evaluated else None,
+            "foldsWithTrades": len(traded),
+            "noTradeFolds": len(evaluated) - len(traded),
+            "positiveFoldRatio": positive / len(traded) if traded else None,
             "meanTestStatistic": mean(test_statistics) if test_statistics else None,
             "medianTestStatistic": quantile(test_statistics, 0.5) if test_statistics else None,
             "stdTestStatistic": sample_deviation(test_statistics) if test_statistics else None,
@@ -401,7 +421,7 @@ def run_statistics_block(
         paired=False,
     )
 
-    from .metrics import kurtosis, skewness
+    from .metrics import excess_kurtosis, kurtosis, skewness
 
     skew = skewness(strategy_returns)
     kurt = kurtosis(strategy_returns)
@@ -425,6 +445,7 @@ def run_statistics_block(
             "observedSharpe": observed_sharpe,
             "skewness": skew,
             "kurtosis": kurt,
+            "excessKurtosis": kurt - 3.0,
             "observations": observations,
         }
     if trial_sharpes:
@@ -439,6 +460,8 @@ def run_statistics_block(
             annualization=annualization,
         )
         dsr["trialsUsed"] = len(trial_sharpes)
+        if dsr.get("kurtosis") is not None:
+            dsr["excessKurtosis"] = dsr["kurtosis"] - 3.0
     if grid_cells and len(grid_cells) >= 2 and observations >= pbo_blocks * 2:
         matrix = _performance_matrix(grid_cells, observations)
         pbo = probability_of_backtest_overfitting(matrix, blocks=pbo_blocks)
