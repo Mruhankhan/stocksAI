@@ -206,6 +206,72 @@ body.terminal-page { height: 100dvh; overflow: hidden; background: var(--color-c
 .watchlist-row:hover .watchlist-remove, .watchlist-row:focus-visible .watchlist-remove { opacity: 1; }
 .watchlist-remove:hover { background: var(--color-paper-3); color: var(--color-negative); }
 
+/* Workspace pages (portfolio, maritime) ---------------------------------------------------- */
+.terminal-app.workspace-app { grid-template-rows: var(--terminal-bar) 64px minmax(0, 1fr); }
+.workspace-nav { display: flex; gap: var(--space-2xs); margin-left: var(--space-md); }
+.workspace-nav a { border: 1px solid transparent; border-radius: var(--radius-control); padding: 5px 12px; color: var(--color-muted); font-size: var(--text-xs); text-decoration: none; }
+.workspace-nav a:hover { background: var(--color-paper-3); color: var(--color-ink); }
+.workspace-nav a.active { border-color: var(--color-rule-2); background: var(--color-paper-3); color: var(--color-accent); }
+.workspace-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; min-height: 0; }
+.portfolio-grid, .maritime-grid { min-height: 0; }
+.portfolio-main, .maritime-side { min-height: 0; overflow-y: auto; padding: var(--space-md); display: grid; gap: var(--space-md); align-content: start; }
+.portfolio-side { min-height: 0; overflow-y: auto; border-left: 1px solid var(--color-rule); background: var(--color-paper); padding: var(--space-md); display: grid; gap: var(--space-md); align-content: start; }
+.workspace-section { display: grid; gap: var(--space-xs); border: 1px solid var(--color-rule); border-radius: var(--radius-card); background: var(--color-paper); padding: var(--space-sm); }
+.section-heading { display: flex; align-items: baseline; gap: var(--space-sm); padding-inline: var(--space-xs); }
+.section-heading h2 { font-family: var(--font-body); font-size: var(--text-sm); font-weight: 500; }
+.section-note { margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); }
+.chart-holder { height: 280px; position: relative; }
+.chart-holder.small { height: 120px; }
+.chart-holder canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.table-scroll { overflow-x: auto; }
+.data-table { width: 100%; border-collapse: collapse; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.data-table th { padding: 6px 8px; background: var(--color-paper-3); color: var(--color-muted); font-weight: 500; text-align: left; text-transform: uppercase; letter-spacing: 0.05em; white-space: nowrap; }
+.data-table td { padding: 6px 8px; border-top: 1px solid var(--color-rule); color: var(--color-ink-2); }
+.data-table input[type="number"] { width: 76px; min-height: 28px; border: 1px solid var(--color-rule-2); border-radius: var(--radius-control); padding: 0 6px; background: var(--color-paper-2); color: var(--color-ink); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.data-table .row-remove { border: 0; background: transparent; color: var(--color-muted); font-size: 0.95rem; cursor: pointer; }
+.data-table .row-remove:hover { color: var(--color-negative); }
+.badge { display: inline-block; border: 1px solid var(--color-rule); border-radius: 999px; padding: 1px 8px; color: var(--color-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; white-space: nowrap; }
+.badge-ok { border-color: var(--color-positive); color: var(--color-positive); }
+.badge-error { border-color: var(--color-negative); color: var(--color-negative); }
+.metric-grid.wide { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.allocation-form { display: flex; align-items: center; gap: var(--space-xs); }
+.allocation-form input[type="text"], .allocation-form input:not([type]) { width: 170px; height: 34px; border: 1px solid var(--color-rule); border-radius: var(--radius-control); padding-inline: var(--space-xs); background: var(--color-chart); color: var(--color-ink); font-size: var(--text-xs); text-transform: uppercase; }
+.allocation-form input[type="number"] { width: 76px; height: 34px; border: 1px solid var(--color-rule); border-radius: var(--radius-control); padding-inline: var(--space-xs); background: var(--color-chart); color: var(--color-ink); font-size: var(--text-xs); }
+.allocation-form button, .primary-button { display: inline-flex; align-items: center; gap: var(--space-2xs); height: 34px; border: 1px solid var(--color-accent); border-radius: var(--radius-control); padding-inline: var(--space-sm); background: var(--color-accent); color: var(--color-accent-ink); font-size: var(--text-xs); cursor: pointer; }
+.allocation-form button:hover, .primary-button:hover { background: var(--color-ink); }
+.control-inline { display: inline-flex; align-items: center; gap: var(--space-xs); color: var(--color-muted); font-size: var(--text-xs); }
+.control-inline input, .control-inline select { height: 34px; border: 1px solid var(--color-rule); border-radius: var(--radius-control); padding-inline: var(--space-xs); background: var(--color-chart); color: var(--color-ink); font-size: var(--text-xs); }
+.portfolio-controls { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-sm); padding: var(--space-sm) var(--space-md); border-bottom: 1px solid var(--color-rule); background: var(--color-paper); }
+#portfolio-status.busy { color: var(--color-amber); }
+.correlation td { text-align: center; }
+.correlation th { text-align: center; }
+
+/* Maritime workspace ------------------------------------------------------------------------ */
+.maritime-stage { display: grid; }
+#world-map { display: block; width: 100%; height: auto; cursor: crosshair; }
+.map-banner { position: absolute; top: var(--space-sm); left: 50%; transform: translateX(-50%); z-index: var(--z-base); border: 1px solid var(--color-negative); border-radius: var(--radius-control); padding: var(--space-2xs) var(--space-sm); background: rgba(248, 113, 113, 0.14); color: var(--color-negative); font-size: var(--text-xs); font-weight: 500; letter-spacing: 0.04em; }
+.vessel-card { position: absolute; right: var(--space-md); top: var(--space-md); z-index: var(--z-dropdown); width: 280px; border: 1px solid var(--color-rule-2); border-radius: var(--radius-card); padding: var(--space-sm) var(--space-md); background: var(--color-glass); box-shadow: var(--shadow-glass); backdrop-filter: blur(16px); }
+.vessel-card header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-sm); margin-bottom: var(--space-xs); }
+.vessel-card header strong { font-size: var(--text-sm); }
+.vessel-card header button { border: 0; background: transparent; color: var(--color-muted); font-size: 1rem; cursor: pointer; }
+.vessel-card dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2xs) var(--space-sm); margin: 0 0 var(--space-xs); }
+.vessel-card dt { color: var(--color-muted); font-size: 10px; text-transform: uppercase; letter-spacing: 0.07em; }
+.vessel-card dd { margin: 1px 0 0; font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.demo-toggle { display: inline-flex; align-items: center; gap: var(--space-xs); margin-left: auto; color: var(--color-muted); font-size: var(--text-xs); white-space: nowrap; cursor: pointer; }
+.demo-toggle input { accent-color: var(--color-negative); }
+.intel-grid { display: grid; gap: var(--space-2xs); padding: 0 var(--space-md) var(--space-sm); }
+.intel-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto auto; align-items: center; gap: var(--space-sm); border: 1px solid var(--color-rule); border-radius: var(--radius-control); padding: 6px 10px; background: var(--color-paper-2); color: var(--color-ink-2); font-size: var(--text-xs); font-variant-numeric: tabular-nums; text-align: left; cursor: pointer; }
+.intel-row:hover { border-color: var(--color-accent); }
+.intel-symbol { color: var(--color-ink); font-weight: 500; }
+.intel-label { overflow: hidden; color: var(--color-muted); text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 1100px) {
+  .workspace-grid { grid-template-columns: minmax(0, 1fr); }
+  .portfolio-side { border-left: 0; border-top: 1px solid var(--color-rule); }
+  .terminal-app.workspace-app { height: auto; min-height: 100dvh; overflow: auto; }
+  body.terminal-page.workspace-page { overflow: auto; }
+}
+
 @media (min-width: 1700px) {
   :root { --panel-width: 320px; }
   .quote-header { gap: var(--space-2xl); }
