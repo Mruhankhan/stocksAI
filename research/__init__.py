@@ -24,13 +24,17 @@ Module map
 ``stress``      execution-cost stress scenarios and break-even cost
 ``regimes``     causal (ex-ante) market-regime classification
 ``validation``  split, walk-forward, cross-asset and cross-period validation
+``evidence``    conservative synthesis of the checks (never claims proof)
 ``experiment``  reproducible experiment records, hashing and storage
 ``contracts``   request/response schemas (pydantic)
 ``api``         FastAPI router
 """
 
 ENGINE_NAME = "stocksai-research-engine"
-ENGINE_VERSION = "1.0.0"
+#: 1.1.0 - corrected kurtosis/skewness (PSR/DSR inputs), walk-forward indicator
+#: warm-up, fold cap applied before aggregation, break-even cost semantics,
+#: deterministic dividend adjustment, evidence synthesis block.
+ENGINE_VERSION = "1.1.0"
 
 #: Execution semantics are shared with the browser engine; the string is
 #: embedded in every experiment record so a result can never be silently

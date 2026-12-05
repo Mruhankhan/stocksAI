@@ -5,9 +5,12 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 4173",
+    "backend": "python -m uvicorn server:app --host 127.0.0.1 --port 4185",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "node --test tests/*.test.js",
+    "test:py": "python -m unittest discover -s tests -p \"test_*.py\"",
+    "smoke:live": "python scripts/live_smoke.py",
     "start": "python server.py",
     "stocksAI": "powershell -NoProfile -ExecutionPolicy Bypass -File .\\start-server.ps1 -Port 4173"
   },

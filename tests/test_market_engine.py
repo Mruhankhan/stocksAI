@@ -38,10 +38,11 @@ def candles(count=5, start=1000.0, step=60):
 
 
 class FailoverChainTests(unittest.TestCase):
-    def test_keyless_chain_is_yahoo_then_stooq_for_daily(self):
+    def test_keyless_chain_is_yahoo_then_nasdaq_for_daily(self):
         manager = make_manager()
         chain = [name for name, _ in manager._candle_chain("1D")]
-        self.assertEqual(chain, ["yahoo", "stooq"])
+        # Stooq needs STOOQ_API_KEY now, so the keyless chain is Yahoo -> Nasdaq.
+        self.assertEqual(chain, ["yahoo", "nasdaq"])
         intraday = [name for name, _ in manager._candle_chain("1m")]
         self.assertEqual(intraday, ["yahoo"])
 
@@ -50,7 +51,10 @@ class FailoverChainTests(unittest.TestCase):
         chain = [name for name, _ in manager._candle_chain("1m")]
         self.assertEqual(chain, ["twelvedata", "massive", "finnhub", "yahoo"])
         daily = [name for name, _ in manager._candle_chain("1D")]
-        self.assertEqual(daily, ["twelvedata", "massive", "finnhub", "yahoo", "stooq"])
+        self.assertEqual(daily, ["twelvedata", "massive", "finnhub", "yahoo", "nasdaq"])
+        manager.stooq.api_key = "stooq-key"
+        daily = [name for name, _ in manager._candle_chain("1D")]
+        self.assertEqual(daily, ["twelvedata", "massive", "finnhub", "yahoo", "nasdaq", "stooq"])
 
     def test_finnhub_candles_blocked_is_skipped(self):
         manager = make_manager(finnhub="k3")

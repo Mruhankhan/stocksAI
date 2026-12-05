@@ -6,13 +6,20 @@ with an explicit error instead of falling back to synthetic candles.
 
 Data sources (daily bars, in order of preference)
 -------------------------------------------------
-1. **Yahoo Finance chart API** - full daily history with ``adjclose`` and
-   corporate-action events (dividends, splits). The candles are adjusted with
-   the provider's adjusted-close ratio so that the price series contains no
-   dividend/split gaps.
-2. **Massive (Polygon)** - used when a key is configured and Yahoo failed;
-   limited to about two years of daily history on the free tier.
-3. **Stooq** - keyless daily CSV fallback.
+1. **Yahoo Finance chart API** (keyless) - full daily history with
+   ``adjclose`` and corporate-action events (dividends, splits). The candles
+   are adjusted with the provider's adjusted-close ratio so that the price
+   series contains no dividend/split gaps.
+2. **Massive (Polygon)** - only when ``MASSIVE_API_KEY`` is set; about two
+   years of daily history on the free tier.
+3. **Nasdaq.com historical quotes** (keyless) - about five years, NOT
+   dividend adjusted (flagged in provenance and warnings).
+4. **Stooq** - only when ``STOOQ_API_KEY`` is set (Stooq gates CSV downloads
+   behind a CAPTCHA-issued key since 2026).
+
+Every provider's bars are stamped 09:30 America/New_York on the trading date
+(``providers.base.align_daily_candles``) so multi-symbol experiments align by
+timestamp whichever provider served each symbol.
 
 Provenance
 ----------
@@ -31,7 +38,12 @@ import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
-from providers.base import HttpProvider, ProviderError, validate_candle
+from providers.base import (
+    HttpProvider, ProviderError, align_daily_candles, normalize_symbol, symbol_not_found,
+    validate_candle, yahoo_symbol,
+)
+from providers.nasdaq import NasdaqProvider
+from providers.stooq import StooqProvider
 
 #: Cache lifetime for historical series (seconds).
 HISTORY_CACHE_TTL = 900
@@ -40,7 +52,15 @@ DEFAULT_MAX_BARS = 20000
 
 
 class HistoricalDataError(RuntimeError):
-    """Raised when no provider can supply the requested historical data."""
+    """Raised when no provider can supply the requested historical data.
+
+    ``not_found`` is true when every provider said the symbol does not exist
+    (HTTP 404 at the API) as opposed to providers being down (HTTP 502).
+    """
+
+    def __init__(self, message, *, not_found=False):
+        super().__init__(message)
+        self.not_found = not_found
 
 
 @dataclass
@@ -116,100 +136,119 @@ def _as_datetime(value):
     return parsed if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
 
 
+def _finite(series, index):
+    if index >= len(series):
+        return None
+    value = series[index]
+    if value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if number != number or number in (float("inf"), float("-inf")):
+        return None
+    return number
+
+
+def dividend_back_adjust(candles, dividends):
+    """Deterministic dividend back-adjustment of split-adjusted OHLC.
+
+    For every ex-dividend bar ``i`` with cash amount ``D`` the bars *before*
+    ``i`` are multiplied by ``1 - D / close[i-1]`` (the CRSP-style total-return
+    factor). Factors compound backwards, so the last bar of the window keeps
+    its raw prices.
+
+    Why not Yahoo's ``adjclose``: it is a float32 that differs in the 7th
+    significant digit between requests, and it is anchored to *today*, so
+    every new dividend shifts all past prices. Both break experiment
+    reproducibility. Raw closes and dividend amounts are stable, so this
+    adjustment gives byte-identical series for the same window. It matches
+    Yahoo's adjclose up to a constant scale (verified to ~1e-6).
+    """
+    amounts = {}
+    for item in (dividends or {}).values():
+        try:
+            amounts[int(item["date"])] = float(item["amount"])
+        except (KeyError, TypeError, ValueError):
+            continue
+    if not amounts or not candles:
+        return [dict(candle) for candle in candles]
+    adjusted = [dict(candle) for candle in candles]
+    factor = 1.0
+    for index in range(len(adjusted) - 1, -1, -1):
+        candle = adjusted[index]
+        if factor != 1.0:
+            for key in ("open", "high", "low", "close"):
+                candle[key] = candles[index][key] * factor
+        amount = amounts.get(candles[index]["time"])
+        if amount and index > 0 and candles[index - 1]["close"] > amount:
+            factor *= 1 - amount / candles[index - 1]["close"]
+    return adjusted
+
+
 class _YahooHistoryProvider(HttpProvider):
     """Yahoo Finance daily history with adjusted close and corporate actions."""
 
     name = "yahoo-history"
     source_name = "yahoo"
     timeout_seconds = 30
+    hosts = ("https://query1.finance.yahoo.com", "https://query2.finance.yahoo.com")
 
     async def daily(self, symbol, start=None, end=None):
         period1 = int(start.timestamp()) if start else 0
         period2 = int(end.timestamp()) if end else int(time.time())
-        url = (
-            f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
-            f"?period1={period1}&period2={period2}&interval=1d"
+        query = (
+            f"period1={period1}&period2={period2}&interval=1d"
             "&events=div%2Csplit&includeAdjustedClose=true"
         )
-        payload = await self.request(url, max_attempts=3)
+        payload = None
+        url = None
+        last_error = None
+        for host in self.hosts:
+            url = f"{host}/v8/finance/chart/{yahoo_symbol(symbol)}?{query}"
+            try:
+                payload = await self.request(url, max_attempts=2)
+                break
+            except ProviderError as error:
+                if error.kind == "not_found":
+                    raise symbol_not_found(self.name, symbol)
+                last_error = error
+        if payload is None:
+            raise last_error or ProviderError("yahoo history request failed", provider=self.name)
         chart = payload.get("chart") or {}
         if chart.get("error"):
-            raise ProviderError(
-                f"Yahoo Finance rejected {symbol}: {chart['error'].get('description', 'unknown error')}",
-                provider=self.name,
-                kind="invalid",
-                status=404,
-                retryable=False,
-            )
+            raise symbol_not_found(self.name, symbol, chart["error"].get("description", "unknown error"))
         results = chart.get("result") or []
         if not results:
-            raise ProviderError(
-                f"Yahoo Finance returned no history for {symbol}",
-                provider=self.name,
-                kind="invalid",
-                status=404,
-                retryable=False,
-            )
+            raise symbol_not_found(self.name, symbol)
         result = results[0]
+        returned = ((result.get("meta") or {}).get("symbol") or "").upper()
+        if returned and returned != yahoo_symbol(symbol).upper():
+            raise ProviderError(f"Yahoo Finance returned {returned} for {symbol}", provider=self.name, kind="invalid", retryable=False)
         timestamps = result.get("timestamp") or []
         quote = (result.get("indicators", {}).get("quote") or [{}])[0]
-        adjusted = ((result.get("indicators", {}).get("adjclose") or [{}])[0]).get("adjclose") or []
         opens = quote.get("open") or []
         highs = quote.get("high") or []
         lows = quote.get("low") or []
         closes = quote.get("close") or []
         volumes = quote.get("volume") or []
+        events = result.get("events") or {}
 
-        def pick(series, index):
-            if index >= len(series):
-                return None
-            value = series[index]
-            if value is None:
-                return None
-            try:
-                number = float(value)
-            except (TypeError, ValueError):
-                return None
-            if number != number or number in (float("inf"), float("-inf")):
-                return None
-            return number
-
-        candles = []
+        raw = []
         for index, timestamp in enumerate(timestamps):
-            open_ = pick(opens, index)
-            high = pick(highs, index)
-            low = pick(lows, index)
-            close = pick(closes, index)
+            open_ = _finite(opens, index)
+            high = _finite(highs, index)
+            low = _finite(lows, index)
+            close = _finite(closes, index)
             if None in (open_, high, low, close):
                 continue
-            adj_close = pick(adjusted, index)
-            if adj_close is not None and close > 0 and adj_close > 0:
-                # Yahoo's raw close is split adjusted; adjclose additionally
-                # carries the dividend adjustment. Scaling the whole bar by
-                # the same factor removes dividend gaps from the series.
-                factor = adj_close / close
-                open_ *= factor
-                high *= factor
-                low *= factor
-                close = adj_close
-            candle = {
-                "time": int(timestamp),
-                "open": open_,
-                "high": high,
-                "low": low,
-                "close": close,
-                "volume": pick(volumes, index) or 0.0,
-            }
-            if validate_candle(candle):
-                candles.append(candle)
+            raw.append({"time": int(timestamp), "open": open_, "high": high, "low": low, "close": close,
+                        "volume": _finite(volumes, index) or 0.0})
+        candles = [candle for candle in dividend_back_adjust(raw, events.get("dividends")) if validate_candle(candle)]
+        candles = align_daily_candles(candles)
         if not candles:
-            raise ProviderError(
-                f"Yahoo Finance returned no valid candles for {symbol}",
-                provider=self.name,
-                kind="invalid",
-                status=502,
-                retryable=False,
-            )
+            raise symbol_not_found(self.name, symbol, "no valid candles in the window")
         events = result.get("events") or {}
         return {
             "candles": candles,
@@ -218,12 +257,40 @@ class _YahooHistoryProvider(HttpProvider):
                 "dividends": len(events.get("dividends") or {}),
                 "splits": len(events.get("splits") or {}),
             },
-            "adjustment": "adjusted close (dividend and split adjusted OHLC)",
+            "adjustment": (
+                "split adjusted by Yahoo; dividend back-adjusted from raw closes and Yahoo dividend "
+                "events, anchored to the last bar of the requested window"
+            ),
+            "adjusted": True,
+        }
+
+
+class _NasdaqHistoryProvider(HttpProvider):
+    """Nasdaq.com daily history - keyless fallback (about five years deep).
+
+    Prices are NOT dividend adjusted, so total-return comparisons against a
+    Yahoo-sourced (adjusted) series are not like-for-like. The provenance
+    records this and the service emits a warning.
+    """
+
+    name = "nasdaq-history"
+    source_name = "nasdaq"
+    timeout_seconds = 30
+
+    async def daily(self, symbol, start=None, end=None):
+        provider = NasdaqProvider(self.app)
+        candles = await provider.daily(symbol, start=start, end=end)
+        return {
+            "candles": candles,
+            "url": f"https://api.nasdaq.com/api/quote/{symbol}/historical",
+            "events": {"dividends": None, "splits": None},
+            "adjustment": "unadjusted for dividends (Nasdaq historical quotes)",
+            "adjusted": False,
         }
 
 
 class _MassiveHistoryProvider(HttpProvider):
-    """Massive (Polygon) daily aggregates - secondary source."""
+    """Massive (Polygon) daily aggregates - used only when MASSIVE_API_KEY is set."""
 
     name = "massive-history"
     source_name = "massive"
@@ -237,27 +304,21 @@ class _MassiveHistoryProvider(HttpProvider):
             raise ProviderError(
                 "massive is not configured (missing MASSIVE_API_KEY)",
                 provider=self.name,
-                kind="unavailable",
+                kind="unsupported",
                 status=503,
                 retryable=False,
             )
         api_base = os.getenv("MASSIVE_API_BASE", "https://api.massive.com")
-        end_timestamp = end or datetime.now(tz=timezone.utc)
-        start_timestamp = start or (end_timestamp.timestamp() - 730 * 86400)
+        end_moment = end or datetime.now(tz=timezone.utc)
+        start_moment = start or datetime.fromtimestamp(end_moment.timestamp() - 730 * 86400, tz=timezone.utc)
         url = (
             f"{api_base}/v2/aggs/ticker/{symbol}/range/1/day/"
-            f"{int(start_timestamp.timestamp() * 1000)}/{int(end_timestamp.timestamp() * 1000)}"
+            f"{int(start_moment.timestamp() * 1000)}/{int(end_moment.timestamp() * 1000)}"
             f"?adjusted=true&sort=asc&limit=50000&apiKey={api_key}"
         )
         payload = await self.request(url, max_attempts=2)
         if payload.get("status") not in {"OK", "DELAYED"} or not payload.get("results"):
-            raise ProviderError(
-                "massive returned no aggregate results",
-                provider=self.name,
-                kind="invalid",
-                status=502,
-                retryable=False,
-            )
+            raise symbol_not_found(self.name, symbol, "no aggregate results")
         candles = []
         for row in payload["results"]:
             try:
@@ -273,80 +334,36 @@ class _MassiveHistoryProvider(HttpProvider):
                 continue
             if validate_candle(candle):
                 candles.append(candle)
+        candles = align_daily_candles(candles)
         if not candles:
-            raise ProviderError(
-                "massive returned no valid candles",
-                provider=self.name,
-                kind="invalid",
-                status=502,
-                retryable=False,
-            )
-        candles.sort(key=lambda item: item["time"])
+            raise symbol_not_found(self.name, symbol, "no valid candles")
         return {
             "candles": candles,
             "url": url.split("apiKey=")[0] + "apiKey=***",
-            "events": {"dividends": 0, "splits": 0},
-            "adjustment": "provider adjusted aggregates",
+            "events": {"dividends": None, "splits": None},
+            "adjustment": "provider adjusted aggregates (split adjusted)",
+            "adjusted": True,
         }
 
 
 class _StooqHistoryProvider(HttpProvider):
-    """Stooq daily CSV - keyless fallback."""
+    """Stooq daily CSV - only when STOOQ_API_KEY is set (see providers/stooq.py)."""
 
     name = "stooq-history"
     source_name = "stooq"
     timeout_seconds = 30
 
     async def daily(self, symbol, start=None, end=None):
-        import csv
-        import io
-
-        url = f"https://stooq.com/q/d/l/?s={symbol.lower()}.us&i=d"
-        text = await self.request(url, headers={"Accept": "text/csv"}, max_attempts=2)
-        if not isinstance(text, str):
-            raise ProviderError(
-                "Stooq response was not CSV data",
-                provider=self.name,
-                kind="invalid",
-                status=502,
-                retryable=False,
-            )
-        if "<" in text[:200]:
-            raise ProviderError(
-                "Stooq returned a challenge page instead of CSV data",
-                provider=self.name,
-                kind="blocked",
-                status=502,
-                retryable=False,
-            )
-        candles = []
-        for row in csv.DictReader(io.StringIO(text)):
-            try:
-                candle = {
-                    "time": int(datetime.fromisoformat(row["Date"]).replace(tzinfo=timezone.utc).timestamp()),
-                    "open": float(row["Open"]),
-                    "high": float(row["High"]),
-                    "low": float(row["Low"]),
-                    "close": float(row["Close"]),
-                    "volume": float(row.get("Volume") or 0),
-                }
-            except (KeyError, TypeError, ValueError):
-                continue
-            if validate_candle(candle):
-                candles.append(candle)
-        if not candles:
-            raise ProviderError(
-                "Stooq returned no valid historical candles",
-                provider=self.name,
-                kind="invalid",
-                status=502,
-                retryable=False,
-            )
+        provider = StooqProvider(self.app)
+        if not provider.available:
+            raise ProviderError("stooq requires STOOQ_API_KEY", provider=self.name, kind="unsupported", retryable=False)
+        payload = await provider.chart(symbol, "1D")
         return {
-            "candles": candles,
-            "url": url,
-            "events": {"dividends": 0, "splits": 0},
-            "adjustment": "provider adjusted OHLC",
+            "candles": payload["candles"],
+            "url": f"https://stooq.com/q/d/l/?s={symbol.lower()}.us&i=d&apikey=***",
+            "events": {"dividends": None, "splits": None},
+            "adjustment": "provider adjusted OHLC (Stooq)",
+            "adjusted": True,
         }
 
 
@@ -361,6 +378,7 @@ class HistoricalDataService:
         self._providers = [
             _YahooHistoryProvider(self.app_store),
             _MassiveHistoryProvider(self.app_store),
+            _NasdaqHistoryProvider(self.app_store),
             _StooqHistoryProvider(self.app_store),
         ]
 
@@ -388,7 +406,7 @@ class HistoricalDataService:
         ``as_of`` truncates the series at a point in time, which is how a
         point-in-time experiment is reproduced without leaking future bars.
         """
-        symbol = (symbol or "").strip().upper()
+        symbol = normalize_symbol(symbol)
         if not symbol:
             raise HistoricalDataError("A symbol is required.")
         start = _as_datetime(start)
@@ -414,6 +432,8 @@ class HistoricalDataService:
             try:
                 payload = await source.daily(symbol, start=start, end=end)
             except ProviderError as error:
+                if error.kind == "unsupported":
+                    continue  # not configured / not applicable: not a failure
                 failures.append({"provider": source.name, "message": str(error)[:200], "kind": error.kind})
                 continue
             except Exception as error:  # defensive: never leak a traceback as data
@@ -422,6 +442,12 @@ class HistoricalDataService:
             series = self._build_series(symbol, {**payload, "provider": source.source_name}, failures)
             self._cache()[cache_key] = {"stored": now, "series": series}
             return self._apply_window(series, start, end, as_of, max_bars)
+        if failures and all(item.get("kind") == "not_found" for item in failures):
+            raise HistoricalDataError(
+                f"No historical data exists for {symbol}. Check the ticker. "
+                + "; ".join(f"{item['provider']} ({item['message']})" for item in failures[-3:]),
+                not_found=True,
+            )
         raise HistoricalDataError(
             "Historical data is unavailable from every configured provider: "
             + "; ".join(f"{item['provider']} ({item['message']})" for item in failures[-3:])
@@ -436,8 +462,19 @@ class HistoricalDataService:
                 f"The series contains a gap of {gaps['maxGapDays']} days; the affected period is "
                 "not represented by bars."
             )
+        if payload.get("adjusted") is False:
+            warnings.append(
+                f"{payload.get('provider')} prices are not dividend adjusted; returns exclude dividends and "
+                "are not like-for-like with adjusted series from other providers."
+            )
+        if failures:
+            warnings.append(
+                "Primary provider(s) failed; data came from fallback provider "
+                f"{payload.get('provider')}: " + "; ".join(item["provider"] for item in failures)
+            )
         provenance = {
             "provider": payload.get("provider", "unknown"),
+            "adjusted": payload.get("adjusted"),
             "url": payload.get("url"),
             "fetchedAt": datetime.now(tz=timezone.utc).isoformat(),
             "interval": "1D",

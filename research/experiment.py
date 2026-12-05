@@ -31,6 +31,7 @@ from .montecarlo import random_entry_null
 from .sensitivity import build_grid, build_heatmap, evaluate_grid, select_best, stability_summary
 from .splits import chronological_splits
 from .strategy import CostModel, StrategyParams, run_buy_and_hold, run_ema_crossover
+from .evidence import assess_evidence
 from .stress import break_even_cost, default_scenarios, run_stress
 from .validation import (
     benchmark_comparison,
@@ -49,9 +50,33 @@ MAX_GRID_CELLS = 64
 MAX_FOLDS = 40
 
 
+def _canonical_numbers(value):
+    """Represent every number one way so equal values hash equally.
+
+    ``5`` and ``5.0`` compare equal but serialize differently; a replayed
+    request (pydantic turns 5 into 5.0) used to produce a different result
+    hash for an identical result. Integral floats become ints and other
+    floats are rounded to 12 significant digits, far below any economically
+    meaningful difference but above float summation-order noise.
+    """
+    if isinstance(value, bool) or value is None:
+        return value
+    if isinstance(value, dict):
+        return {key: _canonical_numbers(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_canonical_numbers(item) for item in value]
+    if isinstance(value, float):
+        if not math.isfinite(value):
+            return None
+        if value.is_integer() and abs(value) < 2 ** 53:
+            return int(value)
+        return float(f"{value:.12g}")
+    return value
+
+
 def canonical_json(payload):
     """Stable JSON representation used for hashing."""
-    return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+    return json.dumps(_canonical_numbers(payload), sort_keys=True, separators=(",", ":"), default=str)
 
 
 def json_safe(value):
@@ -303,12 +328,8 @@ async def run_experiment(request: ExperimentRequest, service, store=None):
             step=request.walkForward.step,
             anchored=request.walkForward.anchored,
             statistic=request.grid.statistic,
+            max_folds=MAX_FOLDS,
         )
-        if walk_forward["aggregate"]["evaluatedFolds"] > MAX_FOLDS:
-            walk_forward["warnings"].append(
-                f"Only the first {MAX_FOLDS} folds were evaluated (limit)."
-            )
-            walk_forward["folds"] = walk_forward["folds"][:MAX_FOLDS]
         results["walkForward"] = walk_forward
         warnings.extend(walk_forward["warnings"])
         sample_quality_report.append(
@@ -418,8 +439,9 @@ async def run_experiment(request: ExperimentRequest, service, store=None):
         warnings.append(f"Unknown analyses were ignored: {', '.join(unknown)}.")
 
     limitations = [
-        "The strategy engine is long-only and trades a single instrument; no shorting, leverage, "
-        "borrowing cost or corporate-action modelling beyond the provider's adjusted prices.",
+        "The strategy engine is long-only and trades a single instrument; no shorting, leverage or "
+        "borrowing cost. Corporate actions enter only through split-adjusted prices and the "
+        "dividend back-adjustment recorded in data.provenance.",
         "Survivorship bias cannot be eliminated without point-in-time universe membership data; "
         "the requested symbol list is recorded so the selection is auditable.",
         "Bootstrap intervals resample observations independently and therefore understate "
@@ -434,6 +456,7 @@ async def run_experiment(request: ExperimentRequest, service, store=None):
     normalized_request = request.normalized()
     results = json_safe(results)
     result_hash = hash_payload(results)
+    evidence = assess_evidence(results, sample_quality_report)
     experiment_id = "exp_" + hash_payload(
         {
             "request": normalized_request,
@@ -454,6 +477,7 @@ async def run_experiment(request: ExperimentRequest, service, store=None):
         "seed": request.seed,
         "data": {"provenance": provenance, "dataMode": "historical"},
         "results": results,
+        "evidence": evidence,
         "sampleQuality": sample_quality_report,
         "warnings": warnings,
         "limitations": limitations,

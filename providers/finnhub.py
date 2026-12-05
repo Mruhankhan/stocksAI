@@ -105,7 +105,7 @@ class FinnhubProvider(HttpProvider):
             "market_state": session,
             "regular_market_time": datetime.fromtimestamp(last["time"], tz=timezone.utc).isoformat(),
         }
-        return {"symbol": symbol, "interval": interval, "candles": candles, "summary": summary}
+        return {"symbol": symbol, "interval": interval, "candles": candles, "summary": summary, "delayed": False}
 
     async def quote(self, symbol):
         if not self.available:

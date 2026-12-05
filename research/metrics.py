@@ -44,32 +44,59 @@ def sample_variance(values):
 
 
 def skewness(values):
-    """Adjusted Fisher-Pearson sample skewness (population skewness * sqrt(n(n-1))/(n-2))."""
+    """Adjusted Fisher-Pearson sample skewness G1.
+
+    G1 = sqrt(n(n-1)) / (n-2) * m3 / m2**1.5 with population central moments
+    m_k = sum((x - mean)**k) / n (the estimator used by Excel SKEW and
+    ``scipy.stats.skew(bias=False)``).
+    """
     values = list(values)
     n = len(values)
     if n < 3:
         return 0.0
     average = mean(values)
-    deviation = sample_deviation(values)
-    if deviation <= 0:
+    m2 = sum((value - average) ** 2 for value in values) / n
+    if m2 <= 0:
         return 0.0
     m3 = sum((value - average) ** 3 for value in values) / n
-    g1 = m3 / deviation ** 3
-    return math.sqrt(n * (n - 1)) / (n - 2) * g1
+    return math.sqrt(n * (n - 1)) / (n - 2) * m3 / m2 ** 1.5
 
 
-def kurtosis(values):
-    """Non-excess sample kurtosis (normal distribution == 3)."""
+def excess_kurtosis(values):
+    """Bias-corrected sample excess kurtosis G2 (normal distribution == 0).
+
+    G2 = n(n+1) / ((n-1)(n-2)(n-3)) * sum((x-mean)**4) / s**4
+         - 3 (n-1)**2 / ((n-2)(n-3))
+    with s the sample (n-1) standard deviation. Matches Excel KURT and
+    ``scipy.stats.kurtosis(bias=False)``.
+    """
     values = list(values)
     n = len(values)
     if n < 4:
-        return 3.0
+        return 0.0
     average = mean(values)
-    deviation = sample_deviation(values)
-    if deviation <= 0:
+    variance = sum((value - average) ** 2 for value in values) / (n - 1)
+    if variance <= 0:
+        return 0.0
+    fourth = sum((value - average) ** 4 for value in values)
+    return (
+        n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * fourth / variance ** 2
+        - 3 * (n - 1) ** 2 / ((n - 2) * (n - 3))
+    )
+
+
+def kurtosis(values):
+    """Non-excess sample kurtosis (normal distribution == 3) = G2 + 3.
+
+    The probabilistic/deflated Sharpe formulas use the non-excess value
+    (``(gamma4 - 1) / 4``). An earlier version divided the fourth moment by n
+    before applying the bias correction and returned about -3 for any data,
+    which inflated PSR/DSR; see tests/test_research_engine.py.
+    """
+    values = list(values)
+    if len(values) < 4:
         return 3.0
-    m4 = sum((value - average) ** 4 for value in values) / n
-    return n * (n + 1) / ((n - 1) * (n - 2) * (n - 3)) * m4 / deviation ** 4 - 3 * (n - 2) / (n - 1)
+    return excess_kurtosis(values) + 3.0
 
 
 def median(values):

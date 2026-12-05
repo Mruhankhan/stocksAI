@@ -97,7 +97,7 @@ class TwelveDataProvider(HttpProvider):
             candles = aggregate_candles(candles, interval)
         meta = payload.get("meta") or {}
         summary = self._summary_from_last(symbol, candles, meta)
-        return {"symbol": symbol, "interval": interval, "candles": candles, "summary": summary}
+        return {"symbol": symbol, "interval": interval, "candles": candles, "summary": summary, "delayed": False}
 
     def _summary_from_last(self, symbol, candles, meta):
         last = candles[-1]

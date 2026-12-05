@@ -16,7 +16,7 @@ python -m pip install -r requirements.txt
 Start the FastAPI backend on port 4185:
 
 ```bash
-python -c "import os,uvicorn; os.environ['PORT']='4185'; import server; uvicorn.run(server.app,host='127.0.0.1',port=4185)"
+npm run backend      # python -m uvicorn server:app --host 127.0.0.1 --port 4185
 ```
 
 Start the frontend in another terminal:
@@ -25,7 +25,7 @@ Start the frontend in another terminal:
 npm run dev
 ```
 
-Open `http://localhost:4173` for the homepage or `http://localhost:4173/terminal.html` for the trading terminal. Vite proxies `/api` to the backend on port 4185. If port 4173 is already occupied, Vite selects the next available port and prints it in the terminal.
+Open `http://localhost:4173` for the homepage or `http://localhost:4173/terminal.html` for the trading terminal. Vite proxies `/api` and the `/ws` live-quote WebSocket to the backend on port 4185. The WebSocket needs the `websockets` package from `requirements.txt`. If port 4173 is already occupied, Vite selects the next available port and prints it in the terminal.
 
 ## Production
 
@@ -50,20 +50,11 @@ The Python server serves `dist/` when a build exists. Open `http://localhost:417
 - Deterministic technical analysis from the actual displayed candles.
 - Optional FreeLLMAPI model discovery, structured analysis, and routed-model/fallback metadata.
 
-Market data comes from Yahoo Finance through the local Python backend, with optional FinImpulse summary enrichment. Do not treat polling or delayed provider data as a licensed real-time feed. Market Lab defaults to deterministic illustrative data and labels it explicitly.
+Market data comes from Yahoo Finance and Nasdaq (keyless) plus optional keyed providers through the local Python backend, with optional FinImpulse summary enrichment. Do not treat polling or delayed provider data as a licensed real-time feed. Market Lab defaults to deterministic illustrative data and labels it explicitly.
 
-## Always-On Chart Guarantee
+## Market data without API keys
 
-The charting system includes a robust fallback mechanism that ensures charts **always work** even when market data APIs are unavailable:
-
-- **Automatic fallback**: When Yahoo Finance and Stooq APIs fail (rate limits, network issues, 502 errors), the system seamlessly switches to deterministic illustrative data
-- **Zero configuration**: No API keys required for basic charting functionality
-- **Consistent experience**: Illustrative data is generated using a seeded random algorithm, ensuring the same symbol+interval always produces identical charts
-- **Clear labeling**: Illustrative data is explicitly marked with "(Illustrative)" badges and amber indicators throughout the UI
-- **Full functionality**: All chart features (indicators, drawings, replay, comparison, zoom, pan) work identically with illustrative data
-- **Transparent status**: The market state indicator shows "Illustrative Data" when using fallback data
-
-This means you can always open the terminal, search any symbol, and get a fully functional chart regardless of external API availability.
+The terminal, overview and portfolio load **real** market data with no API key: Yahoo Finance first, then Nasdaq (daily/weekly/monthly) — plus Twelve Data, Massive and Finnhub when their keys are set, and Stooq when `STOOQ_API_KEY` is set. Every response is labelled `live`, `delayed`, `cached`, `stale` or `end-of-day`. When no provider can serve a symbol, the terminal says so (`UNAVAILABLE`, 404 for unknown symbols, 502 with per-provider reasons otherwise) — **it never substitutes illustrative or another symbol's prices**. Only the cinematic homepage scenes use illustrative data, and they are labelled as such. See `MARKET_DATA_ARCHITECTURE.md`.
 
 ## Optional FreeLLMAPI provider
 
@@ -72,12 +63,14 @@ Copy `.env.example` to `.env` and set `FREELLMAPI_API_KEY` using the unified key
 ## Tests
 
 ```bash
-npm test
-python -m unittest discover -s tests -p "test_*.py"
+npm test                 # JavaScript unit tests
+npm run test:py          # Python unit tests (hermetic, no network)
 npm run build
+npm run smoke:live       # live checks against real providers (needs network + running backend)
+node tests/e2e/app.e2e.mjs   # browser E2E (needs backend + `npm run dev`; set PLAYWRIGHT_CHROMIUM if needed)
 ```
 
-The JavaScript tests cover candle aggregation, EMA/VWAP calculations, reproducible illustrative data, technical snapshots, and the backtesting engine: deterministic entries and exits at the next open, intrabar stop-loss/take-profit fills (including gaps, same-candle protective exits, and stop-before-target ordering), fee and slippage accounting, position sizing, equity identities, end-of-data liquidation, input validation, wrapper compatibility with the homepage contracts, and hand-computed performance metrics. Python tests cover structured AI responses, credential-safe status, and input validation. Browser verification uses the local Puppeteer development dependency and an installed Chrome browser.
+The JavaScript tests cover candle aggregation, EMA/VWAP calculations, reproducible illustrative data, technical snapshots, and the backtesting engine: deterministic entries and exits at the next open, intrabar stop-loss/take-profit fills (including gaps, same-candle protective exits, and stop-before-target ordering), fee and slippage accounting, position sizing, equity identities, end-of-data liquidation, input validation, wrapper compatibility with the homepage contracts, and hand-computed performance metrics. Python tests cover the market-data providers and failover chain, symbol normalisation, timestamp alignment, freshness labels, the quantitative research engine (`docs/RESEARCH_ENGINE.md`), structured AI responses, credential-safe status, and input validation. Browser verification uses the local Puppeteer development dependency and an installed Chrome browser.
 
 ## Multi-LLM predictor
 

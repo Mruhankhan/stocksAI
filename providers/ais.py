@@ -221,7 +221,7 @@ class AisStreamClient:
         while not self._stopping:
             try:
                 self.cache.connection = "connecting"
-                async with ClientSession(timeout=ClientTimeout(total=None, sock_connect=15, sock_receive=90)) as session:
+                async with ClientSession(timeout=ClientTimeout(total=None, sock_connect=15, sock_receive=90), trust_env=True) as session:
                     async with session.ws_connect(self.STREAM_URL) as ws:
                         await ws.send_json({
                             "APIKey": self.api_key,

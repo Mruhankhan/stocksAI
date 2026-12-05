@@ -227,18 +227,34 @@ def candle_gap_warnings(candles):
     ]
 
 
-def run_ema_crossover(candles, params: StrategyParams, costs: CostModel, symbol: str | None = None):
+def run_ema_crossover(candles, params: StrategyParams, costs: CostModel, symbol: str | None = None, warmup_candles=None):
     """Run the long-only EMA crossover strategy over a candle series.
 
     Returns a :class:`BacktestResult` with trades, equity curve, benchmark
     curve and the full metric bundle from ``research.metrics``.
+
+    ``warmup_candles`` (optional) are bars that end immediately *before*
+    ``candles``. They are used only to warm up the EMAs, so a short evaluation
+    window (a walk-forward test fold) starts with indicators that reflect
+    past prices. No trade, equity point or metric comes from a warm-up bar;
+    the run starts flat at the first bar of ``candles``. Warm-up bars are in
+    the past relative to every decision, so this adds no look-ahead.
     """
     validate_strategy_params(params)
     validate_cost_model(costs)
-    validate_candles(candles, params.slow)
+    warmup = list(warmup_candles or [])
+    if warmup:
+        validate_candles(warmup + list(candles), params.slow)
+        if len(candles) < 2:
+            raise ResearchInputError("The evaluation window needs at least 2 candles.")
+    else:
+        validate_candles(candles, params.slow)
 
-    fast_ema = calculate_ema(candles, params.fast)
-    slow_ema = calculate_ema(candles, params.slow)
+    full_fast = calculate_ema(warmup + list(candles), params.fast)
+    full_slow = calculate_ema(warmup + list(candles), params.slow)
+    offset = len(warmup)
+    fast_ema = full_fast[offset:]
+    slow_ema = full_slow[offset:]
 
     fee_rate = costs.fee_bps / 10000
     half_spread = costs.spread_bps / 20000
@@ -256,9 +272,12 @@ def run_ema_crossover(candles, params: StrategyParams, costs: CostModel, symbol:
     exposed_candles = 0
 
     def signal_at(signal_index):
-        if signal_index < 1:
+        # Indices are relative to ``candles``; with a warm-up the bar before
+        # index 0 is the last warm-up bar, so a crossover on the first
+        # evaluation bar is still detected from past data only.
+        if signal_index + offset < 1:
             return 0
-        previous = fast_ema[signal_index - 1] - slow_ema[signal_index - 1]
+        previous = full_fast[signal_index + offset - 1] - full_slow[signal_index + offset - 1]
         current = fast_ema[signal_index] - slow_ema[signal_index]
         if previous <= 0 and current > 0:
             return 1

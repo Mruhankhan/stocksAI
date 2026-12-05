@@ -100,18 +100,28 @@ def _delta(value, base):
 
 
 def break_even_cost(candles, params, costs: CostModel, tolerance=0.01, max_iterations=40):
-    """One-way cost (bps) at which the strategy's net profit becomes zero.
+    """Per-side execution cost (bps) at which the strategy's net profit is zero.
 
-    The search is a bisection on a uniform additional one-way cost applied to
-    both sides of every trade (spread + slippage). Fees are kept at their
-    configured level. The returned value is the *round-trip* equivalent in
-    basis points: the sum of the entry and exit cost that exactly cancels the
-    gross edge of the sample.
+    The search is a bisection on an additional per-side price impact applied
+    to every fill (implemented as extra slippage, which the engine charges in
+    full on each side). Fees stay at their configured level.
+
+    Reported values:
+
+    * ``configuredOneWayBps`` - configured per-side execution cost, i.e. half
+      the quoted spread plus slippage (fees excluded).
+    * ``additionalOneWayBps`` - the extra per-side cost that removes the edge.
+    * ``breakEvenOneWayBps`` - configured + additional: the total per-side
+      execution cost the sample's edge can absorb.
+    * ``breakEvenRoundTripBps`` - twice the per-side value.
+
+    (An earlier version added the extra cost to both spread and slippage,
+    which charged 1.5x the reported amount per side.)
     """
     def net_profit(extra_one_way_bps):
         stress_costs = CostModel(
             fee_bps=costs.fee_bps,
-            spread_bps=costs.spread_bps + extra_one_way_bps,
+            spread_bps=costs.spread_bps,
             slippage_bps=costs.slippage_bps + extra_one_way_bps,
             participation_rate=costs.participation_rate,
             partial_fill_bars=costs.partial_fill_bars,
@@ -148,12 +158,15 @@ def break_even_cost(candles, params, costs: CostModel, tolerance=0.01, max_itera
             high = middle
         if high - low <= tolerance:
             break
-    one_way = (low + high) / 2
+    additional = (low + high) / 2
+    configured = costs.spread_bps / 2 + costs.slippage_bps
     return {
         "supported": True,
-        "breakEvenOneWayBps": one_way,
-        "breakEvenRoundTripBps": one_way * 2,
+        "configuredOneWayBps": configured,
+        "additionalOneWayBps": additional,
+        "breakEvenOneWayBps": configured + additional,
+        "breakEvenRoundTripBps": (configured + additional) * 2,
+        "feeBpsPerSide": costs.fee_bps,
         "netProfitAtBaseCost": base_profit,
-        "configuredOneWayBps": (costs.spread_bps + costs.slippage_bps) / 2,
         "reason": None,
     }
