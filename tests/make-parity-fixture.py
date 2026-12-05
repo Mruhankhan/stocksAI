@@ -1,0 +1,83 @@
+"""Temporary generator for the shared parity fixture (hand-built edge cases)."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+DAY = 86400
+BASE = 1735689600  # 2025-01-01T00:00:00Z
+
+
+def candle(index, open_, close, high=None, low=None, volume=1000):
+    return {
+        "time": BASE + index * DAY,
+        "open": open_,
+        "high": high if high is not None else max(open_, close) + 1,
+        "low": low if low is not None else min(open_, close) - 1,
+        "close": close,
+        "volume": volume,
+    }
+
+
+candles = []
+# 1. flat regime (warm-up for the slow EMA)
+for index in range(20):
+    candles.append(candle(index, 100, 100, 100.5, 99.5, 1200))
+# 2. sharp rally -> bullish crossover (entry on the next open)
+candles.append(candle(20, 100, 112, 113, 99))
+candles.append(candle(21, 112, 118, 119, 111))
+candles.append(candle(22, 118, 120, 121, 117))
+# 3. drift up so the EMA spread stays positive
+for index in range(23, 30):
+    candles.append(candle(index, 120 + (index - 22), 121 + (index - 22), 122 + (index - 22), 119 + (index - 22), 1500))
+# 4. intrabar touch of the stop level (the open stays above it)
+candles.append(candle(30, 125, 104, 126, 102, 1800))
+# 5. rebound -> second crossover
+candles.append(candle(31, 104, 106, 107, 103))
+candles.append(candle(32, 106, 110, 111, 105))
+candles.append(candle(33, 110, 112, 113, 109))
+# 6. gap above the take-profit level (fills at the open, not at the target)
+candles.append(candle(34, 130, 132, 134, 129, 2600))
+# 7. gentle decline -> bearish crossover exit (never reaches the stop)
+candles.append(candle(35, 126, 125, 127, 124, 1400))
+candles.append(candle(36, 125, 124, 126, 123, 1400))
+candles.append(candle(37, 124, 123, 125, 122, 1400))
+candles.append(candle(38, 123, 122, 124, 121, 1400))
+candles.append(candle(39, 122, 121, 123, 120, 1400))
+candles.append(candle(40, 121, 120, 122, 119, 1400))
+# 8. late rally that stays open at the end of the data
+candles.append(candle(41, 120, 121, 122, 119, 2600))
+candles.append(candle(42, 121, 124, 125, 120, 2700))
+candles.append(candle(43, 124, 126, 127, 123, 2800))
+
+params = {
+    "fast": 3,
+    "slow": 5,
+    "stopLoss": 0.08,
+    "takeProfit": 0.16,
+    "positionSize": 0.95,
+    "initialCapital": 10000,
+    "feeBps": 5,
+    "slippageBps": 2,
+    "annualization": 252,
+}
+
+fixture = {
+    "description": (
+        "Hand-built EMA crossover edge cases: intrabar stop, stop-loss gap, take-profit gap, "
+        "crossover exit, entry-candle protection and a position still open at the end of the data."
+    ),
+    "params": params,
+    "candles": candles,
+}
+path = Path(__file__).parent / "fixtures" / "ema_parity.json"
+path.parent.mkdir(parents=True, exist_ok=True)
+path.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
+print("wrote", path, len(candles), "candles")
+
+subprocess.run([sys.executable, str(Path(__file__).parent / "probe-parity.py"), str(Path(__file__).parent / "py-parity.json")], check=True)
+subprocess.run(["node", str(Path(__file__).parent / "probe-parity.mjs"), str(Path(__file__).parent / "js-parity.json")], check=True)
+subprocess.run(
+    [sys.executable, str(Path(__file__).parent / "compare-parity.py"), str(Path(__file__).parent / "js-parity.json"), str(Path(__file__).parent / "py-parity.json")],
+    check=True,
+)
