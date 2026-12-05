@@ -14,7 +14,7 @@ export class SeriesChart extends LineChart {
   format(value) { return this.formatter ? this.formatter(value) : super.format(value); }
 }
 
-export const OVERLAY_COLORS = ['#a78bfa', '#d8a548', '#6fb6c9', '#e58fb8', '#8bd17c', '#f0a36b'];
+export const OVERLAY_COLORS = ['#6F9BD2', '#D6A03F', '#B0B6BE', '#C48BB4', '#5FB3B3', '#D9895A'];
 
 export class ResearchChart extends TerminalChart {
   constructor(canvas, dataWindow) {
@@ -110,7 +110,7 @@ export class ResearchChart extends TerminalChart {
       ctx.beginPath(); ctx.moveTo(x1, yEntry); ctx.lineTo(x2, yExit); ctx.stroke();
       ctx.globalAlpha = 1;
       // Entry marker: violet triangle pointing in the trade direction.
-      ctx.fillStyle = '#a78bfa';
+      ctx.fillStyle = css('--color-accent');
       ctx.beginPath();
       if (long) { ctx.moveTo(x1, yEntry + 3); ctx.lineTo(x1 - 6, yEntry + 13); ctx.lineTo(x1 + 6, yEntry + 13); }
       else { ctx.moveTo(x1, yEntry - 3); ctx.lineTo(x1 - 6, yEntry - 13); ctx.lineTo(x1 + 6, yEntry - 13); }

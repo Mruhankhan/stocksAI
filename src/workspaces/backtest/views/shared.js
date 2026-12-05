@@ -6,7 +6,7 @@ export function heatCell(value, scale, label, className = '') {
   if (value === null || value === undefined || !Number.isFinite(value)) return `<td class="bt-heat-cell ${className}" aria-label="${escapeHtml(label)}: no data">·</td>`;
   if (Math.abs(value) < 0.0005) return `<td class="bt-heat-cell ${className}" title="${escapeHtml(label)}: 0.0% (flat)">0.0</td>`;
   const depth = Math.min(1, Math.abs(value) / scale);
-  const color = value >= 0 ? `rgba(56,192,138,${(0.12 + depth * 0.6).toFixed(2)})` : `rgba(224,93,107,${(0.12 + depth * 0.6).toFixed(2)})`;
+  const color = value >= 0 ? `rgba(61,178,126,${(0.12 + depth * 0.6).toFixed(2)})` : `rgba(226,88,79,${(0.12 + depth * 0.6).toFixed(2)})`;
   const text = `${value >= 0 ? '+' : ''}${(value * 100).toFixed(1)}`;
   return `<td class="bt-heat-cell ${className}" style="background:${color}" title="${escapeHtml(label)}: ${text}%">${text}</td>`;
 }
@@ -17,7 +17,7 @@ export function correlationTable(labels, matrix) {
     ${matrix.map((row, i) => `<tr><th scope="row">${escapeHtml(labels[i])}</th>${row.map((value, j) => {
       if (value === null) return '<td class="bt-heat-cell">—</td>';
       const depth = Math.abs(value);
-      const color = value >= 0 ? `rgba(167,139,250,${(0.1 + depth * 0.6).toFixed(2)})` : `rgba(111,182,201,${(0.1 + depth * 0.6).toFixed(2)})`;
+      const color = value >= 0 ? `rgba(111,155,210,${(0.1 + depth * 0.6).toFixed(2)})` : `rgba(214,160,63,${(0.1 + depth * 0.6).toFixed(2)})`;
       return `<td class="bt-heat-cell" style="background:${color}" title="${escapeHtml(labels[i])} vs ${escapeHtml(labels[j])}">${value.toFixed(2)}</td>`;
     }).join('')}</tr>`).join('')}
   </tbody></table></div>`;

@@ -3,6 +3,11 @@
 // eight workspaces together so a configuration flows from the builder to the
 // backtest, analytics, optimisation, replay and paper trading without being
 // re-entered. Engine code lives in src/quant (no DOM); views render only.
+import '@fontsource/ibm-plex-sans/latin-400.css';
+import '@fontsource/ibm-plex-sans/latin-500.css';
+import '@fontsource/ibm-plex-sans/latin-600.css';
+import '@fontsource/ibm-plex-mono/latin-400.css';
+import '@fontsource/ibm-plex-mono/latin-500.css';
 import '../../../styles/terminal.css';
 import '../../shell/shell.css';
 import '../../../styles/backtest.css';
@@ -215,34 +220,41 @@ function renderHeader() {
   $('#bt-interval').value = strategy.interval;
   const summary = quote?.summary;
   $('#bt-exchange').textContent = state.exchange || summary?.full_exchange_name || '—';
+  // Candle-data badge. Its classes and "State · provider" text are read by the
+  // shared shell status bar, so both are kept; data-kind drives the colour here.
   const badge = $('#data-provider');
   badge.className = 'data-provider';
   if (state.loading) {
-    badge.textContent = 'LOADING…';
+    badge.textContent = 'Loading';
+    badge.dataset.kind = 'loading';
   } else if (state.dataError) {
-    badge.textContent = 'UNAVAILABLE';
+    badge.textContent = 'Unavailable';
+    badge.dataset.kind = 'unavailable';
     badge.classList.add('feed-offline');
   } else if (data) {
     const meta = data.meta;
-    const label = meta.freshness === 'historical' ? 'HISTORICAL' : meta.stale ? 'STALE' : (meta.freshness || 'DELAYED').toUpperCase();
-    badge.textContent = `${label} · ${meta.provider}`;
-    badge.classList.add(meta.stale ? 'feed-stale' : meta.freshness === 'live' ? 'feed-live' : 'feed-delayed');
-    badge.title = `${meta.source}${meta.adjusted ? ', split/dividend adjusted' : ', unadjusted'}`;
+    const kind = meta.stale ? 'stale' : meta.freshness === 'historical' ? 'historical' : meta.freshness === 'live' ? 'live' : meta.freshness === 'cached' ? 'cached' : 'delayed';
+    const label = { stale: 'Stale', historical: 'Historical', live: 'Live', cached: 'Cached', delayed: 'Delayed' }[kind];
+    badge.innerHTML = `<b>${label}</b><i aria-hidden="true">·</i><span>${escapeHtml(meta.provider)}</span>`;
+    badge.dataset.kind = kind;
+    badge.classList.add(meta.stale ? 'feed-stale' : kind === 'live' ? 'feed-live' : 'feed-delayed');
+    badge.title = `Candles: ${meta.source}${meta.adjusted ? ', split and dividend adjusted' : ', unadjusted'}`;
   }
   const last = data?.candles.at(-1);
   if (summary?.current_price) {
     $('#bt-price').textContent = price(summary.current_price);
     const change = summary.previous_close ? summary.current_price / summary.previous_close - 1 : null;
-    $('#bt-price-note').innerHTML = `${change === null ? '' : `<span class="${change >= 0 ? 'positive' : 'negative'}">${pct(change)}</span> `}${escapeHtml(quote.meta?.freshness || 'delayed')}`;
+    $('#bt-price-note').innerHTML = `${change === null ? '' : `<span class="bt-change ${change >= 0 ? 'positive' : 'negative'}">${pct(change)}</span>`}<span class="bt-freshness" data-kind="${escapeHtml(quote.meta?.freshness || 'delayed')}">${escapeHtml(quote.meta?.freshness || 'delayed')} quote</span>`;
   } else if (last) {
     $('#bt-price').textContent = price(last.close);
-    $('#bt-price-note').textContent = `last close ${dateOf(last.time, app.intraday())}`;
+    $('#bt-price-note').innerHTML = `<span class="bt-freshness" data-kind="historical">last close ${escapeHtml(dateOf(last.time, app.intraday()))}</span>`;
   } else {
     $('#bt-price').textContent = '—';
     $('#bt-price-note').textContent = '';
   }
-  $('#bt-coverage').textContent = data
-    ? `${dateOf(data.candles[0].time, false)} → ${dateOf(last.time, false)} · ${data.candles.length.toLocaleString()} bars`
+  const iso = seconds => new Date(seconds * 1000).toISOString().slice(0, 10);
+  $('#bt-coverage').innerHTML = data
+    ? `<span>${iso(data.candles[0].time)}</span><span class="bt-coverage-to" aria-label="to">→</span><span>${iso(last.time)}</span><span class="bt-coverage-bars">${data.candles.length.toLocaleString()} bars</span>`
     : state.loading ? 'Loading history…' : state.dataError ? 'No data' : '—';
   $('#bt-coverage').title = data ? `${data.meta.coverageNote}. ${data.meta.adjusted ? 'Adjusted for splits and dividends.' : 'Not dividend-adjusted.'}` : '';
   const open = isRegularSession(Date.now() / 1000);
@@ -259,19 +271,25 @@ function renderRail() {
   const s = state.strategy;
   $('#bt-rail-name').textContent = s.name || 'Untitled strategy';
   const sides = s.direction === 'both' ? ['long', 'short'] : [s.direction];
-  const sizing = s.sizing.mode === 'riskPct' ? `${s.sizing.value}% equity at risk per trade` : s.sizing.mode === 'equityPct' ? `${s.sizing.value}% of equity per position` : `${money(s.sizing.value)} per position`;
+  const sizing = s.sizing.mode === 'riskPct' ? `${s.sizing.value}% of equity at risk` : s.sizing.mode === 'equityPct' ? `${s.sizing.value}% of equity` : `${money(s.sizing.value)} per position`;
+  const pctOrOff = value => (value ? `${value}%` : 'off');
+  const row = (label, value) => `<div><dt>${label}</dt><dd>${value}</dd></div>`;
   const result = state.result && state.analytics;
   $('#bt-rail-body').innerHTML = `
+    ${result ? `<div class="bt-rail-result"><span>Last run</span><strong class="${state.analytics.summary.totalReturn >= 0 ? 'positive' : 'negative'}">${pct(state.analytics.summary.totalReturn)}</strong><span><b>${state.result.trades.length}</b> trades</span><code title="Run id">${escapeHtml(state.fingerprint?.runId || '')}</code></div>` : ''}
     <dl class="bt-rail-list">
-      <div><dt>Market</dt><dd>${escapeHtml(s.symbol)} · ${escapeHtml(s.interval)} · ${escapeHtml(s.direction)}</dd></div>
-      <div><dt>Range</dt><dd>${escapeHtml(s.start || 'provider start')} → ${escapeHtml(s.end || 'latest')}</dd></div>
-      ${sides.map(side => `<div><dt>${side === 'long' ? 'Long' : 'Short'} entry</dt><dd>${ruleText(s.rules[`${side}Entry`])}</dd></div><div><dt>${side === 'long' ? 'Long' : 'Short'} exit</dt><dd>${ruleText(s.rules[`${side}Exit`])}</dd></div>`).join('')}
-      <div><dt>Risk</dt><dd>SL ${s.risk.stopLossPct || 'off'}${s.risk.stopLossPct ? '%' : ''} · TP ${s.risk.takeProfitPct || 'off'}${s.risk.takeProfitPct ? '%' : ''} · trail ${s.risk.trailingStopPct || 'off'}${s.risk.trailingStopPct ? '%' : ''} · max ${s.risk.maxPositions} pos.</dd></div>
-      <div><dt>Sizing</dt><dd>${escapeHtml(sizing)} · capital ${money(s.capital.initial)}</dd></div>
-      <div><dt>Costs</dt><dd>${s.costs.commissionBps} bps comm. · ${s.costs.slippageBps} bps slip · ${s.costs.spreadBps} bps spread · fill ${s.execution.fill === 'close' ? 'signal close' : 'next open'}</dd></div>
-      <div><dt>Benchmark</dt><dd>${escapeHtml(s.benchmark || `${s.symbol} buy & hold`)}</dd></div>
+      ${row('Market', `<span class="bt-mono">${escapeHtml(s.symbol)}</span> ${escapeHtml(s.interval)}, ${s.direction === 'both' ? 'long and short' : `${escapeHtml(s.direction)} only`}`)}
+      ${row('Range', `<span class="bt-mono">${escapeHtml(s.start || 'first bar')}</span> to <span class="bt-mono">${escapeHtml(s.end || 'latest')}</span>`)}
     </dl>
-    ${result ? `<div class="bt-rail-result"><span>Last run</span><strong class="${state.analytics.summary.totalReturn >= 0 ? 'positive' : 'negative'}">${pct(state.analytics.summary.totalReturn)}</strong><span>${state.result.trades.length} trades · id ${escapeHtml(state.fingerprint?.runId || '')}</span></div>` : ''}`;
+    <dl class="bt-rail-list bt-rail-rules">
+      ${sides.map(side => row(`${side === 'long' ? 'Long' : 'Short'} entry`, ruleText(s.rules[`${side}Entry`])) + row(`${side === 'long' ? 'Long' : 'Short'} exit`, ruleText(s.rules[`${side}Exit`]))).join('')}
+    </dl>
+    <dl class="bt-rail-list bt-rail-grid">
+      ${row('Stop', pctOrOff(s.risk.stopLossPct))}${row('Target', pctOrOff(s.risk.takeProfitPct))}${row('Trail', pctOrOff(s.risk.trailingStopPct))}${row('Max pos.', s.risk.maxPositions)}
+      ${row('Sizing', escapeHtml(sizing))}${row('Capital', money(s.capital.initial))}
+      ${row('Costs', `${s.costs.commissionBps + s.costs.slippageBps + s.costs.spreadBps / 2} bps/side`)}${row('Fill', s.execution.fill === 'close' ? 'Signal close' : 'Next open')}
+      ${row('Benchmark', escapeHtml(s.benchmark || `${s.symbol} hold`))}
+    </dl>`;
 }
 
 // ---------------------------------------------------------------- tabs / feedback
@@ -365,7 +383,15 @@ $('#bt-save').addEventListener('click', () => {
 });
 $('#bt-open-paper').addEventListener('click', () => switchTab('paper'));
 document.addEventListener('keydown', event => {
-  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); runBacktest(); }
+  if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); runBacktest(); return; }
+  // Alt+1…8 jumps between workspaces (event.code so it works with any layout).
+  const digit = /^Digit([1-8])$/.exec(event.code);
+  if (event.altKey && !event.ctrlKey && !event.metaKey && digit) {
+    event.preventDefault();
+    const tab = TABS[Number(digit[1]) - 1];
+    switchTab(tab.key);
+    $(`#tab-${tab.key}`).focus();
+  }
 });
 
 const views = [

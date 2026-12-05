@@ -14,13 +14,16 @@ The header shows:
 - the ticker, exchange and last price (a delayed quote, or the last close if no quote is available);
 - the timeframe;
 - the real data coverage (first candle, last candle and bar count);
-- the data status and provider (`HISTORICAL`, `DELAYED`, `STALE` or `UNAVAILABLE`);
+- the candle-data status and provider (*Historical*, *Delayed*, *Cached*, *Live*, *Stale* or *Unavailable*), coloured by meaning;
 - the market session;
 - the run status;
-- Save, Run backtest and Paper.
+- Save, Run backtest and Paper. On screens narrower than 900 px these move to a bar at the bottom of the screen.
+
+Alt+1 to Alt+8 switch between the tabs, and Ctrl+Enter runs the backtest.
+The visual design is described in `BACKTEST_DESIGN.md`.
 
 The left rail summarises the active strategy and its last run.
-On screens narrower than 900 px the rail starts collapsed.
+Below 1200 px the rail becomes a one-line summary above the workspace; below 900 px it starts collapsed.
 
 There are eight tabs:
 
@@ -55,7 +58,7 @@ The engine has no DOM; the views only render and are kept separate from it.
 | `src/workspaces/backtest/chart.js` | `ResearchChart` extends the existing `TerminalChart` with overlays, trade marks and levels. `SeriesChart` extends `LineChart` with a value formatter. |
 | `src/workspaces/backtest/views/*.js` | One module per tab. |
 | `src/workspaces/backtest/store.js` | `localStorage` persistence (keys below). |
-| `styles/backtest.css` | Page styles. The palette overrides apply to `body.bt-page` only. |
+| `styles/backtest.css` | Page styles and design tokens (graphite palette, IBM Plex). Only the backtest entry imports it, so the tokens on `html:root` do not reach other pages; the canvas charts read them from the document element. |
 
 The old EMA engine `src/backtesting/engine.js` is unchanged. Its tests and the homepage still use it.
 
@@ -74,7 +77,7 @@ The old EMA engine `src/backtesting/engine.js` is unchanged. Its tests and the h
 - **Quotes.** `GET /api/summary`, shown with the provider's freshness label (normally `delayed`).
 - **Symbol search.** `GET /api/symbols?q=`.
 
-No prices are fabricated. If data cannot be loaded, the badge reads `UNAVAILABLE` and the error is shown. Nothing is substituted.
+No prices are fabricated. If data cannot be loaded, the badge reads *Unavailable* and the error is shown. Nothing is substituted.
 
 ## Execution model (rules engine)
 

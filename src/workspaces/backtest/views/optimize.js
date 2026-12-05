@@ -43,43 +43,43 @@ export function mountOptimize(panel, app) {
     }
     const count = trialCount();
     const mode = $('#op-mode', panel)?.value || 'grid';
+    const rangeInput = (chosen, key, label) => `<input type="number" step="any"${key === 'step' ? ' min="0"' : ''} data-range="${key}" data-for="${escapeHtml(chosen.path)}" value="${chosen[key]}" aria-label="${escapeHtml(chosen.label)}: ${label}">`;
+    const samples = $('#op-samples', panel)?.value || 120;
     $('#op-config', panel).innerHTML = section('Search setup', `
       <form id="op-form" class="bt-opt-form">
-        <fieldset><legend>Parameters to sweep <span class="bt-note">(up to ${MAX_PARAMS})</span></legend>
-          <div class="bt-param-list">${params.map(param => {
+        ${params.length ? `<div class="bt-table-wrap bt-param-table"><table class="bt-table"><caption class="visually-hidden">Parameters to sweep, up to ${MAX_PARAMS}</caption>
+          <thead><tr><th scope="col"><span class="visually-hidden">Include</span></th><th scope="col">Parameter</th><th scope="col" class="num">Now</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Step</th><th scope="col" class="num">Values</th></tr></thead>
+          <tbody>${params.map(param => {
             const chosen = selected.get(param.path);
-            return `<div class="bt-param ${chosen ? 'is-on' : ''}">
-              <label class="bt-check"><input type="checkbox" data-param="${escapeHtml(param.path)}" ${chosen ? 'checked' : ''} ${!chosen && selected.size >= MAX_PARAMS ? 'disabled' : ''}> ${escapeHtml(param.label)} <span class="bt-note">now ${param.current ?? 'off'}</span></label>
-              ${chosen ? `<div class="bt-param-range">
-                <label>From<input type="number" step="any" data-range="min" data-for="${escapeHtml(param.path)}" value="${chosen.min}"></label>
-                <label>To<input type="number" step="any" data-range="max" data-for="${escapeHtml(param.path)}" value="${chosen.max}"></label>
-                <label>Step<input type="number" step="any" min="0" data-range="step" data-for="${escapeHtml(param.path)}" value="${chosen.step}"></label>
-                <span class="bt-note">${rangeValues(chosen).length} values</span></div>` : ''}
-            </div>`;
-          }).join('') || '<p class="bt-empty-inline">This strategy has no numeric parameters to sweep.</p>'}</div>
-        </fieldset>
-        <div class="bt-form-grid">
-          <label>Search<select id="op-mode"><option value="grid" ${mode === 'grid' ? 'selected' : ''}>Grid (every combination)</option><option value="random" ${mode === 'random' ? 'selected' : ''}>Random sample</option></select></label>
-          <label ${mode === 'random' ? '' : 'hidden'}>Samples<input type="number" id="op-samples" min="10" max="${MAX_TRIALS}" value="${$('#op-samples', panel)?.value || 120}"></label>
-          <label>Objective<select id="op-objective">${Object.entries(OBJECTIVES).map(([key, item]) => `<option value="${key}" ${($('#op-objective', panel)?.value || 'sharpe') === key ? 'selected' : ''}>${item.label}</option>`).join('')}</select></label>
-          <label>Training share<input type="range" id="op-train" min="0.5" max="0.85" step="0.05" value="${$('#op-train', panel)?.value || 0.7}"><output id="op-train-out">${Math.round(($('#op-train', panel)?.value || 0.7) * 100)}%</output></label>
-          <label>Min. trades to rank<input type="number" id="op-min-trades" min="1" max="200" value="${$('#op-min-trades', panel)?.value || 5}"></label>
+            return `<tr class="${chosen ? 'is-on' : ''}">
+              <td><input type="checkbox" data-param="${escapeHtml(param.path)}" id="op-p-${escapeHtml(param.path).replace(/\W/g, '-')}" ${chosen ? 'checked' : ''} ${!chosen && selected.size >= MAX_PARAMS ? 'disabled title="Up to three parameters"' : ''}></td>
+              <th scope="row"><label for="op-p-${escapeHtml(param.path).replace(/\W/g, '-')}">${escapeHtml(param.label)}</label></th>
+              <td class="num">${param.current ?? 'off'}</td>
+              ${chosen ? `<td>${rangeInput(chosen, 'min', 'from')}</td><td>${rangeInput(chosen, 'max', 'to')}</td><td>${rangeInput(chosen, 'step', 'step')}</td><td class="num">${rangeValues(chosen).length}</td>` : '<td class="bt-dim" colspan="4">Not swept</td>'}
+            </tr>`;
+          }).join('')}</tbody></table></div>` : '<p class="bt-empty-inline">This strategy has no numeric parameters to sweep.</p>'}
+        <div class="bt-props">
+          <label class="bt-prop"><span>Method</span><select id="op-mode"><option value="grid" ${mode === 'grid' ? 'selected' : ''}>Grid, every combination</option><option value="random" ${mode === 'random' ? 'selected' : ''}>Random sample</option></select></label>
+          <label class="bt-prop" ${mode === 'random' ? '' : 'hidden'}><span>Samples</span><input type="number" id="op-samples" min="10" max="${MAX_TRIALS}" value="${samples}"></label>
+          <label class="bt-prop"><span>Objective</span><select id="op-objective">${Object.entries(OBJECTIVES).map(([key, item]) => `<option value="${key}" ${($('#op-objective', panel)?.value || 'sharpe') === key ? 'selected' : ''}>${item.label}</option>`).join('')}</select></label>
+          <label class="bt-prop"><span>Training share</span><span class="bt-range"><input type="range" id="op-train" min="0.5" max="0.85" step="0.05" value="${$('#op-train', panel)?.value || 0.7}"><output id="op-train-out">${Math.round(($('#op-train', panel)?.value || 0.7) * 100)}%</output></span></label>
+          <label class="bt-prop" title="Trials with fewer training trades are not ranked"><span>Min. trades</span><input type="number" id="op-min-trades" min="1" max="200" value="${$('#op-min-trades', panel)?.value || 5}"></label>
         </div>
-        <p class="bt-note">${mode === 'grid' ? `${count.toLocaleString()} combinations` : `${$('#op-samples', panel)?.value || 120} random draws from ${count.toLocaleString()} combinations`}${count > MAX_TRIALS && mode === 'grid' ? ` — above the ${MAX_TRIALS} limit; widen the step or use random search.` : ''}. Ranked on the first part of ${escapeHtml(strategy.symbol)} history only; the rest is held out and scored once.</p>
+        <p class="bt-trial-count${count > MAX_TRIALS && mode === 'grid' ? ' is-over' : ''}"><strong>${mode === 'grid' ? count.toLocaleString() : Number(samples).toLocaleString()}</strong> ${mode === 'grid' ? 'combinations' : `random draws from ${count.toLocaleString()}`}${count > MAX_TRIALS && mode === 'grid' ? `, above the ${MAX_TRIALS} limit. Widen the step or use random search.` : '.'} Ranked on the earlier part of ${escapeHtml(strategy.symbol)} history; the rest is held out and scored once.</p>
         <div class="bt-actions">
           <button class="bt-button bt-primary" type="submit" id="op-go" ${!selected.size || (mode === 'grid' && count > MAX_TRIALS) || !app.state.data ? 'disabled' : ''}>Run optimisation</button>
           <button class="bt-button bt-danger" type="button" id="op-cancel" hidden>Cancel</button>
         </div>
         <div class="bt-progress" id="op-progress" hidden><div class="bt-progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Optimisation progress"><span></span></div><span id="op-progress-text"></span></div>
         <fieldset class="bt-wf"><legend>Walk-forward</legend>
-          <div class="bt-form-grid">
-            <label>Folds<input type="number" id="op-folds" min="2" max="12" value="${$('#op-folds', panel)?.value || 5}"></label>
-            <label>Window<select id="op-anchored"><option value="rolling">Rolling</option><option value="anchored" ${$('#op-anchored', panel)?.value === 'anchored' ? 'selected' : ''}>Anchored (expanding)</option></select></label>
+          <div class="bt-props">
+            <label class="bt-prop"><span>Folds</span><input type="number" id="op-folds" min="2" max="12" value="${$('#op-folds', panel)?.value || 5}"></label>
+            <label class="bt-prop"><span>Window</span><select id="op-anchored"><option value="rolling">Rolling</option><option value="anchored" ${$('#op-anchored', panel)?.value === 'anchored' ? 'selected' : ''}>Anchored, expanding</option></select></label>
           </div>
-          <button class="bt-button" type="button" id="op-wf-go" ${!selected.size || count * Number($('#op-folds', panel)?.value || 5) > MAX_TRIALS * 2 || !app.state.data ? 'disabled' : ''}>Run walk-forward</button>
-          <p class="bt-note">Re-optimises on each training window and trades only the following unseen window; only those test windows count.</p>
+          <p class="bt-note">Re-optimises on each training window and trades only the unseen window after it. Only those test windows count.</p>
+          <div class="bt-actions"><button class="bt-button" type="button" id="op-wf-go" ${!selected.size || count * Number($('#op-folds', panel)?.value || 5) > MAX_TRIALS * 2 || !app.state.data ? 'disabled' : ''}>Run walk-forward</button></div>
         </fieldset>
-      </form>`);
+      </form>`, { note: `Up to ${MAX_PARAMS} parameters` });
   }
 
   function params() {
@@ -140,7 +140,7 @@ export function mountOptimize(panel, app) {
   }
 
   function comboText(paramList, combo) {
-    return paramList.map((param, index) => `${escapeHtml(param.label)} = <b>${combo[index]}</b>`).join(' · ');
+    return paramList.map((param, index) => `${escapeHtml(param.label)} <b>${combo[index]}</b>`).join(', ');
   }
 
   function renderResults() {
@@ -176,7 +176,7 @@ export function mountOptimize(panel, app) {
       if (r.heatmap) {
         const toHeat = values => ({ values, xAxis: { key: r.heatmap.xLabel, values: r.heatmap.xs }, yAxis: { key: r.heatmap.yLabel, values: r.heatmap.ys } });
         const format = value => (objective === 'totalReturn' ? `${(value * 100).toFixed(1)}%` : value.toFixed(2));
-        html += section('Parameter heatmaps', `<p class="bt-note">x: ${escapeHtml(r.heatmap.xLabel)} · y: ${escapeHtml(r.heatmap.yLabel)}. A robust setting sits on a broad plateau in both maps, not a lone bright cell.</p>
+        html += section('Parameter heatmaps', `<p class="bt-note">Across: ${escapeHtml(r.heatmap.xLabel)}. Down: ${escapeHtml(r.heatmap.yLabel)}. A robust setting sits on a broad plateau in both maps, not a lone bright cell.</p>
           <div class="bt-grid-2 bt-heatmaps"><div><h3 class="bt-subhead">In sample (training)</h3><div class="bt-svg-scroll">${heatmapSvg({ heatmap: toHeat(r.heatmap.inSample), valueFormat: format })}</div></div>
           <div><h3 class="bt-subhead">Out of sample (test)</h3><div class="bt-svg-scroll">${heatmapSvg({ heatmap: toHeat(r.heatmap.outSample), valueFormat: format })}</div></div></div>`);
       }

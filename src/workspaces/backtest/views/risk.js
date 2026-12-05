@@ -67,9 +67,9 @@ export function mountRisk(panel, app) {
         { label: 'Max drawdown', value: pct(-s.maxDrawdown), tone: 'negative' },
         { label: 'Longest drawdown', value: `${analytics.maxDrawdownDurationDays.toFixed(0)} days` },
         { label: 'Downside deviation', value: plain(s.downsideDeviation), note: analytics.insufficient.sharpe },
-        { label: 'Worst day', value: worstDay ? `${pct(worstDay.value)} · ${dateOf(worstDay.time, false)}` : '—', tone: 'negative' },
-        { label: 'Worst 5 days', value: worstWeek ? `${pct(worstWeek.value)} · to ${dateOf(worstWeek.time, false)}` : '—', tone: 'negative' },
-        { label: 'Worst 21 days', value: worstMonth ? `${pct(worstMonth.value)} · to ${dateOf(worstMonth.time, false)}` : '—', tone: 'negative' },
+        { label: 'Worst day', value: worstDay ? `${pct(worstDay.value)} <small>${dateOf(worstDay.time, false)}</small>` : '—', tone: 'negative' },
+        { label: 'Worst 5 days', value: worstWeek ? `${pct(worstWeek.value)} <small>to ${dateOf(worstWeek.time, false)}</small>` : '—', tone: 'negative' },
+        { label: 'Worst 21 days', value: worstMonth ? `${pct(worstMonth.value)} <small>to ${dateOf(worstMonth.time, false)}</small>` : '—', tone: 'negative' },
       ]))
       + section('Risk of ruin', analytics.riskOfRuin ? metricList([
         { label: 'Estimated probability', value: analytics.riskOfRuin.estimate === null ? '—' : plain(analytics.riskOfRuin.estimate, 1), tone: analytics.riskOfRuin.estimate > 0.05 ? 'negative' : '' },
@@ -78,12 +78,12 @@ export function mountRisk(panel, app) {
       ]) + `<p class="bt-note">${escapeHtml(analytics.riskOfRuin.warning)} Method: ${escapeHtml(analytics.riskOfRuin.method)}.</p>` : `<p class="bt-empty-inline">${escapeHtml(analytics.insufficient.ruin)}</p>`);
 
     under.setData([
-      { label: 'Strategy', color: '#e05d6b', points: analytics.drawdown },
-      ...(analytics.benchmarkDrawdown.length ? [{ label: analytics.benchmark?.label || 'Benchmark', color: '#8a93a6', dashed: true, points: analytics.benchmarkDrawdown }] : []),
+      { label: 'Strategy', color: '#E2584F', points: analytics.drawdown },
+      ...(analytics.benchmarkDrawdown.length ? [{ label: analytics.benchmark?.label || 'Benchmark', color: '#6F9BD2', dashed: true, points: analytics.benchmarkDrawdown }] : []),
     ]);
     exposure.setData([
-      { label: 'Long %', color: '#38c08a', fill: true, points: equity.map(point => ({ time: point.time, value: point.equity > 0 ? point.longValue / point.equity : 0 })) },
-      { label: 'Short %', color: '#e05d6b', fill: true, points: equity.map(point => ({ time: point.time, value: point.equity > 0 ? -point.shortValue / point.equity : 0 })) },
+      { label: 'Long %', color: '#3DB27E', fill: true, points: equity.map(point => ({ time: point.time, value: point.equity > 0 ? point.longValue / point.equity : 0 })) },
+      { label: 'Short %', color: '#E2584F', fill: true, points: equity.map(point => ({ time: point.time, value: point.equity > 0 ? -point.shortValue / point.equity : 0 })) },
     ]);
 
     const periods = analytics.drawdownPeriods;
@@ -91,7 +91,7 @@ export function mountRisk(panel, app) {
     const varLine = v95.valueAtRisk === null ? null : -v95.valueAtRisk;
     $('#rk-mid', panel).innerHTML = section('Largest drawdown episodes', table(['Depth', 'Peak', 'Trough', 'Recovered', 'Duration'], periods.map(period => `
         <tr><td class="num negative">${pct(period.depth)}</td><td>${dateOf(period.peakTime, intraday)}</td><td>${dateOf(period.troughTime, intraday)}</td><td>${period.recovered ? dateOf(period.recoveryTime, intraday) : '<em>not yet</em>'}</td><td class="num">${period.durationDays.toFixed(0)} d</td></tr>`), { empty: 'Equity never fell below a prior peak.' }))
-      + section('Daily return distribution', bins.length ? columnChartSvg({ items: bins.map(bin => { const mid = (bin.from + bin.to) / 2; return { label: `${(mid * 100).toFixed(1)}%`, value: bin.count, color: varLine !== null && bin.to <= varLine + 1e-12 ? 'rgba(224,93,107,.85)' : mid >= 0 ? 'rgba(56,192,138,.5)' : 'rgba(224,93,107,.4)' }; }), format: value => `${value} days`, labelEvery: 5 }) : '<p class="bt-empty-inline">No daily returns.</p>', { note: 'Bars at or beyond the 95% VaR are highlighted' });
+      + section('Daily return distribution', bins.length ? columnChartSvg({ items: bins.map(bin => { const mid = (bin.from + bin.to) / 2; return { label: `${(mid * 100).toFixed(1)}%`, value: bin.count, color: varLine !== null && bin.to <= varLine + 1e-12 ? 'rgba(226,88,79,.85)' : mid >= 0 ? 'rgba(61,178,126,.5)' : 'rgba(226,88,79,.4)' }; }), format: value => `${value} days`, labelEvery: 5 }) : '<p class="bt-empty-inline">No daily returns.</p>', { note: 'Bars at or beyond the 95% VaR are highlighted' });
 
     const s2 = result.strategy;
     const maxGross = Math.max(0, ...equity.map(point => (point.equity > 0 ? point.gross / point.equity : 0)));
