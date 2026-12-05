@@ -1,154 +1,342 @@
 // Portfolio research workspace: allocation, risk and correlation analytics
 // computed from REAL daily candles fetched through the unified market-data
 // engine (/api/chart?interval=1D). Statistics come from src/research/portfolio.js
-// which reuses the audited backtesting metrics. No synthetic prices anywhere:
-// if a symbol's candles fail to load the report says so and stops.
+// which reuses the audited backtesting metrics (calculateMetrics,
+// historicalTailRisk). No synthetic prices anywhere: if a symbol's candles
+// fail to load the report says so per-symbol and the metrics only use
+// symbols that actually loaded.
 import '../../../styles/terminal.css';
-import { buildPortfolioReport } from '../../research/portfolio.js';
-import { aggregateCandles } from '../../charts/math.js';
+import { renderPortfolio } from './page.js';
+import { LineChart } from '../../charts/LineChart.js';
+import { buildPortfolioReport, diversificationStats } from '../../research/portfolio.js';
 
-const SYMBOLS = ['AAPL', 'MSFT', 'NVDA', 'SPY'];
-const DEFAULT_WEIGHTS = { AAPL: 0.35, MSFT: 0.30, NVDA: 0.25, SPY: 0.10 };
-const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
-const pct = value => Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : '—';
-const num = value => Number.isFinite(value) ? value.toFixed(2) : '—';
+const $ = selector => document.querySelector(selector);
+const normalize = value => String(value || '').trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '').slice(0, 10);
+const percentOr = (value, digits = 2) => Number.isFinite(value) ? `${(value * 100).toFixed(digits)}%` : '—';
+const ratioOr = value => Number.isFinite(value) ? Number(value).toFixed(2) : '—';
 
-const app = document.querySelector('#app');
-app.innerHTML = `
-  <div class="terminal-app">
-    <header class="app-bar">
-      <a class="brand" href="/"><span>stocks<span>AI</span></span></a>
-      <span class="workspace-title">Portfolio research</span>
-      <span id="data-provider" class="data-provider">LOADING…</span>
-      <a class="app-icon" href="/" aria-label="Back to homepage">⌂</a>
-    </header>
-    <section class="quote-header">
-      <div class="quote-identity">
-        <span class="quote-symbol">PORT</span>
-        <span>Daily close-to-close returns on shared timestamps · real provider data</span>
-        <span id="portfolio-window" class="quote-exchange">—</span>
-      </div>
-    </section>
-    <div class="terminal-grid" style="grid-template-columns: minmax(0, 1fr);">
-      <main class="chart-workspace" style="padding: var(--space-md); gap: var(--space-md); overflow-y: auto;">
-        <section class="ai-results" id="weights-panel">
-          <h3 style="margin-bottom: 8px;">Allocation</h3>
-          <div style="display: flex; gap: 16px; flex-wrap: wrap;">
-            ${SYMBOLS.map(symbol => `
-              <label style="display: grid; gap: 4px; font-size: 12px;">
-                ${symbol} weight
-                <input id="weight-${symbol}" type="number" min="0" max="1" step="0.05" value="${DEFAULT_WEIGHTS[symbol]}" style="width: 90px;">
-              </label>`).join('')}
-            <button id="run-report" type="button" style="align-self: end; padding: 8px 16px; cursor: pointer;">Recompute</button>
-          </div>
-        </section>
-        <div id="report">Loading daily candles through the market-data engine…</div>
-      </main>
-    </div>
-  </div>
-`;
+document.querySelector('#app').innerHTML = renderPortfolio();
 
-function setBadge(meta) {
-  const badge = document.querySelector('#data-provider');
-  if (!badge) return;
-  const provider = meta?.provider || 'engine';
-  if (meta?.stale) { badge.textContent = `STALE · ${provider}`; badge.className = 'data-provider feed-stale'; }
-  else if (meta?.delayed) { badge.textContent = `DELAYED · ${provider}`; badge.className = 'data-provider feed-delayed'; }
-  else { badge.textContent = `OK · ${provider}`; badge.className = 'data-provider feed-live'; }
+const DEFAULT_ALLOCATIONS = [
+  { symbol: 'SPY', weight: 60 },
+  { symbol: 'QQQ', weight: 25 },
+  { symbol: 'GLD', weight: 15 },
+];
+const state = {
+  allocations: loadAllocations(),
+  candles: new Map(),      // symbol -> daily candles
+  providerMeta: new Map(), // symbol -> provider envelope meta
+  report: null,
+};
+const equityChart = new LineChart($('#equity-chart'));
+const drawdownChart = new LineChart($('#drawdown-chart'));
+let runToken = 0;
+
+function loadAllocations() {
+  try {
+    const saved = JSON.parse(localStorage.getItem('stocksai.portfolio'));
+    if (Array.isArray(saved) && saved.length && saved.every(item => item?.symbol && Number.isFinite(Number(item.weight)))) return saved;
+  } catch { /* fall through to defaults */ }
+  return DEFAULT_ALLOCATIONS.map(item => ({ ...item }));
+}
+function saveAllocations() {
+  try { localStorage.setItem('stocksai.portfolio', JSON.stringify(state.allocations)); } catch { /* private mode */ }
+}
+function setStatus(message, { busy = false } = {}) {
+  const el = $('#portfolio-status');
+  if (!el) return;
+  el.textContent = message;
+  el.classList.toggle('busy', busy);
 }
 
-async function fetchDaily(symbol) {
+function renderAllocations() {
+  const body = $('#allocation-body');
+  body.replaceChildren();
+  if (!state.allocations.length) {
+    const row = document.createElement('tr');
+    row.innerHTML = '<td colspan="5" class="muted">Add at least two tickers to build a portfolio.</td>';
+    body.append(row);
+    $('#allocation-summary').textContent = '';
+    return;
+  }
+  const totalWeight = state.allocations.reduce((sum, item) => sum + item.weight, 0);
+  for (const item of state.allocations) {
+    const row = document.createElement('tr');
+    const share = totalWeight > 0 ? item.weight / totalWeight : 0;
+    const meta = state.providerMeta.get(item.symbol);
+    const dataLabel = state.candles.has(item.symbol)
+      ? `<span class="badge badge-ok">${meta?.stale ? 'STALE' : meta?.delayed ? 'DELAYED' : 'OK'} · ${meta?.provider || 'provider'}</span>`
+      : meta?.error
+        ? `<span class="badge badge-error">failed</span>`
+        : '<span class="badge">not loaded</span>';
+    row.innerHTML = `
+      <td><strong>${item.symbol}</strong></td>
+      <td><input type="number" min="0" max="100" step="0.5" value="${item.weight}" data-weight-for="${item.symbol}" inputmode="decimal" aria-label="Weight for ${item.symbol}"></td>
+      <td>${(share * 100).toFixed(1)}%</td>
+      <td>${dataLabel}</td>
+      <td><button type="button" class="row-remove" data-remove="${item.symbol}" aria-label="Remove ${item.symbol}">×</button></td>`;
+    body.append(row);
+  }
+  $('#allocation-summary').textContent = `${state.allocations.length} asset${state.allocations.length === 1 ? '' : 's'} · raw weights sum to ${totalWeight.toFixed(1)}% (normalized on run)`;
+  body.querySelectorAll('[data-weight-for]').forEach(input => input.addEventListener('change', () => {
+    const symbol = input.dataset.weightFor;
+    const value = Number(input.value);
+    const item = state.allocations.find(entry => entry.symbol === symbol);
+    if (item && Number.isFinite(value) && value >= 0) { item.weight = value; saveAllocations(); renderAllocations(); }
+  }));
+  body.querySelectorAll('[data-remove]').forEach(button => button.addEventListener('click', () => {
+    state.allocations = state.allocations.filter(entry => entry.symbol !== button.dataset.remove);
+    state.candles.delete(button.dataset.remove);
+    state.providerMeta.delete(button.dataset.remove);
+    saveAllocations();
+    renderAllocations();
+  }));
+}
+
+async function fetchSymbolCandles(symbol, rangeDays) {
   const response = await fetch(`/api/chart?symbol=${encodeURIComponent(symbol)}&interval=1D`, { cache: 'no-store' });
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(`${symbol}: ${error.detail || response.status}`);
+    throw new Error(error.detail || `${symbol}: market data unavailable (${response.status})`);
   }
-  const body = await response.json();
-  const result = body?.chart?.result?.[0];
-  const quote = result?.indicators?.quote?.[0] || {};
-  const candles = (result?.timestamp || []).map((time, index) => ({
+  const data = await response.json();
+  const result = data?.chart?.result?.[0];
+  if (!result) throw new Error(`${symbol}: no chart data.`);
+  const quote = result.indicators?.quote?.[0] || {};
+  const candles = (result.timestamp || []).map((time, index) => ({
     time,
     open: quote.open?.[index],
     high: quote.high?.[index],
     low: quote.low?.[index],
     close: quote.close?.[index],
     volume: quote.volume?.[index] || 0,
-  })).filter(candle => ['time', 'open', 'high', 'low', 'close'].every(key => Number.isFinite(candle[key])));
-  return { candles: aggregateCandles(candles, '1D'), meta: body.providerMeta || {} };
+  })).filter(candle => Number.isFinite(candle.close) && Number.isFinite(candle.time));
+  return { candles: candles.slice(-rangeDays - 1), meta: data.providerMeta || {} };
 }
 
-function renderReport(report) {
-  const metrics = report.metrics || {};
-  const benchmark = report.benchmark;
-  const rows = [
-    ['Total return', pct(metrics.totalReturn)],
-    ['CAGR', pct(metrics.cagr)],
-    ['Volatility (ann.)', pct(metrics.volatility)],
-    ['Sharpe', num(metrics.sharpe)],
-    ['Sortino', num(metrics.sortino)],
-    ['Max drawdown', pct(metrics.maxDrawdown)],
-    ['VaR 95% (daily)', pct(report.tailRisk?.valueAtRisk)],
-    ['CVaR 95% (daily)', pct(report.tailRisk?.conditionalValueAtRisk)],
-    ['Diversification ratio', num(report.diversification?.ratio)],
-    ['Effective bets', num(report.diversification?.effectiveBets)],
-  ];
-  const benchmarkRow = benchmark ? [['vs benchmark (SPY) alpha', pct(benchmark.alpha)], ['beta', num(benchmark.beta)]] : [];
-  const symbols = report.symbols;
-  const header = ['', ...symbols];
-  const correlationRows = symbols.map(row => [row, ...symbols.map(column => num(report.correlationMatrix?.[row]?.[column]))]);
-  const riskRows = symbols.map(symbol => [symbol, pct(report.riskContributions?.[symbol])]);
-
-  document.querySelector('#report').innerHTML = `
-    <section class="ai-results">
-      <h3>Portfolio metrics</h3>
-      <dl class="backtest-metrics" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;">
-        ${[...rows, ...benchmarkRow].map(([label, value]) => `<div><dt style="color: var(--color-muted); font-size: 11px;">${label}</dt><dd style="margin: 0; font-variant-numeric: tabular-nums;">${value}</dd></div>`).join('')}
-      </dl>
-    </section>
-    <section class="ai-results">
-      <h3>Correlation matrix (daily returns)</h3>
-      <table style="border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px;">
-        <thead><tr>${header.map(cell => `<th style="padding: 4px 10px; text-align: left; color: var(--color-muted);">${cell}</th>`).join('')}</tr></thead>
-        <tbody>${correlationRows.map(row => `<tr>${row.map((cell, index) => `<td style="padding: 4px 10px; ${index === 0 ? 'color: var(--color-muted);' : ''}">${cell}</td>`).join('')}</tr>`).join('')}</tbody>
-      </table>
-    </section>
-    <section class="ai-results">
-      <h3>Risk contribution by position</h3>
-      <table style="border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 12px;">
-        <tbody>${riskRows.map(([symbol, value]) => `<tr><td style="padding: 4px 10px; color: var(--color-muted);">${symbol}</td><td style="padding: 4px 10px;">${value}</td></tr>`).join('')}</tbody>
-      </table>
-    </section>
-    <section class="ai-results">
-      <h3>Caveats</h3>
-      <ul style="color: var(--color-muted); font-size: 12px; line-height: 1.6;">
-        ${report.caveats.map(caveat => `<li>${caveat}</li>`).join('')}
-        <li>${report.observations} shared daily observations between ${new Date(report.firstTime * 1000).toLocaleDateString()} and ${new Date(report.lastTime * 1000).toLocaleDateString()}.</li>
-      </ul>
-    </section>`;
-}
-
-async function run() {
-  const reportEl = document.querySelector('#report');
-  reportEl.textContent = 'Loading daily candles through the market-data engine…';
-  const candlesBySymbol = {};
-  let meta = {};
-  try {
-    for (const symbol of SYMBOLS) {
-      const { candles, meta: providerMeta } = await fetchDaily(symbol);
-      if (!candles.length) throw new Error(`${symbol}: no daily candles available from any provider.`);
-      candlesBySymbol[symbol] = candles;
-      meta = providerMeta;
+async function buildReport() {
+  runToken += 1;
+  const token = runToken;
+  const symbols = [...new Set(state.allocations.map(item => item.symbol))].filter(Boolean);
+  if (!symbols.length) { setStatus('Add at least one ticker.'); return; }
+  const range = Number($('#portfolio-range').value) || 504;
+  const benchmark = normalize($('#portfolio-benchmark').value) || 'SPY';
+  const initialCapital = Number($('#portfolio-capital').value) || 10000;
+  const loadSymbol = async symbol => {
+    try {
+      const { candles, meta } = await fetchSymbolCandles(symbol, range);
+      if (token !== runToken) return;
+      if (candles.length > 30) {
+        state.candles.set(symbol, candles);
+        state.providerMeta.set(symbol, meta);
+      } else {
+        state.candles.delete(symbol);
+        state.providerMeta.set(symbol, { ...meta, error: `${candles.length} usable daily candles` });
+      }
+    } catch (error) {
+      if (token !== runToken) return;
+      state.candles.delete(symbol);
+      state.providerMeta.set(symbol, { error: error.message.slice(0, 80) });
     }
-    setBadge(meta);
-    const weights = Object.fromEntries(SYMBOLS.map(symbol => [symbol, Number(document.querySelector(`#weight-${symbol}`).value) || 0]));
-    const report = buildPortfolioReport(candlesBySymbol, weights, { benchmarkSymbol: 'SPY' });
-    document.querySelector('#portfolio-window').textContent = `${report.observations} shared observations · final ${compact.format(report.finalCapital)}`;
-    renderReport(report);
-  } catch (error) {
-    setBadge({ provider: meta.provider || 'engine', delayed: true });
-    reportEl.innerHTML = `<section class="ai-results"><h3>Report unavailable</h3><p style="color: var(--color-negative);">${error.message}</p><p style="color: var(--color-muted);">The engine never substitutes synthetic prices; start the backend or add a provider key in .env and retry.</p></section>`;
+    renderAllocations();
+  };
+  setStatus(`Loading daily candles for ${symbols.join(', ')}…`, { busy: true });
+  await Promise.all(symbols.map(loadSymbol));
+  if (token !== runToken) return;
+  if (!state.candles.has(benchmark)) await loadSymbol(benchmark);
+  if (token !== runToken) return;
+  const loaded = symbols.filter(symbol => state.candles.has(symbol));
+  const missing = symbols.filter(symbol => !loaded.includes(symbol));
+  if (!loaded.length) {
+    setStatus(`No usable daily candles loaded${missing.length ? ` (${missing.join(', ')} failed)` : ''}. Check the backend and ticker spellings.`);
+    return;
   }
+  const candlesBySymbol = Object.fromEntries(loaded.map(symbol => [symbol, state.candles.get(symbol)]));
+  const weights = Object.fromEntries(state.allocations.filter(item => state.candles.has(item.symbol)).map(item => [item.symbol, item.weight]));
+  const benchmarkLoaded = state.candles.has(benchmark) && !candlesBySymbol[benchmark];
+  if (benchmarkLoaded) {
+    candlesBySymbol[benchmark] = state.candles.get(benchmark);
+    weights[benchmark] = 0; // aligned for comparison, excluded from allocation
+  }
+  let report;
+  try {
+    report = buildPortfolioReport(candlesBySymbol, weights, {
+      initialCapital,
+      benchmarkSymbol: benchmarkLoaded ? benchmark : null,
+      periods: 252,
+    });
+  } catch (error) {
+    setStatus(error.message);
+    return;
+  }
+  state.report = report;
+  renderReport(report, { benchmark, missing });
+  setStatus(`Report built from ${report.observations} shared daily closes (${new Date(report.firstTime * 1000).toLocaleDateString()} – ${new Date(report.lastTime * 1000).toLocaleDateString()}).${missing.length ? ` Unavailable: ${missing.join(', ')}.` : ''}`);
 }
 
-document.querySelector('#run-report').addEventListener('click', run);
-run();
+function drawdownSeries(equity) {
+  let peak = -Infinity;
+  const points = [];
+  for (const point of equity) {
+    peak = Math.max(peak, point.value);
+    points.push({ time: point.time, value: peak > 0 ? point.value / peak - 1 : 0 });
+  }
+  return points;
+}
+
+function benchmarkEquitySeries(report, benchmark, initialCapital) {
+  const candles = state.candles.get(benchmark);
+  if (!candles?.length) return null;
+  const closeByTime = new Map(candles.map(candle => [candle.time, candle.close]));
+  const times = report.equity.map(point => point.time).filter(time => closeByTime.has(time));
+  if (times.length < 10) return null;
+  const base = closeByTime.get(times[0]);
+  if (!(base > 0)) return null;
+  return times.map(time => ({ time, value: initialCapital * closeByTime.get(time) / base }));
+}
+
+function correlationTable(report) {
+  const { symbols, correlationMatrix } = report;
+  const header = `<tr><th></th>${symbols.map(symbol => `<th>${symbol}</th>`).join('')}</tr>`;
+  const rows = symbols.map(a => `<tr><th>${a}</th>${symbols.map(b => {
+    const value = correlationMatrix[a][b];
+    const intensity = a === b ? 1 : Math.abs(value ?? 0);
+    const hue = (value ?? 0) >= 0 ? 'var(--color-positive)' : 'var(--color-negative)';
+    return `<td style="background: color-mix(in srgb, ${hue} ${(intensity * 26).toFixed(0)}%, transparent)">${value == null ? '—' : value.toFixed(2)}</td>`;
+  }).join('')}</tr>`).join('');
+  return `<table class="data-table correlation"><thead>${header}</thead><tbody>${rows}</tbody></table>`;
+}
+
+function renderReport(report, { benchmark, missing = [] }) {
+  renderAllocations();
+  const initialCapital = Number($('#portfolio-capital').value) || 10000;
+  // Equity + drawdown charts. The benchmark curve is rebuilt on the same
+  // shared timestamps from its real daily closes (never invented).
+  const benchmarkEquity = benchmarkEquitySeries(report, benchmark, initialCapital);
+  equityChart.setData([
+    { points: report.equity.map(point => ({ time: point.time, value: point.value })), color: 'var(--color-accent)', label: 'Portfolio', fill: true },
+    ...(benchmarkEquity ? [{ points: benchmarkEquity, color: 'var(--color-muted)', label: benchmark, dashed: true }] : []),
+  ], { currency: true });
+  drawdownChart.setData([
+    { points: drawdownSeries(report.equity), color: 'var(--color-negative)', label: 'Drawdown', fill: true },
+  ]);
+  $('#equity-note').textContent = `${report.symbols.filter(symbol => (report.weights[symbol] ?? 0) > 0).join(' · ')}${benchmarkEquity ? ` vs ${benchmark}` : ''}`;
+  // Risk metrics (from the audited backtesting metrics via buildPortfolioReport).
+  const metrics = report.metrics;
+  const riskRows = [
+    ['Total return', percentOr(metrics.totalReturn)],
+    ['CAGR', percentOr(metrics.cagr)],
+    ['Volatility (ann.)', percentOr(metrics.volatility)],
+    ['Sharpe', ratioOr(metrics.sharpe)],
+    ['Sortino', ratioOr(metrics.sortino)],
+    ['Max drawdown', percentOr(-Math.abs(metrics.maxDrawdown))],
+    ['Calmar', ratioOr(metrics.calmar)],
+    ['VaR 95% (daily)', percentOr(-Math.abs(report.tailRisk.valueAtRisk))],
+    ['CVaR 95% (daily)', percentOr(-Math.abs(report.tailRisk.conditionalValueAtRisk))],
+    ['Final value', `$${report.finalCapital.toFixed(0)}`],
+  ];
+  $('#risk-metrics').innerHTML = riskRows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  $('#risk-observations').textContent = `${report.observations} daily closes`;
+  $('#risk-caveats').textContent = report.caveats.join(' ');
+  // Positions (allocated assets only; the zero-weight benchmark row is hidden).
+  const riskBySymbol = Object.fromEntries(report.riskContributions.map(item => [item.symbol, item.shareOfRisk]));
+  $('#positions-body').innerHTML = report.positions.filter(position => position.weight > 0).map(position => `<tr>
+    <td><strong>${position.symbol}</strong></td>
+    <td>${percentOr(position.weight, 1)}</td>
+    <td class="${position.totalReturn >= 0 ? 'positive' : 'negative'}">${percentOr(position.totalReturn)}</td>
+    <td>${percentOr(position.volatility)}</td>
+    <td>${ratioOr(position.sharpe)}</td>
+    <td>${percentOr(-Math.abs(position.maxDrawdown))}</td>
+    <td>${percentOr(-Math.abs(position.valueAtRisk))}</td>
+    <td class="${position.contribution >= 0 ? 'positive' : 'negative'}">${percentOr(position.contribution)}</td>
+    <td>${percentOr(riskBySymbol[position.symbol])}</td>
+  </tr>`).join('');
+  // Correlation over the full aligned universe (the benchmark row is a useful
+  // cross-check), diversification over the allocated symbols only so the
+  // zero-weight benchmark cannot skew concentration stats.
+  $('#correlation-holder').innerHTML = correlationTable(report);
+  const allocationSymbols = report.symbols.filter(symbol => (report.weights[symbol] ?? 0) > 0);
+  const subset = matrix => Object.fromEntries(allocationSymbols.map(a => [a, Object.fromEntries(allocationSymbols.map(b => [b, matrix[a][b]]))]));
+  const div = diversificationStats(
+    Object.fromEntries(allocationSymbols.map(symbol => [symbol, report.weights[symbol]])),
+    subset(report.covarianceMatrix),
+    subset(report.correlationMatrix),
+    allocationSymbols,
+  );
+  $('#diversification-metrics').innerHTML = [
+    ['Effective positions', Number.isFinite(div.effectivePositions) ? div.effectivePositions.toFixed(2) : '—'],
+    ['HHI concentration', Number.isFinite(div.hhi) ? div.hhi.toFixed(3) : '—'],
+    ['Avg pair correlation', div.averagePairCorrelation == null ? '—' : div.averagePairCorrelation.toFixed(2)],
+    ['Diversification ratio', Number.isFinite(div.diversificationRatio) ? div.diversificationRatio.toFixed(2) : div.portfolioVolatility === 0 ? '∞' : '—'],
+    ['Portfolio volatility', percentOr(div.portfolioVolatility)],
+  ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  // Benchmark.
+  const bench = report.benchmark;
+  $('#benchmark-metrics').innerHTML = bench ? [
+    [`Beta vs ${benchmark}`, ratioOr(bench.beta)],
+    [`Alpha vs ${benchmark} (ann.)`, percentOr(bench.alpha)],
+    ['Correlation', ratioOr(bench.correlation)],
+    ['Tracking error (ann.)', percentOr(bench.trackingError)],
+    ['Portfolio return', percentOr(bench.portfolioTotalReturn)],
+    [`${benchmark} return`, percentOr(bench.benchmarkTotalReturn)],
+  ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')
+    : `<div><dt>Benchmark</dt><dd>${benchmark} data unavailable</dd></div>`;
+  if (missing.length) setStatus(`Report built. Unavailable symbols: ${missing.join(', ')}.`, { busy: false });
+}
+
+function addSymbol(symbol, weight) {
+  const normalized = normalize(symbol);
+  if (!normalized) return;
+  if (state.allocations.some(item => item.symbol === normalized)) {
+    setStatus(`${normalized} is already in the portfolio.`);
+    return;
+  }
+  state.allocations.push({ symbol: normalized, weight: Number.isFinite(weight) && weight > 0 ? weight : 25 });
+  saveAllocations();
+  renderAllocations();
+  setStatus(`${normalized} added. Run the report to include it.`);
+}
+
+$('#allocation-form').addEventListener('submit', event => {
+  event.preventDefault();
+  addSymbol($('#alloc-symbol').value, Number($('#alloc-weight').value));
+  $('#alloc-symbol').value = '';
+});
+$('#portfolio-run').addEventListener('click', () => buildReport().catch(error => setStatus(error.message)));
+$('#portfolio-reset').addEventListener('click', () => {
+  state.allocations = DEFAULT_ALLOCATIONS.map(item => ({ ...item }));
+  state.candles.clear();
+  state.providerMeta.clear();
+  saveAllocations();
+  renderAllocations();
+  setStatus('Portfolio reset to the default research basket.');
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) { event.preventDefault(); buildReport().catch(error => setStatus(error.message)); }
+});
+
+// Symbol search suggestions (same endpoint as the terminal).
+let searchTimer;
+$('#alloc-symbol').addEventListener('input', () => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(async () => {
+    const value = normalize($('#alloc-symbol').value);
+    if (!value) return;
+    try {
+      const response = await fetch(`/api/symbols?q=${encodeURIComponent(value)}`);
+      if (!response.ok) return;
+      const symbols = await response.json();
+      const fragment = document.createDocumentFragment();
+      for (const item of symbols) {
+        const option = document.createElement('option');
+        option.value = item.symbol;
+        option.label = `${item.description} (${item.exchange})`;
+        fragment.append(option);
+      }
+      $('#symbol-options').replaceChildren(fragment);
+    } catch { /* suggestions are optional */ }
+  }, 220);
+});
+
+renderAllocations();
+setStatus('Ready. Press "Build report" to fetch daily candles and compute risk metrics.');

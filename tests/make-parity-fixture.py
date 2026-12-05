@@ -44,11 +44,19 @@ candles.append(candle(36, 125, 124, 126, 123, 1400))
 candles.append(candle(37, 124, 123, 125, 122, 1400))
 candles.append(candle(38, 123, 122, 124, 121, 1400))
 candles.append(candle(39, 122, 121, 123, 120, 1400))
-candles.append(candle(40, 121, 120, 122, 119, 1400))
-# 8. late rally that stays open at the end of the data
-candles.append(candle(41, 120, 121, 122, 119, 2600))
-candles.append(candle(42, 121, 124, 125, 120, 2700))
-candles.append(candle(43, 124, 126, 127, 123, 2800))
+candles.append(candle(40, 121, 120, 122, 119, 1400))# 8. rally into the take-profit level (intrabar target fill)
+candles.append(candle(41, 126, 129, 130, 125, 2600))
+candles.append(candle(42, 129, 133, 134, 128, 2700))
+candles.append(candle(43, 133, 138, 139, 132, 2800))
+candles.append(candle(44, 138, 152, 153, 137, 2900))
+# 9. decline (bearish cross, no position) and a final rally left open at the end
+candles.append(candle(45, 144, 142, 145, 141, 1600))
+candles.append(candle(46, 142, 140, 143, 139, 1600))
+candles.append(candle(47, 140, 138, 141, 137, 1600))
+candles.append(candle(48, 138, 137, 139, 136, 1600))
+candles.append(candle(49, 137, 139, 140, 136, 3000))
+candles.append(candle(50, 139, 143, 144, 138, 3100))
+candles.append(candle(51, 143, 147, 148, 142, 3200))
 
 params = {
     "fast": 3,
