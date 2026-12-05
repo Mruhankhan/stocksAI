@@ -126,7 +126,8 @@ Existing routes and working IDs must be preserved:
 7. Screenshots in `captures/` (gitignored):
    - `shell-v4-terminal-terminal-html-{desktop,laptop,tablet,phone}.png`
    - `shell-v4-watchlist-collapsed.png`, `shell-v4-rail-expanded.png`
-   - `shell-v5-watchlist-collapsed.png` (final expand tab), `shell-v5-orderflow-panel.png`
+   - `shell-v5-watchlist-collapsed.png` (final expand tab), `shell-v5-rail-expanded.png`,
+     `shell-v5-orderflow-panel.png`
    - `shell-v3-phone-palette.png`, `shell-v2-command-palette.png`, `shell-v2-backtest.png`
    - `shell-v3-routes-{home,portfolio-html,maritime-html}-{desktop,phone}.png`
 
