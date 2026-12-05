@@ -8,8 +8,7 @@ import { intervalSeconds, technicalSnapshot } from '../charts/math.js';
 import { aggressionSummary, buildVolumeProfile, cumulativeDeltaSeries, estimateCandleDelta } from '../analysis/orderflow.js';
 import { calculateRsi, floorPivots, mtfSnapshot, supportResistanceLevels } from '../analysis/levels.js';
 import { AIAnalysis } from '../ai/AIAnalysis.js';
-import { runEmaCrossoverBacktest } from '../backtesting/engine.js';
-import { loadDrawings, saveDrawings, loadAlerts, saveAlerts, loadBacktestSettings, saveBacktestSettings, loadWatchlistSymbols, saveWatchlistSymbols } from './storage.js';
+import { loadDrawings, saveDrawings, loadAlerts, saveAlerts, loadWatchlistSymbols, saveWatchlistSymbols } from './storage.js';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
@@ -1001,147 +1000,12 @@ $('#levels-panel-toggle').addEventListener('click', () => setPanel('#levels-pane
 $('#levels-panel-close').addEventListener('click', () => setPanel('#levels-panel', false, $('#levels-panel-toggle')));
 $('#mtf-refresh').addEventListener('click', refreshMtf);
 
-// Backtesting window: the quantitative engine runs on the loaded candles while
-// the chart and its drawing tools stay on the normal page.
-const backtestDefaults = { fast: 9, slow: 21, feeBps: 5, slippageBps: 2, stopLoss: 0.08, takeProfit: 0.16, positionSize: 0.95 };
-let backtestSettings = { ...backtestDefaults, ...loadBacktestSettings() };
-let backtestLastFocus = null;
-const ratio = value => Number.isFinite(value) ? Number(value).toFixed(2) : '—';
-const percentOr = value => Number.isFinite(value) ? `${(value * 100).toFixed(2)}%` : '—';
-const barsPerDay = () => (390 * 60) / (intervalSeconds[state.interval] || 60);
-
-function backtestDataMode() {
-  return { mode: 'historical', label: `Real market data via ${state.summary ? 'provider feed' : 'loaded candles'}` };
-}
-
-function readBacktestOptions() {
-  return {
-    fast: Number($('#bt-fast').value),
-    slow: Number($('#bt-slow').value),
-    feeBps: Number($('#bt-fees').value),
-    slippageBps: Number($('#bt-slippage').value),
-    stopLoss: Number($('#bt-stop').value) || null,
-    takeProfit: Number($('#bt-target').value) || null,
-    positionSize: Number($('#bt-size').value),
-  };
-}
-
-function openBacktest() {
-  backtestLastFocus = document.activeElement;
-  $('#backtest-overlay').hidden = false;
-  $('#backtest-toggle').setAttribute('aria-expanded', 'true');
-  $('#bt-fast').value = backtestSettings.fast;
-  $('#bt-slow').value = backtestSettings.slow;
-  $('#bt-fees').value = backtestSettings.feeBps;
-  $('#bt-slippage').value = backtestSettings.slippageBps;
-  $('#bt-stop').value = backtestSettings.stopLoss ?? 0;
-  $('#bt-target').value = backtestSettings.takeProfit ?? 0;
-  $('#bt-size').value = backtestSettings.positionSize;
-  $('#bt-size-out').textContent = `${Math.round(backtestSettings.positionSize * 100)}%`;
-  document.body.classList.add('backtest-open');
-  runBacktest();
-  $('#bt-fast').focus();
-}
-
-function closeBacktest() {
-  $('#backtest-overlay').hidden = true;
-  $('#backtest-toggle').setAttribute('aria-expanded', 'false');
-  document.body.classList.remove('backtest-open');
-  backtestLastFocus?.focus?.();
-}
-
-function backtestEquitySvg(result) {
-  const width = 720;
-  const height = 210;
-  const padX = 8;
-  const padY = 12;
-  const values = [...result.equity.map(point => point.value), ...result.benchmarkEquity.map(point => point.value)];
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const range = max - min || 1;
-  const x = index => padX + index / Math.max(1, result.equity.length - 1) * (width - padX * 2);
-  const y = value => padY + (1 - (value - min) / range) * (height - padY * 2);
-  const line = points => points.map((point, index) => `${index ? 'L' : 'M'}${x(point.index).toFixed(1)} ${y(point.value).toFixed(1)}`).join(' ');
-  const strategy = line(result.equity);
-  return `<svg viewBox="0 0 ${width} ${height}" role="img" aria-label="Backtest equity curve versus buy-and-hold benchmark">
-    <path d="${strategy}L${x(result.equity.at(-1).index).toFixed(1)} ${height - padY}L${padX} ${height - padY}Z" fill="rgba(140,66,232,0.14)" stroke="none"></path>
-    <path d="${line(result.benchmarkEquity)}" fill="none" stroke="var(--color-muted)" stroke-width="1.4" stroke-dasharray="5 5" opacity="0.7"></path>
-    <path d="${strategy}" fill="none" stroke="var(--color-accent)" stroke-width="2" stroke-linejoin="round"></path>
-  </svg>
-  <div class="backtest-legend"><span><i class="bt-strategy"></i>Strategy equity</span><span><i class="bt-benchmark"></i>Buy &amp; hold</span><span>Initial ${price(result.initialCapital)} → Final ${price(result.finalCapital)}</span></div>`;
-}
-
-function backtestMetricsHtml(result) {
-  const metrics = [
-    ['Total return', percentOr(result.totalReturn)],
-    ['Benchmark', percentOr(result.benchmarkReturn)],
-    ['CAGR', percentOr(result.cagr)],
-    ['Sharpe', ratio(result.sharpe)],
-    ['Sortino', ratio(result.sortino)],
-    ['Max drawdown', percentOr(result.maxDrawdown)],
-    ['Recovery factor', ratio(result.recoveryFactor)],
-    ['Profit factor', ratio(result.profitFactor)],
-    ['Win rate', percentOr(result.winRate)],
-    ['Expectancy', percentOr(result.expectancyReturn)],
-    ['Trades', String(result.totalTrades)],
-    ['Exposure', percentOr(result.exposure)],
-    ['VaR 95%', percentOr(result.valueAtRisk)],
-    ['Losing streak', String(result.maxConsecutiveLosses)],
-  ];
-  const rows = result.trades.slice(-40).reverse().map(trade => `<tr>
-    <td>${formatTime(trade.entryTime)}</td><td>${formatTime(trade.exitTime)}</td>
-    <td>${price(trade.entryPrice)}</td><td>${price(trade.exitPrice)}</td>
-    <td class="${trade.netPnl >= 0 ? 'positive' : 'negative'}">${percentOr(trade.return)}</td>
-    <td>${trade.exitReason}</td></tr>`).join('');
-  const tradesBlock = result.totalTrades
-    ? `<details class="backtest-trades"><summary>Trade history (${result.totalTrades})</summary><div class="backtest-trade-scroll"><table><thead><tr><th>Entry</th><th>Exit</th><th>Entry</th><th>Exit</th><th>Return</th><th>Reason</th></tr></thead><tbody>${rows}</tbody></table></div></details>`
-    : '<p class="backtest-empty">No crossover entries occurred on this window. Adjust the EMA pair and run again; nothing was inferred.</p>';
-  const warnings = result.warnings.length ? `<ul class="backtest-warnings">${result.warnings.map(warning => `<li>${warning}</li>`).join('')}</ul>` : '';
-  return `<dl class="backtest-metrics">${metrics.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')}</dl>
-    <figure class="backtest-equity">${backtestEquitySvg(result)}</figure>
-    ${tradesBlock}${warnings}`;
-}
-
-function runBacktest() {
-  const subject = `${state.symbol} · ${state.interval} · ${state.fullCandles.length} candles`;
-  $('#backtest-subject').textContent = subject;
-  const dataMode = backtestDataMode();
-  $('#bt-data-note').textContent = `Signals evaluate at candle close and fill at the next open. Running on ${dataMode.label}. Not investment advice.`;
-  const results = $('#bt-results');
-  const options = readBacktestOptions();
-  if (!Number.isFinite(options.fast) || !Number.isFinite(options.slow) || options.fast >= options.slow) {
-    results.innerHTML = '<p class="backtest-error">The fast EMA must be a positive integer below the slow EMA.</p>';
-    return;
-  }
-  try {
-    const result = runEmaCrossoverBacktest(state.fullCandles, {
-      ...options,
-      dataMode: dataMode.mode,
-      annualization: Math.max(2, Math.round(252 * barsPerDay())),
-    });
-    backtestSettings = options;
-    saveBacktestSettings(options);
-    results.innerHTML = backtestMetricsHtml(result);
-    status(`Backtest on ${state.symbol} ${state.interval}: ${result.totalTrades} closed trade${result.totalTrades === 1 ? '' : 's'}, total return ${percentOr(result.totalReturn)}.`);
-  } catch (error) {
-    results.innerHTML = `<p class="backtest-error">${error.message} Load more candles or adjust the EMA pair.</p>`;
-  }
-}
-
-$('#backtest-toggle').addEventListener('click', () => ($('#backtest-overlay').hidden ? openBacktest() : closeBacktest()));
-$('#backtest-close').addEventListener('click', closeBacktest);
-$('#backtest-overlay').addEventListener('pointerdown', event => { if (event.target === $('#backtest-overlay')) closeBacktest(); });
-$('#backtest-form').addEventListener('submit', event => { event.preventDefault(); runBacktest(); });
-$('#bt-size').addEventListener('input', event => { $('#bt-size-out').textContent = `${Math.round(Number(event.target.value) * 100)}%`; });
-$('#backtest-overlay').addEventListener('keydown', event => {
-  if (event.key === 'Escape') { closeBacktest(); return; }
-  if (event.key !== 'Tab') return;
-  const focusable = [...$('#backtest-overlay').querySelectorAll('button, input, select, [href]')].filter(element => !element.disabled && element.offsetParent !== null);
-  if (!focusable.length) return;
-  const first = focusable[0];
-  const last = focusable.at(-1);
-  if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-  else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+// Backtest button: opens the full backtesting terminal (backtest.html) for the
+// symbol and timeframe on screen. The terminal itself no longer runs a backtest.
+const BACKTEST_INTERVALS = new Set(['1m', '5m', '15m', '30m', '1h', '1D', '1W', '1M']);
+$('#backtest-toggle').addEventListener('click', () => {
+  const params = new URLSearchParams({ symbol: state.symbol, interval: BACKTEST_INTERVALS.has(state.interval) ? state.interval : '1D', tab: 'strategy' });
+  location.assign(`/backtest.html?${params}`);
 });
 
 function setPanel(id, open, trigger) {

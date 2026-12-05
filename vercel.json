@@ -5,6 +5,7 @@
   "rewrites": [
     { "source": "/api/:path*", "destination": "/api/index" },
     { "source": "/terminal", "destination": "/terminal.html" },
+    { "source": "/backtest", "destination": "/backtest.html" },
     { "source": "/portfolio", "destination": "/portfolio.html" },
     { "source": "/maritime", "destination": "/maritime.html" }
   ],

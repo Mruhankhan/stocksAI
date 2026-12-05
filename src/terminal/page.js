@@ -15,7 +15,7 @@ export function renderTerminal() {
 
       <section class="quote-header">
         <div class="quote-identity"><span class="quote-symbol" id="quote-symbol">AAPL</span><span id="quote-name">Apple Inc.</span><span class="quote-exchange" id="exchange">NASDAQ</span></div>
-        <div class="quote-price"><strong id="quote-price">—</strong><span id="ohlc-change">—</span><button class="backtest-launch" id="backtest-toggle" type="button" aria-haspopup="dialog" aria-expanded="false" aria-controls="backtest-overlay" data-tooltip="Backtest this chart">${icon('replay', 15)}<span>Backtest</span></button></div>
+        <div class="quote-price"><strong id="quote-price">—</strong><span id="ohlc-change">—</span><button class="backtest-launch" id="backtest-toggle" type="button" data-tooltip="Open the backtesting terminal for this symbol">${icon('replay', 15)}<span>Backtest</span></button></div>
         <dl class="quote-ohlc"><div><dt>Open</dt><dd id="ohlc-open">—</dd></div><div><dt>High</dt><dd id="ohlc-high">—</dd></div><div><dt>Low</dt><dd id="ohlc-low">—</dd></div><div><dt>Close</dt><dd id="ohlc-close">—</dd></div><div><dt>Volume</dt><dd id="volume-value">—</dd></div></dl>
         <div class="session-timer"><span id="candle-label">Next candle</span><strong id="candle-timer">—</strong></div>
       </section>
@@ -113,34 +113,6 @@ export function renderTerminal() {
         </aside>
       </div>
 
-      <div class="backtest-overlay" id="backtest-overlay" hidden>
-        <section class="backtest-modal" role="dialog" aria-modal="true" aria-labelledby="backtest-title">
-          <header class="backtest-modal-head">
-            <div class="backtest-modal-heading"><h2 id="backtest-title">${icon('replay', 18)}Strategy backtest</h2><span id="backtest-subject">—</span></div>
-            <button class="backtest-close" id="backtest-close" type="button" aria-label="Close backtesting">${icon('close', 16)}</button>
-          </header>
-          <div class="backtest-modal-body">
-            <form id="backtest-form" class="backtest-form" autocomplete="off">
-              <div class="backtest-field-row">
-                <label>Fast EMA<input id="bt-fast" type="number" min="1" max="100" step="1" value="9" required></label>
-                <label>Slow EMA<input id="bt-slow" type="number" min="2" max="200" step="1" value="21" required></label>
-              </div>
-              <div class="backtest-field-row">
-                <label>Fees (bps)<input id="bt-fees" type="number" min="0" max="100" step="1" value="5" required></label>
-                <label>Slippage (bps)<input id="bt-slippage" type="number" min="0" max="100" step="1" value="2" required></label>
-              </div>
-              <div class="backtest-field-row">
-                <label>Stop-loss (0 = off)<input id="bt-stop" type="number" min="0" max="0.95" step="0.01" value="0.08" required></label>
-                <label>Take-profit (0 = off)<input id="bt-target" type="number" min="0" max="5" step="0.01" value="0.16" required></label>
-              </div>
-              <label class="backtest-size">Position size<span class="backtest-size-control"><input id="bt-size" type="range" min="0.05" max="1" step="0.05" value="0.95"><output id="bt-size-out">95%</output></span></label>
-              <button id="bt-run" class="backtest-run" type="submit">${icon('play', 15)}Run backtest</button>
-              <p class="backtest-data-note" id="bt-data-note"></p>
-            </form>
-            <div class="backtest-results" id="bt-results" aria-live="polite"></div>
-          </div>
-        </section>
-      </div>
     </div>
   `;
 }

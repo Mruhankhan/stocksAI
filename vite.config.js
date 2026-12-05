@@ -23,6 +23,7 @@ export default defineConfig({
         home: resolve(import.meta.dirname, 'index.html'),
         terminal: resolve(import.meta.dirname, 'terminal.html'),
         portfolio: resolve(import.meta.dirname, 'portfolio.html'),
+        backtest: resolve(import.meta.dirname, 'backtest.html'),
         maritime: resolve(import.meta.dirname, 'maritime.html'),
       },
     },
