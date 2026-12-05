@@ -274,6 +274,14 @@ if (!Array.isArray(state.watchlistSymbols) || !state.watchlistSymbols.length) st
 // LiveFeed: WebSocket client for the backend quote hub. Auto-reconnects with
 // exponential backoff and forces a reconnect when the server heartbeat (15s
 // pings) goes silent, so the UI never shows a dead feed as live.
+//
+// Hosts that cannot serve WebSockets (Vercel functions, some proxies) never
+// open /ws/quotes. After POLL_FALLBACK_AFTER failed opens without a single
+// success the feed switches to polling /api/summary — the same real, delayed
+// quotes the server-side hub would push.
+const POLL_FALLBACK_AFTER = 2;
+const POLL_SECONDS = 15;
+const POLL_MAX_SYMBOLS = 12;
 class LiveFeed {
   constructor() {
     this.socket = null;
@@ -282,12 +290,17 @@ class LiveFeed {
     this.closedByUser = false;
     this.lastMessageAt = 0;
     this.watchdog = null;
+    this.everOpened = false;
+    this.polling = false;
+    this.pollTimer = null;
+    this.reconnectTimer = null;
   }
   subscribe(symbols) {
     const next = new Set(symbols.map(item => normalize(item)).filter(Boolean));
     const added = [...next].filter(item => !this.symbols.has(item));
     const changed = added.length > 0 || next.size !== this.symbols.size;
     this.symbols = new Set([...this.symbols, ...next]);
+    if (this.polling) { if (added.length) this.poll(); return; }
     if (!this.socket && changed) this.connect();
     else if (this.socket && added.length) this.send({ type: 'subscribe', symbols: [...this.symbols] });
     else if (!this.socket) this.connect();
@@ -296,12 +309,13 @@ class LiveFeed {
     try { this.socket?.send(JSON.stringify(payload)); } catch { /* socket closing */ }
   }
   connect() {
-    if (this.socket || !this.symbols.size) return;
+    if (this.polling || this.socket || !this.symbols.size) return;
     this.closedByUser = false;
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     this.socket = new WebSocket(`${protocol}//${location.host}/ws/quotes`);
     this.socket.onopen = () => {
       this.attempt = 0;
+      this.everOpened = true;
       this.lastMessageAt = Date.now();
       this.send({ type: 'subscribe', symbols: [...this.symbols] });
       clearInterval(this.watchdog);
@@ -320,17 +334,63 @@ class LiveFeed {
       clearInterval(this.watchdog);
       this.socket = null;
       if (this.closedByUser) return;
-      const delay = Math.min(30000, 1000 * 2 ** this.attempt);
       this.attempt += 1;
+      if (!this.everOpened && this.attempt >= POLL_FALLBACK_AFTER) { this.startPolling(); return; }
+      const delay = Math.min(30000, 1000 * 2 ** (this.attempt - 1));
       status(`Live quote feed reconnecting in ${Math.round(delay / 1000)}s…`);
-      setTimeout(() => this.connect(), delay);
+      clearTimeout(this.reconnectTimer);
+      this.reconnectTimer = setTimeout(() => this.connect(), delay);
     };
     this.socket.onerror = () => this.socket?.close();
   }
   reconnect() {
+    if (this.polling) { this.poll(); return; }
     this.socket?.close();
     this.socket = null;
     this.connect();
+  }
+  startPolling() {
+    if (this.polling) return;
+    this.polling = true;
+    clearTimeout(this.reconnectTimer);
+    this.poll();
+    this.pollTimer = setInterval(() => { if (!document.hidden) this.poll(); }, POLL_SECONDS * 1000);
+  }
+  async poll() {
+    if (this.inFlight) return;
+    this.inFlight = true;
+    try {
+      const symbols = [...this.symbols].slice(0, POLL_MAX_SYMBOLS);
+      const results = await Promise.allSettled(symbols.map(symbol => fetchSummary(symbol)));
+      const reachable = results.some(result => result.status === 'fulfilled' || result.reason?.kind !== 'backend');
+      if (!state.replay) {
+        status(reachable
+          ? `Streaming is not available on this host; quotes refresh every ${POLL_SECONDS}s (delayed).`
+          : `Market-data API not reachable; retrying every ${POLL_SECONDS}s.`);
+      }
+      results.forEach((result, index) => {
+        if (result.status !== 'fulfilled') return;
+        const { summary, meta } = result.value;
+        const price = summaryPrice(summary);
+        if (!Number.isFinite(price) || price <= 0) return;
+        const marketTime = Date.parse(summary.regular_market_time);
+        applyQuote({
+          type: 'quote',
+          symbol: symbols[index],
+          price,
+          // Session volume is cumulative, not a tick; never add it to a candle.
+          volume: 0,
+          // Without a source time the quote updates the header only, never a candle.
+          time: Number.isFinite(marketTime) ? Math.floor(marketTime / 1000) : null,
+          provider: meta.provider,
+          realtime: meta.realtime === true,
+          delayed: meta.realtime !== true,
+          summary,
+        });
+      });
+    } finally {
+      this.inFlight = false;
+    }
   }
   handle(message) {
     if (message.type === 'ping') { this.send({ type: 'pong' }); return; }
@@ -365,7 +425,7 @@ function applyQuote(quote) {
   const quotePrice = Number(quote.price);
   if (!symbol || !Number.isFinite(quotePrice) || quotePrice <= 0) return;
   if (symbol === state.symbol) {
-    if (!state.replay && state.fullCandles.length) {
+    if (!state.replay && state.fullCandles.length && quote.time !== null) {
       const size = intervalSeconds[state.interval] || 60;
       const bucket = Math.floor(Number(quote.time || Date.now() / 1000) / size) * size;
       const last = state.fullCandles.at(-1);

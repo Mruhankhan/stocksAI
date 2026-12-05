@@ -55,6 +55,9 @@ Read with `docs/PROJECT_RECOVERY_AUDIT.md` (root causes),
 
 ## 2. How to run
 
+Hosting (Vercel or a long-running server): see `docs/DEPLOYMENT.md`.
+
+
 ```bash
 npm install
 python -m pip install -r requirements.txt
