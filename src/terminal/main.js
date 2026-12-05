@@ -1,5 +1,7 @@
 import '../../styles/terminal.css';
+import '../shell/shell.css';
 import { renderTerminal } from './page.js';
+import { mountShell } from '../shell/shell.js';
 import { TerminalChart } from '../charts/TerminalChart.js';
 import { fetchMarketChart } from '../charts/data.js';
 import { intervalSeconds, technicalSnapshot } from '../charts/math.js';
@@ -19,6 +21,7 @@ const formatTime = value => new Date(value * 1000).toLocaleString([], { month: '
 const price = value => Number.isFinite(Number(value)) ? currency.format(Number(value)) : '—';
 
 document.querySelector('#app').innerHTML = renderTerminal();
+mountShell({ workspace: 'terminal' });
 const state = {
   symbol: normalize(query.get('symbol')) || 'AAPL',
   interval: intervalSeconds[query.get('interval')] ? query.get('interval') : '1m',
