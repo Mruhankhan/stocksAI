@@ -577,7 +577,10 @@ class QuoteHub:
                         "type": "quote",
                         "symbol": symbol,
                         "price": summary.get("current_price"),
-                        "volume": summary.get("regular_market_volume") or 0,
+                        # The summary carries the session's cumulative volume,
+                        # not this tick's; clients add tick volume to the last
+                        # candle, so report none rather than inflate it.
+                        "volume": 0,
                         "time": _iso_to_epoch(summary.get("regular_market_time")),
                         "provider": source.get("provider"),
                         "realtime": bool(source.get("realtime")),

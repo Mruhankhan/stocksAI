@@ -1,6 +1,6 @@
 import { aggregateCandles, intervalSeconds, seededRandom } from './math.js';
 
-export const BACKEND_UNREACHABLE = 'The StocksAI backend is not reachable. Start it with `npm run backend` (FastAPI on port 4185) and retry.';
+export const BACKEND_UNREACHABLE = 'The StocksAI market-data API is not reachable from this site. Running locally: start it with `npm run backend` (FastAPI on port 4185). Hosted: the Python API must be deployed with the site (see docs/DEPLOYMENT.md).';
 
 // Turns a failed /api response into an Error with a readable message and a
 // `kind`: 'backend' when the dev proxy answered because the backend is down
@@ -9,7 +9,10 @@ export const BACKEND_UNREACHABLE = 'The StocksAI backend is not reachable. Start
 export async function apiError(response, fallback) {
   const body = await response.json().catch(() => null);
   const detail = body?.detail || body?.error?.message;
-  if (!detail && [500, 502, 503, 504].includes(response.status)) {
+  // The StocksAI API always explains its errors in JSON. A bare 404/405 or a
+  // 5xx without a body comes from the dev proxy or a static host (e.g. a
+  // frontend-only deployment), i.e. the API itself is missing or down.
+  if (!detail && [404, 405, 500, 502, 503, 504].includes(response.status)) {
     return Object.assign(new Error(BACKEND_UNREACHABLE), { kind: 'backend', status: response.status });
   }
   const kind = response.status === 404 ? 'not_found' : response.status === 422 ? 'unsupported' : 'provider';

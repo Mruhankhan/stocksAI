@@ -29,6 +29,8 @@ Open `http://localhost:4173` for the homepage or `http://localhost:4173/terminal
 
 ## Production
 
+To deploy on Vercel or another host, see `docs/DEPLOYMENT.md`. A frontend-only deployment has no market data.
+
 ```bash
 npm run build
 python server.py
