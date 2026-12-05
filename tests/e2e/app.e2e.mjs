@@ -2,7 +2,7 @@
 //
 // Prerequisites: backend on 4185 (`npm run backend`) and Vite on 4173
 // (`npm run dev`), or set E2E_BASE to a server that serves both (`python
-// server.py` after `npm run build`). Requires the `playwright` package and a
+// backend/server.py` after `npm run build`). Requires the `playwright` package and a
 // Chromium build (`npx playwright install chromium`), or set
 // PLAYWRIGHT_CHROMIUM to an existing Chromium/Chrome executable.
 //
