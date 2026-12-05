@@ -24,23 +24,30 @@ from .strategy import CostModel, run_ema_crossover
 
 
 def default_scenarios():
-    """Named execution-cost scenarios (relative to the experiment's base cost)."""
+    """Named execution-cost scenarios (relative to the experiment's base cost).
+
+    A scenario may either multiply the base cost (``feeMultiplier``,
+    ``spreadMultiplier``, ``slippageMultiplier``) or set it outright
+    (``feeBps``, ``spreadBps``, ``slippageBps``). Absolute values are used
+    where the base assumption is often zero, so the scenario still means
+    something (a liquid US large cap typically quotes 1-10 bps of spread).
+    """
     return [
         {"name": "base", "description": "The costs configured for the experiment.", "feeMultiplier": 1.0, "spreadMultiplier": 1.0, "slippageMultiplier": 1.0, "participationRate": None, "partialFillBars": 1},
-        {"name": "double_fees", "description": "Commission doubled (e.g. a cheaper broker tier is wrong).", "feeMultiplier": 2.0, "spreadMultiplier": 1.0, "slippageMultiplier": 1.0, "participationRate": None, "partialFillBars": 1},
-        {"name": "wide_spread", "description": "Quoted spread tripled.", "feeMultiplier": 1.0, "spreadMultiplier": 3.0, "slippageMultiplier": 1.0, "participationRate": None, "partialFillBars": 1},
+        {"name": "double_fees", "description": "Commission doubled (a cheaper broker tier is wrong).", "feeMultiplier": 2.0, "spreadMultiplier": 1.0, "slippageMultiplier": 1.0, "participationRate": None, "partialFillBars": 1},
+        {"name": "wide_spread", "description": "Quoted spread of 10 bps (tripled from a typical retail base of 3 bps).", "spreadBps": 10.0, "feeMultiplier": 1.0, "slippageMultiplier": 1.0, "participationRate": None, "partialFillBars": 1},
         {"name": "high_slippage", "description": "Slippage quintupled (market impact / thin book).", "feeMultiplier": 1.0, "spreadMultiplier": 1.0, "slippageMultiplier": 5.0, "participationRate": None, "partialFillBars": 1},
         {"name": "illiquid", "description": "Only 5% of each bar's volume may be traded; orders fill over three bars.", "feeMultiplier": 1.0, "spreadMultiplier": 1.0, "slippageMultiplier": 1.0, "participationRate": 0.05, "partialFillBars": 3},
-        {"name": "institutional_worst_case", "description": "Fees doubled, spread tripled, slippage quintupled and a 5% volume cap with partial fills.", "feeMultiplier": 2.0, "spreadMultiplier": 3.0, "slippageMultiplier": 5.0, "participationRate": 0.05, "partialFillBars": 3},
+        {"name": "institutional_worst_case", "description": "Fees doubled, a 25 bps spread, quintupled slippage and a 5% volume cap with partial fills.", "feeMultiplier": 2.0, "spreadBps": 25.0, "slippageMultiplier": 5.0, "participationRate": 0.05, "partialFillBars": 3},
     ]
 
 
 def apply_scenario(costs: CostModel, scenario):
     """Return the cost model of one scenario."""
     return CostModel(
-        fee_bps=costs.fee_bps * scenario.get("feeMultiplier", 1.0),
-        spread_bps=costs.spread_bps * scenario.get("spreadMultiplier", 1.0),
-        slippage_bps=costs.slippage_bps * scenario.get("slippageMultiplier", 1.0),
+        fee_bps=scenario.get("feeBps", costs.fee_bps * scenario.get("feeMultiplier", 1.0)),
+        spread_bps=scenario.get("spreadBps", costs.spread_bps * scenario.get("spreadMultiplier", 1.0)),
+        slippage_bps=scenario.get("slippageBps", costs.slippage_bps * scenario.get("slippageMultiplier", 1.0)),
         participation_rate=scenario.get("participationRate", costs.participation_rate),
         partial_fill_bars=int(scenario.get("partialFillBars", costs.partial_fill_bars)),
     )

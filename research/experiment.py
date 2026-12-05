@@ -19,12 +19,13 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import platform
 from datetime import datetime, timezone
 
 from . import ENGINE_NAME, ENGINE_VERSION, EXECUTION_MODEL
-from .contracts import ExperimentRequest
+from .contracts import ANALYSES, ExperimentRequest
 from .metrics import sample_quality
 from .montecarlo import random_entry_null
 from .sensitivity import build_grid, build_heatmap, evaluate_grid, select_best, stability_summary
@@ -47,24 +48,27 @@ MAX_GRID_CELLS = 64
 #: Maximum number of walk-forward folds evaluated in one experiment.
 MAX_FOLDS = 40
 
-ANALYSES = (
-    "splits",
-    "walk_forward",
-    "sensitivity",
-    "monte_carlo",
-    "statistics",
-    "stress",
-    "null",
-    "benchmark",
-    "regimes",
-    "cross_period",
-    "cross_asset",
-)
-
 
 def canonical_json(payload):
     """Stable JSON representation used for hashing."""
     return json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str)
+
+
+def json_safe(value):
+    """Replace non-finite floats with ``None`` so the payload is valid JSON.
+
+    ``Infinity`` is not allowed by the JSON specification; a non-finite value
+    (for example the logit of a CSCV split where the in-sample winner was the
+    worst out-of-sample) is reported as ``null`` instead of breaking the
+    response.
+    """
+    if isinstance(value, dict):
+        return {key: json_safe(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [json_safe(item) for item in value]
+    if isinstance(value, float):
+        return value if math.isfinite(value) else None
+    return value
 
 
 def hash_payload(payload):
@@ -404,6 +408,12 @@ async def run_experiment(request: ExperimentRequest, service, store=None):
         "bars": strategy_result.bars,
     }
 
+    # The per-cell return series are only needed internally (CSCV); dropping
+    # them keeps the experiment record a reasonable size.
+    if grid_cells:
+        for cell in grid_cells:
+            cell.pop("series", None)
+
     if unknown:
         warnings.append(f"Unknown analyses were ignored: {', '.join(unknown)}.")
 
@@ -422,6 +432,7 @@ async def run_experiment(request: ExperimentRequest, service, store=None):
     ]
 
     normalized_request = request.normalized()
+    results = json_safe(results)
     result_hash = hash_payload(results)
     experiment_id = "exp_" + hash_payload(
         {
