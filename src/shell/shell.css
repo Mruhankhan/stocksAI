@@ -353,7 +353,16 @@ body.is-resizing * { cursor: col-resize !important; }
 .shell-ready .alert-inputs button { height: 30px; border-radius: 2px; }
 .shell-ready .alert-list { gap: 4px; margin-top: 8px; }
 .shell-ready .alert-row { padding-block: 6px; font-family: var(--font-mono); font-size: 9.5px; }
-.shell-ready .watchlist-expand { top: 214px; border-radius: 3px 0 0 3px; }
+.shell-ready .watchlist-expand {
+  top: 50%; right: 0; width: 30px; height: 46px;
+  transform: translateY(-50%);
+  border-radius: 3px 0 0 3px;
+  border-color: var(--color-rule-2);
+  background: var(--color-paper);
+  box-shadow: -8px 0 20px rgba(0, 0, 0, 0.32);
+}
+.shell-ready .watchlist-expand:hover { border-color: var(--color-accent); color: var(--color-accent); }
+.shell-ready .watchlist-expand:focus-visible { outline: 2px solid var(--color-focus); outline-offset: -2px; }
 
 .shell-ready .ai-panel { width: 360px; border-left: 1px solid var(--color-rule); background: var(--color-paper); box-shadow: -16px 0 40px rgba(0, 0, 0, 0.34); }
 .shell-ready .ai-panel { bottom: var(--shell-status-height); }
