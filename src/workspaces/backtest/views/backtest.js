@@ -34,6 +34,17 @@ export function headlineMetrics(analytics) {
   ];
 }
 
+/** Result statement: four lead figures, then the secondary figures as a ledger.
+ * Two structures for two levels of importance. */
+export function statement(analytics) {
+  const [total, net, cagr, sharpe, sortino, maxDd, ...rest] = headlineMetrics(analytics);
+  const lead = [total, cagr, sharpe, maxDd];
+  return `<div class="bt-statement">
+    <dl class="bt-lead">${lead.map(item => `<div${item.note ? ` title="${escapeHtml(item.note)}"` : ''}><dt>${escapeHtml(item.label)}</dt><dd class="${item.tone || ''}">${item.value}${item.note ? '<span class="bt-metric-flag" aria-label="Insufficient data">*</span>' : ''}</dd></div>`).join('')}</dl>
+    ${metricList([net, sortino, ...rest], 'bt-ledger-cols')}
+  </div>`;
+}
+
 export function mountBacktest(panel, app) {
   panel.innerHTML = `
   <div class="bt-results">
@@ -43,7 +54,7 @@ export function mountBacktest(panel, app) {
       <div id="bt-res-warnings"></div>
       <div class="bt-grid-2-1">
         <div class="bt-chart-card">
-          <header class="bt-section-head"><h2>Price and executed trades</h2><span class="bt-section-note">Triangles mark entries, squares exits; dashed lines are stop and target.</span></header>
+          <header class="bt-section-head"><h2>Price and executed trades</h2><span class="bt-section-note bt-legend"><span class="bt-key bt-key-entry"></span>Entry <span class="bt-key bt-key-exit"></span>Exit, coloured by outcome <span class="bt-key bt-key-level"></span>Stop and target</span></header>
           <div class="bt-data-window" id="bt-res-window"></div>
           <div class="bt-chart-holder bt-chart-main"><canvas id="bt-res-chart" tabindex="0" aria-label="Price chart with backtest trades"></canvas></div>
         </div>
@@ -92,7 +103,7 @@ export function mountBacktest(panel, app) {
     const head = `<tr>${headers.map(([key, label]) => `<th scope="col"><button type="button" data-sort="${key}" aria-sort="${sort.key === key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}">${label}${sort.key === key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr>`;
     $('#bt-res-trades', panel).innerHTML = section('Trade history', trades.length
       ? `<div class="bt-table-wrap"><table class="bt-table bt-trades"><thead>${head}</thead><tbody>${rows.join('')}</tbody></table></div>
-         <div class="bt-pager"><button class="bt-button" type="button" data-page="-1" ${page === 0 ? 'disabled' : ''}>Previous</button><span>Page ${page + 1} of ${pages} · ${trades.length} trades</span><button class="bt-button" type="button" data-page="1" ${page >= pages - 1 ? 'disabled' : ''}>Next</button></div>`
+         <div class="bt-pager"><button class="bt-button" type="button" data-page="-1" ${page === 0 ? 'disabled' : ''}>Previous</button><span>Page ${page + 1} of ${pages}, ${trades.length} trades</span><button class="bt-button" type="button" data-page="1" ${page >= pages - 1 ? 'disabled' : ''}>Next</button></div>`
       : '<p class="bt-empty-inline">The rules produced no completed trades in this window. Try a longer range or looser conditions.</p>',
     { note: 'Select a row to locate it on the chart. MAE/MFE are the worst and best excursions while open.', actions: `<button class="bt-button" type="button" data-export="csv">Export CSV</button><button class="bt-button" type="button" data-export="json">Export run</button>` });
   }
@@ -127,7 +138,7 @@ export function mountBacktest(panel, app) {
     renderEmpty();
     const { result, analytics } = app.state;
     if (!result) return;
-    $('#bt-res-headline', panel).innerHTML = metricList(headlineMetrics(analytics), 'bt-headline');
+    $('#bt-res-headline', panel).innerHTML = statement(analytics);
     const warnings = [...result.warnings, ...Object.values(analytics.insufficient).filter(Boolean)];
     $('#bt-res-warnings', panel).innerHTML = warnings.length ? `<details class="bt-callout"><summary>${warnings.length} note${warnings.length === 1 ? '' : 's'} on this result</summary><ul>${warnings.map(item => `<li>${escapeHtml(item)}</li>`).join('')}</ul></details>` : '';
     const cache = new Map();
@@ -140,12 +151,12 @@ export function mountBacktest(panel, app) {
     if (result.window.tradeStart > 0) chart.goToTime(result.candles[result.window.tradeStart].time);
     const benchmark = result.benchmark.external || result.benchmark.sameAsset || [];
     equityChart.setData([
-      { label: 'Strategy', color: '#a78bfa', fill: true, points: result.equity.map(point => ({ time: point.time, value: point.equity })) },
-      { label: analytics.benchmark?.label || 'Benchmark', color: '#8a93a6', dashed: true, points: benchmark.filter(point => point.value !== null) },
+      { label: 'Strategy', color: '#9C8CF2', fill: true, points: result.equity.map(point => ({ time: point.time, value: point.equity })) },
+      { label: analytics.benchmark?.label || 'Benchmark', color: '#6F9BD2', dashed: true, points: benchmark.filter(point => point.value !== null) },
     ], { currency: true });
     ddChart.setData([
-      { label: 'Strategy', color: '#e05d6b', points: analytics.drawdown.map(point => ({ time: point.time, value: point.value })) },
-      ...(analytics.benchmarkDrawdown.length ? [{ label: analytics.benchmark?.label || 'Benchmark', color: '#8a93a6', dashed: true, points: analytics.benchmarkDrawdown }] : []),
+      { label: 'Strategy', color: '#E2584F', points: analytics.drawdown.map(point => ({ time: point.time, value: point.value })) },
+      ...(analytics.benchmarkDrawdown.length ? [{ label: analytics.benchmark?.label || 'Benchmark', color: '#6F9BD2', dashed: true, points: analytics.benchmarkDrawdown }] : []),
     ]);
     page = 0;
     renderTrades();
@@ -195,7 +206,7 @@ export function mountBacktest(panel, app) {
       const values = run.equity.map(point => point.value);
       const min = Math.min(...values); const max = Math.max(...values);
       const d = values.map((value, index) => `${index ? 'L' : 'M'}${(index / Math.max(1, values.length - 1) * 240).toFixed(1)},${(46 - (value - min) / Math.max(1e-9, max - min) * 42).toFixed(1)}`).join('');
-      return `<svg viewBox="0 0 240 48" class="bt-spark" role="img" aria-label="Equity curve"><path d="${d}" fill="none" stroke="#a78bfa" stroke-width="1.5"/></svg>`;
+      return `<svg viewBox="0 0 240 48" class="bt-spark" role="img" aria-label="Equity curve"><path d="${d}" fill="none" stroke="#9C8CF2" stroke-width="1.5"/></svg>`;
     };
     return `<div class="bt-compare"><table class="bt-table"><thead><tr><th scope="col">Metric</th><th scope="col">${escapeHtml(a.runId)}</th><th scope="col">${escapeHtml(b.runId)}</th></tr></thead><tbody>
       <tr><th scope="row">Equity</th><td>${spark(a)}</td><td>${spark(b)}</td></tr>

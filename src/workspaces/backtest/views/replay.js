@@ -18,6 +18,7 @@ export function mountReplay(panel, app) {
   <div class="bt-replay">
     <div id="rp-setup"></div>
     <div id="rp-live" hidden>
+      <p class="bt-mode" data-mode="replay" role="note"><b>Historical replay</b><span>Past candles, revealed one at a time. Candles after the cursor stay hidden. Orders are simulated here and never sent to a broker.</span></p>
       <div class="bt-replay-bar" role="toolbar" aria-label="Replay controls">
         <button class="bt-icon-button" type="button" data-act="restart" title="Restart from the start date" aria-label="Restart">${icon('refresh', 16)}</button>
         <button class="bt-icon-button" type="button" data-act="back" title="Step back (only over candles without orders)" aria-label="Step back">${icon('chevronLeft', 16)}</button>
@@ -84,7 +85,7 @@ export function mountReplay(panel, app) {
         <label class="bt-check"><input type="checkbox" id="rp-shorts" checked> Allow short selling</label>
         <button class="bt-button bt-primary" type="submit">${icon('replay', 14)} Start replay</button>
       </form>
-      <p class="bt-note">${escapeHtml(app.state.strategy.symbol)} · ${escapeHtml(app.state.strategy.interval)} · ${list.length.toLocaleString()} candles from ${escapeHtml(data.meta.provider)}. Candles after the start date stay hidden until you step to them. Orders placed on a candle fill from the next candle (market orders at its open), with ${app.state.strategy.costs.slippageBps} bps slippage and ${app.state.strategy.costs.spreadBps} bps spread from the active strategy's costs.</p>`);
+      <p class="bt-note">${escapeHtml(app.state.strategy.symbol)} ${escapeHtml(app.state.strategy.interval)}: ${list.length.toLocaleString()} candles from ${escapeHtml(data.meta.provider)}. Candles after the start date stay hidden until you step to them. Orders placed on a candle fill from the next candle (market orders at its open), with ${app.state.strategy.costs.slippageBps} bps slippage and ${app.state.strategy.costs.spreadBps} bps spread from the active strategy's costs.</p>`);
   }
 
   function renderSaved() {
@@ -118,17 +119,17 @@ export function mountReplay(panel, app) {
     chart.trades = chartTrades(snapshot);
     const position = snapshot.position;
     chart.levels = [
-      ...(position ? [{ price: position.avgPrice, color: '#a78bfa', label: 'Avg' }] : []),
-      ...(position?.stopLoss ? [{ price: position.stopLoss, color: '#e05d6b', label: 'SL' }] : []),
-      ...(position?.takeProfit ? [{ price: position.takeProfit, color: '#38c08a', label: 'TP' }] : []),
-      ...snapshot.orders.filter(order => order.status === 'working').flatMap(order => [order.limitPrice && { price: order.limitPrice, color: '#d8a548', label: `#${order.id} limit` }, order.stopPrice && { price: order.stopPrice, color: '#d8a548', label: `#${order.id} stop` }].filter(Boolean)),
+      ...(position ? [{ price: position.avgPrice, color: '#9C8CF2', label: 'Avg' }] : []),
+      ...(position?.stopLoss ? [{ price: position.stopLoss, color: '#E2584F', label: 'SL' }] : []),
+      ...(position?.takeProfit ? [{ price: position.takeProfit, color: '#3DB27E', label: 'TP' }] : []),
+      ...snapshot.orders.filter(order => order.status === 'working').flatMap(order => [order.limitPrice && { price: order.limitPrice, color: '#D6A03F', label: `#${order.id} limit` }, order.stopPrice && { price: order.stopPrice, color: '#D6A03F', label: `#${order.id} stop` }].filter(Boolean)),
     ];
     if (follow) chart.followLive = true;
     chart.setDaily(!app.intraday());
     chart.setData(visible);
-    equityChart.setData([{ label: 'Equity', color: '#a78bfa', fill: true, points: session.equityCurve }], { currency: true });
+    equityChart.setData([{ label: 'Equity', color: '#9C8CF2', fill: true, points: session.equityCurve }], { currency: true });
     const intraday = app.intraday();
-    $('#rp-pos', panel).textContent = `Candle ${snapshot.cursor + 1} of ${snapshot.total} · ${dateOf(snapshot.time, intraday)}`;
+    $('#rp-pos', panel).textContent = `${dateOf(snapshot.time, intraday)}, candle ${snapshot.cursor + 1} of ${snapshot.total}`;
     $('[data-act="back"]', panel).disabled = !session.canStepBack();
     $('[data-act="step"]', panel).disabled = session.atEnd;
     $('[data-act="skip"]', panel).disabled = session.atEnd;
