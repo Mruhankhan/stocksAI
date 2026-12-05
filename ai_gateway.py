@@ -99,7 +99,15 @@ async def gateway_models(request):
     except HTTPException:
         raise
     except (ClientError, asyncio.TimeoutError):
-        raise HTTPException(status_code=503, detail="FreeLLMAPI is unavailable. Start the local gateway or use local technical analysis.")
+        # Graceful degradation: the terminal's local technical analysis keeps
+        # working without the gateway, so discovery returns an empty catalog
+        # (200) instead of a 503 that surfaces as a browser console error.
+        return JSONResponse({
+            **gateway_status(),
+            "reachable": False,
+            "models": [],
+            "detail": "FreeLLMAPI gateway is unreachable. Local technical analysis remains fully available.",
+        })
 
 
 def validate_analysis_input(payload):
