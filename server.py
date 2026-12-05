@@ -17,6 +17,7 @@ from ai_gateway import analyze_chart, gateway_models, gateway_status
 from providers.ais import AisCache, AisStreamClient, ais_status
 from providers.base import ProviderError, utc_now
 from providers.manager import ProviderManager
+from research.api import router as research_router
 
 
 ROOT = Path(__file__).resolve().parent
@@ -627,6 +628,10 @@ def create_app():
     app.state.store = {}
     app_state = app.state.store
     quote_hub = None
+
+    # Quantitative research & validation engine (backend only; see
+    # docs/RESEARCH_ENGINE.md for the JSON contract).
+    app.include_router(research_router)
 
     @app.on_event("startup")
     async def on_startup():
