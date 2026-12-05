@@ -17,7 +17,7 @@ export function mountPaper(panel, app) {
   let quoteError = null;
 
   panel.innerHTML = `<div class="bt-paper">
-    <div class="bt-paper-banner" role="note"><strong>Simulated account.</strong> Orders are never sent to a broker. Fills use delayed quotes with modelled slippage and spread; outside regular hours (09:30–16:00 New York, Mon–Fri; exchange holidays are not detected) orders wait for the session unless you allow otherwise.</div>
+    <p class="bt-mode" data-mode="paper" role="note"><b>Paper trading</b><span>Simulated account on delayed quotes. Orders are never sent to a broker. Fills include modelled slippage and spread. Outside regular hours (09:30 to 16:00 New York, Monday to Friday; holidays are not detected) orders wait for the session unless you allow otherwise.</span></p>
     <div id="pp-summary"></div>
     <div class="bt-grid-2-1">
       <div class="bt-stack">
@@ -65,7 +65,7 @@ export function mountPaper(panel, app) {
     ], 'bt-headline');
     const quotes = Object.values(account.quotes);
     $('#pp-feed', panel).textContent = quoteError ? `Quotes unavailable: ${quoteError}` : quotes.length ? `Marked with ${[...new Set(quotes.map(quote => `${quote.freshness} ${quote.provider || ''}`.trim()))].join(', ')} quotes` : 'No quotes yet';
-    equityChart.setData([{ label: 'Equity', color: '#a78bfa', fill: true, points: account.history.map(point => ({ time: point.time, value: point.equity })) }], { currency: true });
+    equityChart.setData([{ label: 'Equity', color: '#9C8CF2', fill: true, points: account.history.map(point => ({ time: point.time, value: point.equity })) }], { currency: true });
     $('#pp-outside', panel).checked = account.settings.allowOutsideHours;
 
     const positions = Object.entries(account.book.positions);
@@ -74,7 +74,7 @@ export function mountPaper(panel, app) {
       const last = quote?.price ?? position.lastPrice ?? position.avgPrice;
       const pnl = unrealized(account.book, symbol, last);
       return `<tr><td><b>${escapeHtml(symbol)}</b></td><td class="${position.qty > 0 ? 'positive' : 'negative'}">${position.qty > 0 ? 'Long' : 'Short'}</td><td class="num">${+Math.abs(position.qty).toFixed(4)}</td>
-        <td class="num">${price(position.avgPrice)}</td><td class="num" title="${quote ? `${escapeHtml(quote.freshness)} · ${formatDateTime(quote.time)}` : 'No quote yet'}">${price(last)}</td>
+        <td class="num">${price(position.avgPrice)}</td><td class="num" title="${quote ? `${escapeHtml(quote.freshness)} quote, ${formatDateTime(quote.time)}` : 'No quote yet'}">${price(last)}</td>
         <td class="num">${money(position.qty * last, 2)}</td><td class="num ${toneOf(pnl)}">${money(pnl, 2)} <span class="bt-note">${pct(pnl / Math.abs(position.qty * position.avgPrice))}</span></td>
         <td class="num">${position.stopLoss ? price(position.stopLoss) : '—'} / ${position.takeProfit ? price(position.takeProfit) : '—'}</td>
         <td><button class="bt-link" type="button" data-close="${escapeHtml(symbol)}">Close</button></td></tr>`;
