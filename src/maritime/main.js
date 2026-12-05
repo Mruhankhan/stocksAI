@@ -255,10 +255,10 @@ function renderAisStatus(status, positionsBody) {
   const capabilities = status.capabilities || {};
   const rows = [
     ['Live positions', capabilities.livePositions ? 'available' : 'unavailable'],
-    ['Position history', capabilities.positionHistory || 'unavailable'],
-    ['Vessel identity', capabilities.vesselStaticData ? 'available' : 'unavailable'],
-    ['Port activity', capabilities.portActivity || 'unavailable'],
-    ['Historical tracks', capabilities.historicalTracks ? 'available' : 'unavailable (no AIS archive connected)'],
+    ['Vessel identity (static)', capabilities.staticData || capabilities.vesselStaticData ? 'available' : 'unavailable'],
+    ['Position history', capabilities.history || capabilities.positionHistory ? 'session cache' : 'unavailable'],
+    ['Port activity', capabilities.livePositions ? 'derived from live positions' : 'unavailable'],
+    ['Historical tracks', 'unavailable (no AIS archive connected)'],
   ];
   $('#ais-capabilities').innerHTML = rows.map(([label, value]) => {
     const unavailable = String(value).toLowerCase().includes('unavailable');

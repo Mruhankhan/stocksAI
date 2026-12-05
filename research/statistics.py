@@ -16,13 +16,16 @@ Contents
 
 Formulas (documented so results can be audited)
 ------------------------------------------------
-PSR(SR*) = Phi( ((SR - SR*) * T - 1) * sqrt(T - 1)
+PSR(SR0) = Phi( (SR - SR0) * sqrt(T)
                 / sqrt(1 - gamma3*SR + (gamma4 - 1)/4 * SR^2) )
 
-where SR is the *per observation* (not annualised) Sharpe ratio, T the number
-of observations, gamma3 the sample skewness and gamma4 the non-excess
-kurtosis. The ``-1`` term is Lo's correction for the bias of the sample
-Sharpe estimator.
+where SR is the *per observation* (not annualised) Sharpe ratio, SR0 the
+reference Sharpe, T the number of observations, gamma3 the sample skewness
+and gamma4 the non-excess kurtosis. The denominator is the standard
+non-normality correction of the sampling variance of the Sharpe estimator
+(Johnson, 1978), which is the form used by Bailey & Lopez de Prado for the
+Deflated Sharpe Ratio. The identity PSR(SR) = 0.5 for SR = SR0 holds, which
+is the sanity check this implementation is unit-tested against.
 
 E[max SR] = sqrt(Var[SR_n]) * [ (1 - g) * Phi^-1(1 - 1/N)
                                  + g * Phi^-1(1 - 1/(N*e)) ]
@@ -249,13 +252,18 @@ def permutation_test(
 
 
 def probabilistic_sharpe_ratio(sharpe, benchmark_sharpe, n_observations, skewness, kurtosis):
-    """PSR of the observed Sharpe against a reference Sharpe (per observation)."""
+    """PSR of the observed Sharpe against a reference Sharpe (per observation).
+
+    ``sharpe`` and ``benchmark_sharpe`` are *per observation* (not annualised)
+    Sharpe ratios and ``n_observations`` is the number of observations used to
+    estimate them.
+    """
     if n_observations < 2:
         raise ValueError("At least two observations are required.")
-    numerator = (sharpe - benchmark_sharpe) * n_observations - 1
+    numerator = (sharpe - benchmark_sharpe) * math.sqrt(n_observations)
     denominator_squared = 1 - skewness * sharpe + ((kurtosis - 1) / 4) * sharpe ** 2
     denominator = math.sqrt(max(1e-12, denominator_squared))
-    return normal_cdf(numerator * math.sqrt(n_observations - 1) / denominator)
+    return normal_cdf(numerator / denominator)
 
 
 def expected_max_sharpe(n_trials, sharpe_std_dev, gamma=EULER_MASCHERONI):
@@ -325,8 +333,8 @@ def deflated_sharpe_ratio(
         "skewness": skewness,
         "kurtosis": kurtosis,
         "formula": (
-            "PSR(SR*) = Phi((((SR-SR*)*T-1)*sqrt(T-1)) / "
-            "sqrt(1 - g3*SR + (g4-1)/4*SR^2)); DSR = PSR(E[max SR])"
+            "PSR(SR0) = Phi(((SR-SR0)*sqrt(T)) / sqrt(1 - g3*SR + (g4-1)/4*SR^2)); "
+            "DSR = PSR(E[max SR])"
         ),
         "reason": None,
     }

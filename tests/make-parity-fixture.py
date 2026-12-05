@@ -1,6 +1,5 @@
 """Temporary generator for the shared parity fixture (hand-built edge cases)."""
 import json
-import subprocess
 import sys
 from pathlib import Path
 
@@ -80,12 +79,53 @@ fixture = {
 }
 path = Path(__file__).parent / "fixtures" / "ema_parity.json"
 path.parent.mkdir(parents=True, exist_ok=True)
+
+# The golden values are produced by the python research engine and asserted by
+# the node test as well (tests/research-parity.test.js), so the browser engine
+# and the research engine can never drift apart silently.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from research.strategy import CostModel, StrategyParams, run_ema_crossover  # noqa: E402
+
+result = run_ema_crossover(
+    candles,
+    StrategyParams(
+        fast=params["fast"],
+        slow=params["slow"],
+        stop_loss=params["stopLoss"],
+        take_profit=params["takeProfit"],
+        position_size=params["positionSize"],
+        initial_capital=params["initialCapital"],
+        annualization=params["annualization"],
+    ),
+    CostModel(fee_bps=params["feeBps"], slippage_bps=params["slippageBps"]),
+)
+fixture["expected"] = {
+    "trades": [
+        {
+            "entryIndex": trade["entryIndex"],
+            "exitIndex": trade["exitIndex"],
+            "entryPrice": trade["entryPrice"],
+            "exitPrice": trade["exitPrice"],
+            "netPnl": trade["netPnl"],
+            "return": trade["return"],
+            "exitReason": trade["exitReason"],
+        }
+        for trade in result.trades
+    ],
+    "equity": [point["value"] for point in result.equity],
+    "metrics": {
+        "finalCapital": result.metrics["finalCapital"],
+        "totalReturn": result.metrics["totalReturn"],
+        "sharpe": result.metrics["sharpe"],
+        "sortino": result.metrics["sortino"],
+        "maxDrawdown": result.metrics["maxDrawdown"],
+        "totalTrades": result.metrics["totalTrades"],
+        "winRate": result.metrics["winRate"],
+        "profitFactor": result.metrics["profitFactor"],
+        "volatility": result.metrics["volatility"],
+        "exposure": result.metrics["exposure"],
+    },
+}
 path.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
 print("wrote", path, len(candles), "candles")
-
-subprocess.run([sys.executable, str(Path(__file__).parent / "probe-parity.py"), str(Path(__file__).parent / "py-parity.json")], check=True)
-subprocess.run(["node", str(Path(__file__).parent / "probe-parity.mjs"), str(Path(__file__).parent / "js-parity.json")], check=True)
-subprocess.run(
-    [sys.executable, str(Path(__file__).parent / "compare-parity.py"), str(Path(__file__).parent / "js-parity.json"), str(Path(__file__).parent / "py-parity.json")],
-    check=True,
-)
+print("exit paths:", sorted({trade["exitReason"] for trade in result.trades}))

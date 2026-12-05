@@ -13,10 +13,24 @@ from datetime import datetime, timezone
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
-from .experiment import ANALYSES
 from .sensitivity import SUPPORTED_STATISTICS
 
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9.\-]{1,15}$")
+
+#: Every analysis the engine can run. The list is part of the public contract.
+ANALYSES = (
+    "splits",
+    "walk_forward",
+    "sensitivity",
+    "monte_carlo",
+    "statistics",
+    "stress",
+    "null",
+    "benchmark",
+    "regimes",
+    "cross_period",
+    "cross_asset",
+)
 
 
 def parse_iso(value):
