@@ -17,8 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from providers.base import ProviderError  # noqa: E402
-from providers.manager import ProviderManager  # noqa: E402
+from backend.providers.base import ProviderError  # noqa: E402
+from backend.providers.manager import ProviderManager  # noqa: E402
 
 results = []
 
@@ -55,9 +55,9 @@ async def market():
 
 
 async def research():
-    from research.contracts import ExperimentRequest
-    from research.data import HistoricalDataService
-    from research.experiment import run_experiment
+    from backend.research.contracts import ExperimentRequest
+    from backend.research.data import HistoricalDataService
+    from backend.research.experiment import run_experiment
     request = {"symbols": ["SPY"], "start": "2015-01-01", "end": "2024-12-31", "seed": 7,
                "analyses": ["splits", "walk_forward", "statistics", "null", "stress", "benchmark"],
                "monteCarlo": {"iterations": 200, "nullIterations": 100}, "grid": {"fastValues": [5, 9], "slowValues": [21, 50]}}

@@ -1,4 +1,4 @@
-// Rebuilds src/maritime/land.js from the Natural Earth 110m land GeoJSON
+// Rebuilds src/features/maritime/land.js from the Natural Earth 110m land GeoJSON
 // (public domain). Quantizes to 0.1 degrees and drops tiny islands so the
 // reference map stays small. Usage: node scripts/build-land-data.mjs [src.geojson]
 import fs from 'node:fs';
@@ -27,5 +27,5 @@ const banner = [
   '// Regenerate with: node scripts/build-land-data.mjs',
   'export const LAND_RINGS = ',
 ];
-fs.writeFileSync('src/maritime/land.js', `${banner.join('\n')}${JSON.stringify(kept)};\n`);
+fs.writeFileSync('src/features/maritime/land.js', `${banner.join('\n')}${JSON.stringify(kept)};\n`);
 console.log(`rings kept ${kept.length} of ${rings.length}`);

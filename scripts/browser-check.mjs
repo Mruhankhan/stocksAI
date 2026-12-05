@@ -4,7 +4,7 @@
 import puppeteer from 'puppeteer-core';
 import { mkdirSync } from 'node:fs';
 
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const CHROME = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const BASE = process.env.QA_BASE || 'http://127.0.0.1:4173';
 const OUT = 'captures/phase2-qa';
 mkdirSync(OUT, { recursive: true });
