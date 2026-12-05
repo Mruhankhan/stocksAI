@@ -12,7 +12,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "excludeFiles": "{node_modules/**,dist/**,captures/**,tests/**,LEFT/**,src/**,styles/**,.agents/**,.claude/**}"
+      "excludeFiles": "{node_modules/**,dist/**,captures/**,tests/**,src/**,docs/**,scripts/**,.agents/**,.claude/**}"
     }
   }
 }

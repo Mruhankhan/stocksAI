@@ -8,7 +8,7 @@ export default defineConfig({
         target: process.env.STOCKSAI_API_URL || 'http://127.0.0.1:4185',
         changeOrigin: true,
       },
-      // Live quote WebSocket (server.py QuoteHub). Without this entry the
+      // Live quote WebSocket (backend/server.py QuoteHub). Without this entry the
       // terminal's feed can never connect under `npm run dev`.
       '/ws': {
         target: (process.env.STOCKSAI_API_URL || 'http://127.0.0.1:4185').replace(/^http/, 'ws'),
