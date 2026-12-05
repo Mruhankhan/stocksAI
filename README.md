@@ -42,6 +42,7 @@ The Python server serves `dist/` when a build exists. Open `http://localhost:417
 
 - Lazy-loaded Three.js cinematic scene with reduced-motion and WebGL fallbacks.
 - Quantitative backtesting engine (`src/backtesting/engine.js`): EMA-crossover signals evaluated at candle close with next-open execution, intrabar protective stop-loss and take-profit fills (conservative stop-before-target ordering, no same-candle re-entry), fees, slippage, position sizing, an equity ledger, and verified metrics (CAGR, Sharpe, Sortino, drawdown, VaR/CVaR, profit factor, expectancy, losing streaks).
+- Backtesting terminal (`/backtest.html`, opened by the terminal's Backtest button): rule-based strategy builder, historical explorer, backtests on real adjusted history with explicit execution assumptions, candle-by-candle replay trading, analytics, risk, optimisation with out-of-sample validation and walk-forward, and a simulated paper account. See `docs/BACKTEST_TERMINAL.md`.
 - Interactive Market Lab with clearly labeled illustrative data and optional provider data.
 - Six timeframes: 1m, 5m, 10m, 15m, 30m, and 1H.
 - High-DPI candlesticks, volume, crosshair, cursor-centered zoom, panning, and keyboard chart controls.
@@ -70,6 +71,7 @@ npm run test:py          # Python unit tests (hermetic, no network)
 npm run build
 npm run smoke:live       # live checks against real providers (needs network + running backend)
 node tests/e2e/app.e2e.mjs   # browser E2E (needs backend + `npm run dev`; set PLAYWRIGHT_CHROMIUM if needed)
+node tests/e2e/backtest.e2e.mjs   # backtesting terminal: 20 browser scenarios + accounting checks
 ```
 
 The JavaScript tests cover candle aggregation, EMA/VWAP calculations, reproducible illustrative data, technical snapshots, and the backtesting engine: deterministic entries and exits at the next open, intrabar stop-loss/take-profit fills (including gaps, same-candle protective exits, and stop-before-target ordering), fee and slippage accounting, position sizing, equity identities, end-of-data liquidation, input validation, wrapper compatibility with the homepage contracts, and hand-computed performance metrics. Python tests cover the market-data providers and failover chain, symbol normalisation, timestamp alignment, freshness labels, the quantitative research engine (`docs/RESEARCH_ENGINE.md`), structured AI responses, credential-safe status, and input validation. Browser verification uses the local Puppeteer development dependency and an installed Chrome browser.
