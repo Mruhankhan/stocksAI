@@ -104,10 +104,10 @@ function shellRailMarkup(active) {
         <span class="shell-rail-label">Shortcuts</span>
         <kbd class="shell-kbd">?</kbd>
       </button>
-      <button class="shell-rail-item" type="button" data-tour-help data-tip="Help Center and tutorials" aria-label="Help Center and tutorials" aria-expanded="false">
+      ${active === 'terminal' ? `<button class="shell-rail-item" type="button" data-tour-help data-tip="Tutorials" aria-label="Tutorials" aria-expanded="false">
         <span class="shell-rail-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.6 2.6 0 1 1 4.4 1.9c-1.2 1-1.9 1.6-1.9 3.1"/><path d="M12 16.8h.01" stroke-linecap="round" stroke-width="2.5"/></svg></span>
-        <span class="shell-rail-label">Help &amp; tutorials</span>
-      </button>
+        <span class="shell-rail-label">Tutorials</span>
+      </button>` : ''}
       <button class="shell-rail-item shell-rail-toggle" id="shell-rail-toggle" type="button" aria-label="Expand navigation" aria-expanded="false">
         <span class="shell-rail-icon" id="shell-rail-toggle-icon">${icon('chevronRight', 18)}</span>
         <span class="shell-rail-label">Expand rail</span>

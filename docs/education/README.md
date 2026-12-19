@@ -1,6 +1,6 @@
 # StocksAI workspace education
 
-Open **Help & tutorials** beside Command and Shortcuts in the terminal and backtesting rail. On small screens use the visible Help button. The other workspaces provide Help directly on the page. Choose a workflow or open **All other tutorials**.
+Open **Tutorials** beside Command and Shortcuts in the Terminal rail. On small screens use the visible Tutorials button. Choose a workflow or open **All other tutorials**. Other workspaces and the homepage have no Tutorials entry point or onboarding prompt. A lesson started in the Terminal can guide you to its workspace.
 
 ## Content and coverage
 
