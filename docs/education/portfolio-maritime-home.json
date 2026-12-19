@@ -1,0 +1,245 @@
+[
+  {
+    "id": "portfolio-basics",
+    "name": "Portfolio research",
+    "routes": [
+      "portfolio"
+    ],
+    "steps": [
+      {
+        "target": "#alloc-symbol",
+        "title": "Choose a holding",
+        "what": "The ticker field identifies an asset to include.",
+        "why": "A portfolio report needs actual price histories for its holdings.",
+        "how": "Enter a ticker and a weight, then select Add.",
+        "look": "The new row appears in Allocation."
+      },
+      {
+        "target": "#alloc-weight",
+        "title": "Set relative weight",
+        "what": "The weight sets the holding’s share relative to the others.",
+        "why": "A larger weight gives an asset more influence.",
+        "how": "Enter 25 to request a weight of 25 before normalization.",
+        "look": "Weights are normalized when the report runs."
+      },
+      {
+        "target": "#allocation-table",
+        "title": "Edit the allocation",
+        "what": "The table lists holdings, weights and data status.",
+        "why": "You can compare exposures before calculating results.",
+        "how": "Change a weight in its row or use the remove control.",
+        "look": "Keep at least two holdings for comparison."
+      },
+      {
+        "target": "#portfolio-capital",
+        "title": "Set starting capital",
+        "what": "Capital sets the starting value of the equity curve.",
+        "why": "It translates percentage results into monetary values.",
+        "how": "Enter an amount such as 10000.",
+        "look": "The final value is shown in Risk metrics."
+      },
+      {
+        "target": "#portfolio-benchmark",
+        "title": "Choose a benchmark",
+        "what": "The benchmark ticker provides a reference return series.",
+        "why": "It helps distinguish broad market movement from portfolio performance.",
+        "how": "Enter a ticker such as SPY.",
+        "look": "Benchmark statistics require overlapping data."
+      },
+      {
+        "target": "#portfolio-range",
+        "title": "Select history",
+        "what": "History controls the daily observation window.",
+        "why": "Different market periods can produce different estimates.",
+        "how": "Choose one, two or three years.",
+        "look": "Check the number of daily closes in the report."
+      },
+      {
+        "target": "#portfolio-run",
+        "title": "Build the report",
+        "what": "Build report fetches available daily candles and calculates the analysis.",
+        "why": "Aligned observations make comparisons meaningful.",
+        "how": "Select Build report and wait for the status to update.",
+        "look": "Unavailable symbols are labeled and may be excluded."
+      },
+      {
+        "target": "#equity-chart",
+        "title": "Compare equity",
+        "what": "The chart plots portfolio value against the benchmark when available.",
+        "why": "A return alone hides the path taken to reach it.",
+        "how": "Read the curves across the selected window.",
+        "look": "For $10,000 rising to $11,000, total return is 10%."
+      },
+      {
+        "target": "#drawdown-chart",
+        "title": "Read drawdown",
+        "what": "Drawdown measures the fall from a previous equity peak.",
+        "why": "Losses from a peak reveal the depth of a setback.",
+        "how": "Find the deepest trough in the drawdown chart.",
+        "look": "A fall from $12,000 to $9,000 is a 25% drawdown."
+      },
+      {
+        "target": "#risk-metrics",
+        "title": "Read volatility and Sharpe",
+        "what": "Annualized volatility measures variability. Sharpe relates excess return to variability.",
+        "why": "Higher returns can come with greater uncertainty.",
+        "how": "Compare volatility and Sharpe with the sample size and caveats.",
+        "look": "A Sharpe of 1 means one unit of excess return per unit of volatility under the calculation assumptions."
+      },
+      {
+        "target": "#risk-metrics",
+        "title": "Read tail risk",
+        "what": "Daily VaR is a historical loss threshold at the selected confidence level. CVaR averages losses in the tail.",
+        "why": "These estimates help describe severe days without setting a loss limit.",
+        "how": "Read the 95% VaR and CVaR together.",
+        "look": "A daily VaR of 2% suggests roughly 5% of historical observations were worse than that threshold."
+      },
+      {
+        "target": "#positions-table",
+        "title": "Inspect position contribution",
+        "what": "The position table shows returns, volatility, Sharpe, drawdown, VaR, contribution and risk share.",
+        "why": "A small holding can account for a large share of portfolio risk.",
+        "how": "Compare each holding’s weight with its contribution and risk share.",
+        "look": "A 20% weight with 40% risk share indicates disproportionate modeled risk."
+      },
+      {
+        "target": "#correlation-holder",
+        "title": "Compare correlation",
+        "what": "The matrix shows how daily returns move together.",
+        "why": "Lower correlation can support diversification.",
+        "how": "Compare off-diagonal entries for pairs of assets.",
+        "look": "A value near 1 indicates similar movement; near 0 indicates little linear association."
+      },
+      {
+        "target": "#diversification-metrics",
+        "title": "Evaluate diversification",
+        "what": "Effective positions, HHI, average correlation and diversification ratio summarize concentration and co-movement.",
+        "why": "A long holdings list can still be concentrated.",
+        "how": "Compare these metrics after editing weights and rebuilding.",
+        "look": "Two equal weights give HHI 0.5 and effective positions 2."
+      },
+      {
+        "target": "#benchmark-metrics",
+        "title": "Read benchmark sensitivity",
+        "what": "Beta measures sensitivity to benchmark returns; alpha estimates benchmark-adjusted return. Tracking error measures variability of active returns.",
+        "why": "These measures help distinguish market exposure from relative performance.",
+        "how": "Compare beta, annualized alpha, correlation and tracking error.",
+        "look": "Beta 1.2 implies approximately 1.2% portfolio movement per 1% benchmark movement in the fitted relationship."
+      }
+    ]
+  },
+  {
+    "id": "maritime-basics",
+    "name": "Maritime research",
+    "routes": [
+      "maritime"
+    ],
+    "steps": [
+      {
+        "target": "#ais-state",
+        "title": "Check AIS availability",
+        "what": "The status reports whether live AIS is configured.",
+        "why": "The map’s interpretation depends on its data source.",
+        "how": "Read the provider status and capability panel.",
+        "look": "Without a configured provider, live traffic remains unavailable."
+      },
+      {
+        "target": "#demo-toggle",
+        "title": "Preview simulated traffic",
+        "what": "Demo fleet displays synthetic vessels for layout exploration.",
+        "why": "It lets you learn map controls without live AIS access.",
+        "how": "Toggle Demo fleet on if you want to inspect the example.",
+        "look": "The map displays a simulated-data banner."
+      },
+      {
+        "target": "#world-map",
+        "title": "Inspect a vessel",
+        "what": "The map plots available positions and major ports.",
+        "why": "Geographic context helps locate traffic.",
+        "how": "Click a visible vessel marker to open its detail card.",
+        "look": "The chart is a reference view and is not for navigation."
+      },
+      {
+        "target": "#port-activity",
+        "title": "Read port activity",
+        "what": "The table counts real AIS positions within 60 nautical miles of ports.",
+        "why": "Counts describe observed activity around a port.",
+        "how": "Review the table when real positions are available.",
+        "look": "Demo vessels do not establish real port traffic."
+      },
+      {
+        "target": "#market-intel",
+        "title": "Review market quotes",
+        "what": "This panel groups delayed maritime-related market quotes.",
+        "why": "Quotes provide market context for maritime research.",
+        "how": "Inspect the listed symbols and quote status.",
+        "look": "Availability depends on the market-data provider."
+      }
+    ]
+  },
+  {
+    "id": "home-research",
+    "name": "Explore the research introduction",
+    "routes": [
+      "home"
+    ],
+    "steps": [
+      {
+        "target": ".site-header",
+        "title": "Navigate the introduction",
+        "what": "The header links to the market, strategies, backtesting and research sections.",
+        "why": "Chapter links help you find the relevant explanation.",
+        "how": "Select a section link or open the menu on a small screen.",
+        "look": "Enter Terminal opens the live research workspace."
+      },
+      {
+        "target": "#strategy",
+        "title": "Explore strategy logic",
+        "what": "This example describes a long-only EMA crossover.",
+        "why": "A clear rule makes a hypothesis testable.",
+        "how": "Select Run illustrative backtest to move to the demonstration.",
+        "look": "The example uses deterministic illustrative data."
+      },
+      {
+        "target": "#backtest",
+        "title": "Play the demonstration",
+        "what": "Playback reveals the example candles and equity over time.",
+        "why": "Watching the sequence connects trades to the equity curve.",
+        "how": "Use Play demonstration or Pause to inspect the sequence.",
+        "look": "The metrics summarize the illustrative example."
+      },
+      {
+        "target": "#risk",
+        "title": "Inspect example risk",
+        "what": "This section summarizes drawdown, volatility, historical tail risk and exposure.",
+        "why": "Returns alone do not describe potential losses.",
+        "how": "Read the risk figures and the sample caveat.",
+        "look": "Historical tail estimates are not loss limits."
+      },
+      {
+        "target": "#optimization",
+        "title": "Understand validation",
+        "what": "The illustration explains training, walk-forward and out-of-sample testing.",
+        "why": "A parameter peak can reflect overfitting.",
+        "how": "Read the three validation stages.",
+        "look": "The landscape is illustrative."
+      },
+      {
+        "target": "#workbench",
+        "title": "Change example parameters",
+        "what": "The workbench runs a deterministic EMA crossover example.",
+        "why": "Changing settings helps you explore sensitivity.",
+        "how": "Adjust the fast and slow EMA, capital or costs, then select Run illustrative backtest.",
+        "look": "Fast EMA must be shorter than slow EMA."
+      },
+      {
+        "target": ".workbench-results",
+        "title": "Review the example results",
+        "what": "The result panel shows the equity curve and summary metrics.",
+        "why": "The summary helps identify tradeoffs in the example.",
+        "how": "Compare results after changing one setting.",
+        "look": "Use the terminal link for actual market data."
+      }
+    ]
+  }
+]

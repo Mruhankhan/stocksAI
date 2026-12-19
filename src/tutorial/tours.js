@@ -1,59 +1,42 @@
-const step = (target, title, description, extra = {}) => ({ target, title, description, ...extra });
-export const tours = [
-  { id: 'navigation', name: 'Workspace navigation', routes: ['terminal'], steps: [
-    step('#shell-rail', 'Workspace rail', 'Move between Terminal, Portfolio, Maritime and Research home. Expand the rail to see labels.'),
-    step('[data-shell-command]', 'Command palette', 'Find workspace actions and destinations with Ctrl or Command + K.'),
-    step('[data-shell-help]', 'Keyboard shortcuts', 'Open the shortcut reference for navigation and chart controls.') ] },
-  { id: 'home-research', name: 'Research home', routes: ['home'], steps: [
-    step('#workbench-title', 'Research workbench', 'The home page introduces research with an illustrative EMA crossover example.'),
-    step('[data-tour="home-research-form"]', 'Adjust the example', 'Change the example parameters and run the illustrative backtest.', { event: 'submit' }) ] },
-  { id: 'beginner', name: 'StocksAI essentials', routes: ['terminal'], steps: [
-    step('#shell-rail', 'Explore workspaces', 'Use the navigation rail to move between the terminal, portfolio and maritime research.'),
-    step('#search-form', 'Find a symbol', 'Search for a ticker to load its market chart.', { event: 'submit' }),
-    step('#chart-stage', 'Read the chart', 'Inspect price action and use the chart controls to explore the loaded candles.'),
-    step('#watchlist-add-form', 'Build a watchlist', 'Add a ticker to keep it close at hand.', { event: 'submit' }),
-    step('#alloc-symbol', 'Portfolio research', 'Start a portfolio by entering an asset, then set its weight and build a report.', { route: 'portfolio' }) ] },
-  { id: 'advanced', name: 'Quantitative research', routes: ['backtest'], steps: [
-    step('#bt-tabs', 'Research workspaces', 'Move between strategy design, simulation, risk and optimization.'),
-    step('#bt-symbol-form', 'Choose a market', 'Set the symbol for your research.', { event: 'submit' }),
-    step('#bt-run', 'Run a simulation', 'Run the strategy against available historical candles.') ] },
-  { id: 'terminal', name: 'Terminal tour', routes: ['terminal'], steps: [
-    step('#search-form', 'Symbol search', 'Load a ticker into the terminal.', { event: 'submit' }),
-    step('#market-overview', 'Market overview', 'Review the current symbol and its market context.'),
-    step('#chart-stage', 'Price chart', 'Inspect candles and price movement for the selected interval.'),
-    step('#indicator-menu-toggle', 'Indicators', 'Open the indicator menu to choose technical studies.', { event: 'click' }) ] },
-  { id: 'charts', name: 'Charting and indicators', routes: ['terminal'], steps: [
-    step('.timeframe-tabs', 'Timeframes', 'Change the candle interval to inspect different horizons.'),
-    step('#indicator-menu-toggle', 'Technical studies', 'Open the menu to choose indicators.', { event: 'click' }),
-    step('#compare-form', 'Compare symbols', 'Compare another ticker with the current chart.') ] },
-  { id: 'technical', name: 'Technical analysis', routes: ['terminal'], steps: [
-    step('#indicator-menu-toggle', 'Technical studies', 'Open Indicators to see the studies available for the chart.', { event: 'click' }),
-    step('#ema9-toggle', 'Short-term trend', 'Toggle EMA 9 to compare short-term price movement with the other studies.', { event: 'change' }),
-    step('#levels-toggle', 'Support and resistance', 'Use the Levels checkbox to show calculated support and resistance on the chart.') ] },
-  { id: 'watchlist', name: 'Watchlists and alerts', routes: ['terminal'], steps: [
-    step('#watchlist-add-form', 'Add a symbol', 'Enter a ticker and submit to add it to your watchlist.', { event: 'submit' }),
-    step('#alert-form', 'Set an alert', 'Choose a condition and price to save a local alert.', { event: 'submit' }) ] },
-  ...[
-    ['strategy','Strategy builder','#bt-rules-title','Define rules','Combine conditions to describe entries and exits.'],
-    ['explorer','Strategy explorer','#ex-inspect-form','Inspect history','Choose a date to inspect historical candles.'],
-    ['backtest','Backtest results','#bt-run','Run a backtest','Run the configured strategy on historical data.'],
-    ['replay','Historical replay','#panel-replay','Replay history','Choose a start point to advance through historical candles once data is loaded.'],
-    ['analytics','Performance analytics','#panel-analytics','Review performance','Analytics uses the results of a completed backtest.'],
-    ['risk','Risk management','#panel-risk','Review risk','Inspect exposure and drawdown after a run.'],
-    ['optimize','Optimization','#op-form','Optimize parameters','Compare parameter combinations using historical data.'],
-    ['paper','Paper trading','#pp-ticket','Practice orders','Use the simulated order ticket to practice without a broker.']
-  ].map(([tab,name,target,title,description]) => ({ id: `research-${tab}`, name, routes: ['backtest'], tab, steps: [
-    step(`#tab-${tab}`, name, `Select ${name} to open this research workspace.`, { openTab: tab }),
-    step(target, title, description),
-    ...(tab === 'strategy' ? [step('[data-add="longEntry"]', 'Add a condition', 'Add a long-entry condition, then edit its operands and comparison.', { event: 'click' })] : []),
-    ...(tab === 'optimize' ? [step('#op-go', 'Run optimization', 'Run the parameter search when historical data is available.')] : []) ] })),
-  { id: 'portfolio', name: 'Portfolio research', routes: ['portfolio'], steps: [
-    step('#alloc-symbol', 'Choose an asset', 'Enter a ticker for the allocation.'),
-    step('#alloc-weight', 'Set a weight', 'Change the weight to adjust the asset allocation.', { event: 'change' }),
-    step('#portfolio-run', 'Build a report', 'Calculate portfolio performance using available historical data.'),
-    step('#risk-heading', 'Review risk', 'Inspect risk measures after building a report.') ] },
-  { id: 'maritime', name: 'Maritime research', routes: ['maritime'], steps: [
-    step('#demo-toggle', 'Explore demo data', 'Toggle simulated vessel data when live AIS is unavailable.'),
-    step('#world-map', 'Inspect vessel positions', 'Select a vessel on the map to inspect its details.'),
-    step('#map-note', 'Map reference', 'The map is an equirectangular reference chart. Select a vessel when positions are available to inspect its details.') ] }
-];
+import terminal from '../../docs/education/terminal.json';
+import research from '../../docs/education/backtesting.json';
+import workspaces from '../../docs/education/portfolio-maritime-home.json';
+import { expandResearch } from './research-details.js';
+import { expandWorkspaces } from './workspace-details.js';
+import { expandTerminal } from './terminal-details.js';
+
+const lesson = (target, title, what, why, how, look, extra = {}) => ({ target, title, what, why, how, look, ...extra });
+const navigation = {
+  id: 'navigation', name: 'Find your way around', routes: ['terminal'], steps: [
+    lesson('#shell-rail', 'Workspace navigation', 'The rail links the Terminal, Backtesting, Portfolio, Maritime and Research home.', 'Each workspace answers a different research question.', 'Use the rail links to change workspace. Select Expand rail to show names and keyboard hints, or Collapse rail to reduce its width. On a small screen, open the navigation drawer.', 'The current workspace has an active marker. The tools below the workspace links depend on the current page.'),
+    lesson('[data-shell-command]', 'Search the command palette', 'Command opens a searchable list of symbols, workspaces and available actions.', 'It saves time when you know the action or ticker but not its location.', 'Select Command or press Ctrl/Command + K. Type a ticker or action. Use the arrow keys to move through results and Enter to run the highlighted result, or select it with the pointer. Escape closes the palette.', 'Results change as you type. A workspace result navigates there, while a supported tool result opens its panel.'),
+    lesson('[data-shell-help]', 'Keyboard shortcuts', 'Shortcuts lists keyboard commands for the current workspace.', 'Keyboard navigation can speed up repeated tasks.', 'Open Shortcuts or press ?. Use G then T, B, P, M or H to navigate where supported.', 'The shortcut reference shows the available keys.'),
+    lesson('[data-tour-help]', 'Return to Help', 'Help & tutorials opens the workspace learning menu.', 'You can revisit a specific workflow whenever you need it.', 'Select Help & tutorials beside Shortcuts, then choose a lesson. Expand All tutorials for other workspaces.', 'The menu lists relevant lessons and any saved progress.')
+  ]
+};
+const all = [...expandTerminal(terminal), ...expandResearch(research), ...expandWorkspaces(workspaces), navigation];
+const pick = (id, index, route) => {
+  const tour = all.find(t => t.id === id);
+  return tour?.steps[index] ? { ...tour.steps[index], route, tab: tour.tab } : null;
+};
+const beginner = {
+  id: 'beginner', name: 'StocksAI essentials', routes: ['terminal'], steps: [
+    navigation.steps[0],
+    pick('terminal', 1, 'terminal'),
+    pick('charts', 0, 'terminal'),
+    pick('watchlist', 0, 'terminal'),
+    lesson('#backtest-toggle', 'From a chart to a strategy test', 'Backtest opens the research workspace with the current symbol.', 'A historical test lets you examine a rule before considering a trade.', 'Select Backtest when you are ready to configure a strategy. You can also use Help to open the Strategy lesson.', 'The Backtesting workspace contains Strategy, Explorer, Backtest and the other research tabs.'),
+    lesson('#alloc-symbol', 'Portfolio research', 'Portfolio combines several holdings using relative weights.', 'A portfolio report shows how holdings move together.', 'Enter a ticker and weight, select Add, then choose Build report after reviewing the allocation.', 'The report needs available daily history. Its risk and correlation panels update after a successful run.', { route: 'portfolio' })
+  ].filter(Boolean)
+};
+const advanced = {
+  id: 'advanced', name: 'Quantitative research path', routes: ['backtest'], steps: [
+    pick('research-strategy', 0, 'backtest'),
+    pick('research-strategy', 1, 'backtest'),
+    pick('research-strategy', 2, 'backtest'),
+    lesson('#bt-run', 'Test the active rules', 'Run backtest evaluates the current strategy on historical candles.', 'A test reveals the trade sequence implied by your rules and assumptions.', 'Review the market, costs and sizing, then select Run backtest. Open Backtest to inspect the result.', 'Check the run status and data coverage before interpreting performance.', { tab: 'strategy' }),
+    lesson('#tab-risk', 'Review risk before optimizing', 'Risk shows losses from peak equity and the exposure taken during a test.', 'A high return can hide a deep drawdown.', 'Open Risk after a successful backtest, then compare the underwater curve and exposure.', 'The risk panel needs a completed run. Continue to Optimize for validation.', { tab: 'strategy' }),
+    lesson('#tab-optimize', 'Validate parameter choices', 'Optimize compares parameter combinations and can test them on unseen windows.', 'A winning historical combination can be overfit.', 'Open Optimize and choose a bounded range. Reserve a test share or use walk-forward.', 'Compare unseen results before applying a candidate.', { tab: 'strategy' })
+  ].filter(Boolean)
+};
+export const tours = [...all, beginner, advanced];
