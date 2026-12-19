@@ -230,10 +230,10 @@ function openMenu(button) {
   if (menu) { closePanels(); button.focus(); return; }
   closePanels();
   menu = document.createElement('section'); menu.className = 'tour-menu';
-  menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Help and tutorials');
+  menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Tutorials');
   const local = tours.filter(t => t.routes.includes(route));
   const row = t => `<div class="tour-menu-row"><button data-start="${escape(t.id)}">${escape(t.name)}<small>${t.steps.length} lessons</small></button>${Number.isInteger(progress.positions[t.id]) ? `<button data-resume="${escape(t.id)}">Resume</button>` : ''}</div>`;
-  menu.innerHTML = `<header><strong>Help &amp; tutorials</strong><button data-close aria-label="Close Help">×</button></header>
+  menu.innerHTML = `<header><strong>Tutorials</strong><button data-close aria-label="Close Tutorials">×</button></header>
     <p>Choose a workflow to learn in the application.</p>
     <h3>This workspace</h3>${local.map(row).join('') || '<p>No workspace-specific lessons.</p>'}
     <details><summary>All other tutorials</summary>${tours.filter(t => !local.includes(t)).map(row).join('')}</details>`;
@@ -265,18 +265,12 @@ function showWelcome() {
   welcome.querySelector('button').focus();
 }
 function mount() {
-  let button = $('[data-tour-help]');
-  if (!button) {
-    button = document.createElement('button'); button.type = 'button';
-    button.dataset.tourHelp = ''; button.className = 'tour-help tour-help-floating';
-    button.textContent = '? Help & tutorials'; button.setAttribute('aria-label', 'Help and tutorials');
-    document.body.append(button);
-  }
-  button.onclick = () => openMenu(button);
-  if ($('#shell-rail')) {
+  const button = route === 'terminal' ? $('[data-tour-help]') : null;
+  if (button) button.onclick = () => openMenu(button);
+  if (button && $('#shell-rail')) {
     const mobile = document.createElement('button'); mobile.type = 'button';
     mobile.className = 'tour-help tour-help-mobile'; mobile.dataset.tourHelpMobile = '';
-    mobile.textContent = '? Help'; mobile.setAttribute('aria-label', 'Help and tutorials');
+    mobile.textContent = 'Tutorials'; mobile.setAttribute('aria-label', 'Tutorials');
     mobile.onclick = () => openMenu(mobile); document.body.append(mobile);
   }
   document.addEventListener('keydown', event => {
@@ -300,7 +294,7 @@ function mount() {
   });
   if (active?.id && find(active.id) && destination(find(active.id), active.index) === route) start(active.id, active.index);
   else if (active) setActive(null);
-  else if (!progress.onboarded) showWelcome();
+  else if (route === 'terminal' && !progress.onboarded) showWelcome();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
 else mount();

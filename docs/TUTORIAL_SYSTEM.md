@@ -1,6 +1,6 @@
 # StocksAI tutorials
 
-Open **Help & tutorials** next to Command and Shortcuts, or use the visible Help button on a small screen. Select a workspace lesson or expand **All tutorials**. You can return to a saved lesson from the same menu.
+Open **Tutorials** next to Command and Shortcuts in the Terminal, or use the Tutorials button on a small screen. Select a workspace lesson or expand **All other tutorials**. You can return to a saved lesson from the same menu. The homepage and other workspaces have no Tutorials entry point or onboarding prompt.
 
 The [workspace education guide](education/README.md) contains the coverage map, content specifications, research references and browser review reports. The [target inventory](education/target-inventory.md) maps the taught controls to their spotlight selectors.
 
