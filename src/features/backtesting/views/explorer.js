@@ -38,7 +38,7 @@ export function mountExplorer(panel, app) {
     </div>
     <div class="bt-explorer-side">
       <div id="ex-coverage"></div>
-      ${section('What happened on a date', `<form class="bt-inline-form" id="ex-inspect-form"><input type="date" id="ex-inspect-date" required aria-label="Date to inspect"><button class="bt-button" type="submit">Inspect</button></form><div id="ex-inspect"></div>`)}
+      ${section('What happened on a date', `<form class="bt-inline-form" id="ex-inspect-form" data-tour="ex-inspect-form"><input type="date" id="ex-inspect-date" required aria-label="Date to inspect"><button class="bt-button" type="submit">Inspect</button></form><div id="ex-inspect"></div>`)}
     </div>
   </div>`;
 

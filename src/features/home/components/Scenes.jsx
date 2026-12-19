@@ -1,7 +1,7 @@
 import React from 'react';
 
-export function SceneHeading({ number, eyebrow, title, children, align = 'left' }) {
-  return <div className={`scene-heading scene-align-${align}`}><span className="scene-number">{number}</span><div><span className="scene-eyebrow">{eyebrow}</span><h2>{title}</h2>{children && <p>{children}</p>}</div></div>;
+export function SceneHeading({ number, eyebrow, title, children, align = 'left', id }) {
+  return <div className={`scene-heading scene-align-${align}`}><span className="scene-number">{number}</span><div><span className="scene-eyebrow">{eyebrow}</span><h2 id={id}>{title}</h2>{children && <p>{children}</p>}</div></div>;
 }
 
 export function Brand() {

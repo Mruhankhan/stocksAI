@@ -21,7 +21,7 @@ export function renderBacktestTerminal() {
   <div class="terminal-app bt-app">
     <header class="app-bar bt-header">
       <a class="brand bt-brand" href="/" aria-label="StocksAI home">${brandMark()}</a>
-      <form class="bt-symbol-form" id="bt-symbol-form" autocomplete="off" role="search">
+      <form class="bt-symbol-form" id="bt-symbol-form" data-tour="bt-symbol-form" autocomplete="off" role="search">
         <label class="visually-hidden" for="bt-symbol">Ticker</label>
         ${icon('search', 13)}
         <input id="bt-symbol" list="bt-symbol-options" spellcheck="false" maxlength="12" placeholder="Symbol">
@@ -44,12 +44,12 @@ export function renderBacktestTerminal() {
       <div class="bt-header-actions">
         <span class="bt-run-status" id="bt-run-status" data-state="idle" role="status">Not run</span>
         <button class="bt-button" id="bt-save" type="button" title="Save strategy">${icon('check', 14)}<span>Save</span></button>
-        <button class="bt-button bt-primary" id="bt-run" type="button" title="Run backtest (Ctrl+Enter)">${icon('play', 13)}<span>Run backtest</span></button>
+        <button class="bt-button bt-primary" id="bt-run" data-tour="bt-run" type="button" title="Run backtest (Ctrl+Enter)">${icon('play', 13)}<span>Run backtest</span></button>
         <button class="bt-button" id="bt-open-paper" type="button" title="Open the paper account">${icon('portfolio', 14)}<span>Paper</span></button>
       </div>
     </header>
 
-    <nav class="bt-tabs" id="bt-tabs" role="tablist" aria-label="Backtesting workspaces">
+    <nav class="bt-tabs" id="bt-tabs" data-tour="bt-tabs" role="tablist" aria-label="Backtesting workspaces">
       ${TABS.map((tab, index) => `<button role="tab" type="button" id="tab-${tab.key}" data-tab="${tab.key}" aria-controls="panel-${tab.key}" aria-selected="${index === 0}" aria-keyshortcuts="Alt+${index + 1}" tabindex="${index === 0 ? 0 : -1}" title="${tab.hint} (Alt+${index + 1})"><kbd aria-hidden="true">${index + 1}</kbd>${tab.label}</button>`).join('')}
     </nav>
 
