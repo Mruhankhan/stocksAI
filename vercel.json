@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "npm run build",
+  "outputDirectory": "dist",
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "/api/index" },
+    { "source": "/terminal", "destination": "/terminal.html" },
+    { "source": "/backtest", "destination": "/backtest.html" },
+    { "source": "/portfolio", "destination": "/portfolio.html" },
+    { "source": "/maritime", "destination": "/maritime.html" }
+  ],
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{node_modules/**,dist/**,captures/**,tests/**,src/**,docs/**,scripts/**,.agents/**,.claude/**}"
+    }
+  }
+}
