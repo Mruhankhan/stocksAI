@@ -145,8 +145,8 @@ async function buildReport() {
   }
   const candlesBySymbol = Object.fromEntries(loaded.map(symbol => [symbol, state.candles.get(symbol)]));
   const weights = Object.fromEntries(state.allocations.filter(item => state.candles.has(item.symbol)).map(item => [item.symbol, item.weight]));
-  const benchmarkLoaded = state.candles.has(benchmark) && !candlesBySymbol[benchmark];
-  if (benchmarkLoaded) {
+  const benchmarkLoaded = state.candles.has(benchmark);
+  if (benchmarkLoaded && !candlesBySymbol[benchmark]) {
     candlesBySymbol[benchmark] = state.candles.get(benchmark);
     weights[benchmark] = 0; // aligned for comparison, excluded from allocation
   }

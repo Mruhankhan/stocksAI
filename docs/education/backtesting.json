@@ -1,0 +1,594 @@
+[
+  {
+    "id": "research-strategy",
+    "name": "Strategy builder",
+    "routes": [
+      "backtest"
+    ],
+    "tab": "strategy",
+    "steps": [
+      {
+        "target": "[data-path=\"name\"]",
+        "title": "Name the experiment",
+        "what": "The strategy name identifies this setup in the library.",
+        "why": "Descriptive names help distinguish experiments.",
+        "how": "Enter a name such as EMA trend daily.",
+        "look": "The name appears on the editable strategy and saved entry."
+      },
+      {
+        "target": "#bt-preset",
+        "title": "Choose a starting point",
+        "what": "Presets populate rules and assumptions.",
+        "why": "A preset gives you a reproducible baseline.",
+        "how": "Select EMA cross + RSI filter, then inspect the rules.",
+        "look": "The builder updates with indicator conditions."
+      },
+      {
+        "target": "[data-path=\"symbol\"]",
+        "title": "Choose the market",
+        "what": "The symbol identifies the instrument used for candles.",
+        "why": "Different instruments can produce different signals.",
+        "how": "Enter AAPL or another supported ticker and commit the field.",
+        "look": "The header and loaded data context update."
+      },
+      {
+        "target": "[data-path=\"interval\"]",
+        "title": "Set the timeframe",
+        "what": "The interval determines the duration of each candle.",
+        "why": "An EMA period counts bars, so 21 daily bars differ from 21 hourly bars.",
+        "how": "Choose Daily for a first experiment.",
+        "look": "Intraday coverage is limited by the data provider."
+      },
+      {
+        "target": "[data-path=\"start\"]",
+        "title": "Set the test window",
+        "what": "Start and end dates define the trading period.",
+        "why": "A longer period can include more market regimes.",
+        "how": "Choose a start and an end in available history. Leave end empty for the latest bar.",
+        "look": "Earlier bars may be loaded for indicator warmup."
+      },
+      {
+        "target": "#bt-rules-title",
+        "title": "Read the entry rules",
+        "what": "Entry conditions compare operands at a closed candle.",
+        "why": "A rule explains precisely when a signal occurs.",
+        "how": "Read the first long entry row from left to right. Change its indicator or comparison if desired.",
+        "look": "The operand parameters appear beside each indicator."
+      },
+      {
+        "target": "[data-add=\"longEntry\"]",
+        "title": "Add a condition",
+        "what": "Add condition extends the active long-entry group.",
+        "why": "An extra filter can reduce signals.",
+        "how": "Add a condition, choose operands and a comparison, then use All or Any to combine them.",
+        "look": "All requires every condition; Any requires one. Remove a row with its × button."
+      },
+      {
+        "target": "[data-rule=\"longExit\"]",
+        "title": "Define exits",
+        "what": "An exit group signals when to close a long position.",
+        "why": "Entry and exit rules jointly determine trade outcomes.",
+        "how": "Inspect exit conditions or add one. Stops and targets can also close positions.",
+        "look": "The group explains when no signal exit is configured."
+      },
+      {
+        "target": "[data-path=\"sizing.mode\"]",
+        "title": "Choose position sizing",
+        "what": "Sizing supports risk percentage, equity percentage or fixed notional.",
+        "why": "Position size changes the capital exposed to each signal.",
+        "how": "Choose a sizing mode and enter its value in the adjacent field.",
+        "look": "Risk-based sizing needs a stop distance."
+      },
+      {
+        "target": "[data-path=\"risk.stopLossPct\"]",
+        "title": "Set a protective stop",
+        "what": "A stop-loss percentage sets a downside exit level.",
+        "why": "A stop changes both loss behavior and risk-based size.",
+        "how": "Try 2% as an illustrative setting. Zero disables the stop. Inspect target and trailing stop fields too.",
+        "look": "A trailing stop follows the best completed candle."
+      },
+      {
+        "target": "[data-path=\"costs.slippageBps\"]",
+        "title": "Model execution costs",
+        "what": "Slippage, spread and commissions affect simulated fills.",
+        "why": "Ignoring costs can inflate results.",
+        "how": "Inspect the cost fields and adjust slippage in basis points. Review the fill timing selector.",
+        "look": "Signal-close fills carry an optimistic warning; next-open fills use the next bar."
+      },
+      {
+        "target": "#bt-run",
+        "title": "Run and inspect",
+        "what": "Run backtest evaluates the current configuration on historical candles.",
+        "why": "Validation and execution reveal whether the setup can be evaluated.",
+        "how": "Select Run backtest after resolving validation errors.",
+        "look": "The status updates; successful runs open results."
+      },
+      {
+        "target": "#bt-lib-save",
+        "title": "Save for later",
+        "what": "The library saves a strategy configuration in this browser.",
+        "why": "Saved setups support repeatable comparisons.",
+        "how": "Select Save in the library or Save copy to keep a separate version.",
+        "look": "A saved row shows the name, symbol and interval."
+      }
+    ]
+  },
+  {
+    "id": "research-explorer",
+    "name": "Strategy explorer",
+    "routes": [
+      "backtest"
+    ],
+    "tab": "explorer",
+    "steps": [
+      {
+        "target": "[data-range=\"1M\"]",
+        "title": "Choose a range",
+        "what": "Range controls set the visible window.",
+        "why": "A shorter view makes individual candles easier to inspect.",
+        "how": "Select 1M, then compare with 1Y or All.",
+        "look": "The visible chart window changes within loaded coverage."
+      },
+      {
+        "target": "#ex-chart",
+        "title": "Inspect candles",
+        "what": "The research chart displays historical OHLC candles.",
+        "why": "Candle values help explain a price move.",
+        "how": "Move the pointer over a candle after history loads.",
+        "look": "The data window reports the candle under the pointer."
+      },
+      {
+        "target": "[data-tool=\"trend\"]",
+        "title": "Draw a trend line",
+        "what": "Drawing tools annotate the chart.",
+        "why": "Annotations help compare swing points.",
+        "how": "Select the trend tool and click two points on the chart. Use clear drawings to remove annotations.",
+        "look": "A line connects the selected points."
+      },
+      {
+        "target": "[data-study]",
+        "title": "Toggle studies",
+        "what": "Study checkboxes add chart overlays.",
+        "why": "Overlays place indicators beside price.",
+        "how": "Toggle an available study and compare the chart.",
+        "look": "The checked state controls the corresponding overlay."
+      },
+      {
+        "target": "#ex-osc",
+        "title": "Choose momentum",
+        "what": "The oscillator selector offers RSI, MACD or none.",
+        "why": "Momentum can add context to a price move.",
+        "how": "Select RSI or MACD.",
+        "look": "The lower study panel changes when candles are available."
+      },
+      {
+        "target": "#ex-inspect-form",
+        "title": "Inspect a date",
+        "what": "Date inspection summarizes a selected historical date.",
+        "why": "It connects chart observations to a specific session.",
+        "how": "Enter a date within coverage and select Inspect.",
+        "look": "The inspector shows data or a coverage message."
+      }
+    ]
+  },
+  {
+    "id": "research-backtest",
+    "name": "Backtest results",
+    "routes": [
+      "backtest"
+    ],
+    "tab": "backtest",
+    "steps": [
+      {
+        "target": "#bt-run",
+        "title": "Run the current strategy",
+        "what": "Run evaluates the active setup against loaded history.",
+        "why": "A simulation shows the consequences of the rules.",
+        "how": "Check the symbol and interval, then select Run backtest.",
+        "look": "The status indicates loading, errors or current results."
+      },
+      {
+        "target": "#bt-res-headline",
+        "title": "Read the headline",
+        "what": "The result headline summarizes the completed simulation.",
+        "why": "Return and drawdown together give a first view of outcomes.",
+        "how": "Compare strategy results with the benchmark and read warnings.",
+        "look": "Warnings flag assumptions or issues worth investigating."
+      },
+      {
+        "target": "#bt-res-chart",
+        "title": "Inspect simulated fills",
+        "what": "The price chart marks entries, exits and stop/target levels.",
+        "why": "Markers reveal where the execution model traded.",
+        "how": "Move over a marker or select a trade row below.",
+        "look": "The chart locates the corresponding trade."
+      },
+      {
+        "target": "#bt-res-equity",
+        "title": "Compare equity",
+        "what": "The equity chart compares strategy value with the benchmark.",
+        "why": "Relative performance depends on the comparison period.",
+        "how": "Inspect the curves across the same dates.",
+        "look": "The lines represent equity paths, including modeled costs."
+      },
+      {
+        "target": "#bt-res-dd",
+        "title": "Inspect drawdown",
+        "what": "Drawdown measures decline from the previous equity peak.",
+        "why": "A return can conceal a difficult loss period.",
+        "how": "Find the deepest decline and compare its timing with the equity chart.",
+        "look": "The curve returns to zero when equity reaches a new peak."
+      },
+      {
+        "target": "#bt-res-trades",
+        "title": "Review trades",
+        "what": "The trade table contains individual completed trades.",
+        "why": "Sorting reveals outliers and execution patterns.",
+        "how": "Sort a column, select a row, or export CSV when available.",
+        "look": "The selected row links to the price chart."
+      },
+      {
+        "target": "#bt-res-history",
+        "title": "Compare saved runs",
+        "what": "Experiment history stores recent results locally.",
+        "why": "Comparing runs helps track changes to assumptions.",
+        "how": "Select saved runs to compare or load a setup.",
+        "look": "History is kept in this browser and has a retention limit."
+      }
+    ]
+  },
+  {
+    "id": "research-replay",
+    "name": "Historical replay",
+    "routes": [
+      "backtest"
+    ],
+    "tab": "replay",
+    "steps": [
+      {
+        "target": "#rp-setup",
+        "title": "Prepare replay",
+        "what": "Replay requires loaded candles and a start date.",
+        "why": "The cursor hides future candles for practice.",
+        "how": "Choose a start date, starting cash and whether shorts are allowed, then select Start replay.",
+        "look": "The session starts at the chosen point when data is available."
+      },
+      {
+        "target": ".bt-replay-bar",
+        "title": "Control playback",
+        "what": "Playback can step, play, pause, restart or advance ten bars.",
+        "why": "Slower playback gives time to assess each decision.",
+        "how": "Select Next candle, then try Play and Pause. Adjust speed or pause on fills.",
+        "look": "The cursor and revealed bars advance together."
+      },
+      {
+        "target": "#rp-jump",
+        "title": "Jump forward",
+        "what": "Jump forward moves the replay cursor to a later date.",
+        "why": "It helps reach a later session without stepping every bar.",
+        "how": "Enter a later date and select Go.",
+        "look": "Only revealed history is shown."
+      },
+      {
+        "target": "#rp-chart",
+        "title": "Read the revealed chart",
+        "what": "The chart excludes candles beyond the cursor.",
+        "why": "This reduces hindsight during practice.",
+        "how": "Inspect the current candle and advance one bar.",
+        "look": "The chart reveals the next candle after stepping."
+      },
+      {
+        "target": "#rp-ticket",
+        "title": "Place a practice order",
+        "what": "Replay simulates orders from the next candle using the strategy cost assumptions.",
+        "why": "Delayed execution lets you study the difference between a signal and a fill.",
+        "how": "Choose Buy or Sell/short, quantity and order type. Supply limit or stop prices if needed, then place the order.",
+        "look": "Market orders fill at the next open with modeled spread and slippage."
+      },
+      {
+        "target": "#rp-bracket",
+        "title": "Manage a position",
+        "what": "A bracket sets stop-loss and take-profit levels on an open position.",
+        "why": "Protective levels define exit conditions during practice.",
+        "how": "If a position exists, enter levels and select Update bracket.",
+        "look": "The position reflects the updated levels; Close position exits the simulation position."
+      },
+      {
+        "target": "#rp-orders",
+        "title": "Review order status",
+        "what": "The replay order list records simulated instructions.",
+        "why": "Status distinguishes pending orders from fills.",
+        "how": "Inspect the orders after advancing a candle.",
+        "look": "Orders remain within the replay session."
+      },
+      {
+        "target": "#rp-journal",
+        "title": "Read the journal",
+        "what": "The journal records replay activity.",
+        "why": "A record helps review decisions afterward.",
+        "how": "Compare order and fill entries with the candle sequence.",
+        "look": "The journal reflects actions taken in the session."
+      },
+      {
+        "target": "[data-act=\"save\"]",
+        "title": "Save and resume",
+        "what": "Save session stores replay state for later resumption.",
+        "why": "You can continue practice after leaving the workspace.",
+        "how": "Save the session, end replay, then use Resume in saved sessions.",
+        "look": "Orders and position are restored; candles are reloaded from the provider."
+      }
+    ]
+  },
+  {
+    "id": "research-analytics",
+    "name": "Performance analytics",
+    "routes": [
+      "backtest"
+    ],
+    "tab": "analytics",
+    "steps": [
+      {
+        "target": "#an-metrics",
+        "title": "Read returns",
+        "what": "Returns include initial capital, final equity, net profit, total return and annualized measures.",
+        "why": "CAGR compounds growth over the observed span.",
+        "how": "Run a backtest and compare total return with benchmark and excess return.",
+        "look": "Short spans can make annualized measures unstable."
+      },
+      {
+        "target": "#an-metrics",
+        "title": "Compare risk-adjusted results",
+        "what": "Sharpe relates excess return to volatility; Sortino focuses on downside variation; Calmar relates return to drawdown.",
+        "why": "These ratios put performance in the context of risk.",
+        "how": "Inspect volatility, Sharpe, Sortino and Calmar together.",
+        "look": "Insufficient observations may be flagged."
+      },
+      {
+        "target": "#an-metrics",
+        "title": "Read benchmark sensitivity",
+        "what": "Beta estimates sensitivity to the benchmark; alpha and information ratio describe relative performance.",
+        "why": "Benchmark choice changes the interpretation.",
+        "how": "Review beta, annualized alpha and information ratio when a benchmark is available.",
+        "look": "Missing benchmark data can leave values unavailable."
+      },
+      {
+        "target": "#an-metrics",
+        "title": "Assess trade quality",
+        "what": "Win rate, profit factor, expectancy and payoff describe completed trades.",
+        "why": "A high win rate can coexist with large losses.",
+        "how": "Compare average win and loss, best and worst trade, and trade count.",
+        "look": "The metrics reflect completed trades in the run."
+      },
+      {
+        "target": "#an-metrics",
+        "title": "Inspect trading intensity",
+        "what": "Holding time, streaks, exposure, turnover and costs summarize trading activity.",
+        "why": "Frequent trading can raise costs and losses can cluster.",
+        "how": "Review average holding, consecutive wins/losses, exposure and costs paid.",
+        "look": "Annual turnover is qualified when the history is short."
+      },
+      {
+        "target": "#an-monthly",
+        "title": "Inspect monthly returns",
+        "what": "The heatmap groups equity returns by New York calendar month.",
+        "why": "Monthly variation can reveal unstable periods.",
+        "how": "Compare months across years and inspect the annual total.",
+        "look": "First and last months can be partial."
+      },
+      {
+        "target": "#an-dist",
+        "title": "Inspect distributions",
+        "what": "Histograms summarize trade returns, daily returns, P&L and holding periods.",
+        "why": "Averages can hide skew and tail losses.",
+        "how": "Look for wide tails or a small number of unusually large outcomes.",
+        "look": "Empty samples are labeled."
+      },
+      {
+        "target": "#an-breakdown",
+        "title": "Compare breakdowns",
+        "what": "Side, entry weekday and exit reason break down outcomes.",
+        "why": "A breakdown can expose concentration in a particular trade type.",
+        "how": "Compare long and short results, weekday P&L and exit reasons.",
+        "look": "Small groups should be interpreted cautiously."
+      },
+      {
+        "target": "#an-roll-ret",
+        "title": "Review rolling measures",
+        "what": "Rolling charts track return, volatility and drawdown across windows.",
+        "why": "Changing values show how performance varies over time.",
+        "how": "Inspect the rolling Sharpe and win-rate views as well.",
+        "look": "Longer histories are needed for rolling statistics."
+      }
+    ]
+  },
+  {
+    "id": "research-risk",
+    "name": "Risk management",
+    "routes": [
+      "backtest"
+    ],
+    "tab": "risk",
+    "steps": [
+      {
+        "target": "#rk-top",
+        "title": "Read historical tail risk",
+        "what": "VaR estimates a loss threshold from observed daily returns; CVaR summarizes losses beyond it.",
+        "why": "Tail measures describe adverse historical outcomes.",
+        "how": "Compare 95% and 99% values and the daily observation count.",
+        "look": "These estimates depend on the sample and are not forecasts."
+      },
+      {
+        "target": "#rk-top",
+        "title": "Inspect drawdown risk",
+        "what": "Maximum drawdown and longest drawdown describe depth and duration.",
+        "why": "Recovery time matters alongside loss size.",
+        "how": "Review worst day, five-day and 21-day windows.",
+        "look": "Risk of ruin is a qualified estimate and may be unavailable."
+      },
+      {
+        "target": "#rk-under",
+        "title": "Read the underwater curve",
+        "what": "The curve shows distance below the running equity peak.",
+        "why": "It identifies prolonged periods below a prior high.",
+        "how": "Find the deepest trough, then inspect the drawdown episodes.",
+        "look": "Unrecovered episodes are labeled not yet."
+      },
+      {
+        "target": "#rk-exposure",
+        "title": "Review exposure",
+        "what": "Long and short exposure are measured relative to equity.",
+        "why": "Exposure explains how much capital was in the market.",
+        "how": "Compare the long and short series across dates.",
+        "look": "The chart shows exposure separately by side."
+      },
+      {
+        "target": "#rk-bottom",
+        "title": "Check concentration",
+        "what": "This strategy trades a single instrument.",
+        "why": "Single-name exposure limits diversification.",
+        "how": "Review peak gross exposure, time in market and correlations when available.",
+        "look": "Sector and factor exposure are unavailable without classifications."
+      }
+    ]
+  },
+  {
+    "id": "research-optimize",
+    "name": "Optimization",
+    "routes": [
+      "backtest"
+    ],
+    "tab": "optimize",
+    "steps": [
+      {
+        "target": "#op-config",
+        "title": "Select parameters",
+        "what": "The search can sweep up to three strategy parameters.",
+        "why": "A bounded search makes comparisons tractable.",
+        "how": "Select an indicator period or risk parameter and enter From, To and Step.",
+        "look": "The table reports the number of values and combinations."
+      },
+      {
+        "target": "#op-mode",
+        "title": "Choose a search method",
+        "what": "Grid evaluates combinations; random samples the search space.",
+        "why": "Random sampling can limit work for larger spaces.",
+        "how": "Choose Grid or Random and inspect the sample count if shown.",
+        "look": "Trial limits constrain the permitted search."
+      },
+      {
+        "target": "#op-objective",
+        "title": "Choose the ranking measure",
+        "what": "The objective determines how candidate results are ranked.",
+        "why": "A best return and a best risk-adjusted score can differ.",
+        "how": "Choose an objective and set the training share and minimum trades.",
+        "look": "Candidates with too few trades may be excluded."
+      },
+      {
+        "target": "#op-go",
+        "title": "Run the search",
+        "what": "The worker evaluates candidates using loaded history.",
+        "why": "A chronological split provides a separate test period.",
+        "how": "Select Run optimisation, or Cancel while it runs.",
+        "look": "Progress and results show the search state."
+      },
+      {
+        "target": "#op-results",
+        "title": "Compare validation results",
+        "what": "Results compare in-sample and out-of-sample scores.",
+        "why": "A sharp drop can indicate overfitting.",
+        "how": "Review diagnostics and heatmaps before applying any parameters.",
+        "look": "The verdict can flag likely overfit or insufficient trades."
+      },
+      {
+        "target": "#op-wf-go",
+        "title": "Run walk-forward validation",
+        "what": "Walk-forward evaluates successive training and test windows.",
+        "why": "Repeated out-of-sample checks reveal stability across periods.",
+        "how": "Set folds and rolling or anchored windows, then run walk-forward.",
+        "look": "The output compares training and test results."
+      },
+      {
+        "target": "#op-apply",
+        "title": "Apply a candidate",
+        "what": "Apply best parameters updates the active strategy.",
+        "why": "The chosen configuration can be reviewed and rerun.",
+        "how": "After a successful search, select Apply best parameters to strategy.",
+        "look": "Return to Strategy to inspect the changed values."
+      }
+    ]
+  },
+  {
+    "id": "research-paper",
+    "name": "Paper trading",
+    "routes": [
+      "backtest"
+    ],
+    "tab": "paper",
+    "steps": [
+      {
+        "target": "#pp-summary",
+        "title": "Read account balances",
+        "what": "The paper account reports equity, cash, buying power and realized/unrealized P&L.",
+        "why": "Balances show how simulated positions affect the account.",
+        "how": "Review equity and the session status before placing an order.",
+        "look": "No orders are sent to a broker."
+      },
+      {
+        "target": "#pp-equity",
+        "title": "Inspect equity history",
+        "what": "The chart records simulated account equity.",
+        "why": "Changes reflect position marks and realized outcomes.",
+        "how": "Review the chart alongside the feed status.",
+        "look": "Marks depend on available delayed quotes."
+      },
+      {
+        "target": "#pp-ticket",
+        "title": "Prepare an order",
+        "what": "The ticket accepts symbol, side, quantity and order type.",
+        "why": "A paper order lets you practice order entry.",
+        "how": "Enter AAPL, choose Buy, set quantity and choose Market. For limit or stop orders enter the required price.",
+        "look": "Optional stop-loss and take-profit fields define exit levels."
+      },
+      {
+        "target": "#pp-ticket",
+        "title": "Submit a simulation",
+        "what": "The order is evaluated under the paper account rules.",
+        "why": "Market session and quote availability affect fills.",
+        "how": "Select Submit simulated order only when ready to place a paper order.",
+        "look": "The order may fill, be rejected or remain working. Spread and slippage are modeled."
+      },
+      {
+        "target": "#pp-orders",
+        "title": "Manage working orders",
+        "what": "Working orders await their fill conditions.",
+        "why": "An order may wait for regular market hours.",
+        "how": "Inspect the order list and use Cancel if a working order is no longer wanted.",
+        "look": "Cancelled orders move to history."
+      },
+      {
+        "target": "#pp-positions",
+        "title": "Review open positions",
+        "what": "Positions show quantity, average price, last price and unrealized P&L.",
+        "why": "Mark-to-market values change as quotes update.",
+        "how": "Inspect the position and use Close if you want to close it.",
+        "look": "Realized P&L appears after a close."
+      },
+      {
+        "target": "#pp-fills",
+        "title": "Review order history",
+        "what": "History lists filled, cancelled and rejected orders.",
+        "why": "Status and fill prices help explain account changes.",
+        "how": "Review the latest status and any rejection reason.",
+        "look": "Closed trades appear when available."
+      },
+      {
+        "target": "#pp-outside",
+        "title": "Inspect account settings",
+        "what": "Outside-hours fills can be enabled at the last delayed price.",
+        "why": "This setting changes simulation assumptions.",
+        "how": "Review the setting before changing it. Reset account only if you intend to clear the paper balance and history.",
+        "look": "Account settings and history are stored in this browser."
+      }
+    ]
+  }
+]
