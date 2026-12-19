@@ -1,7 +1,8 @@
 const { createRequire } = require('node:module');
 const path = require('node:path');
 
-const root = 'C:\\Users\\mruha\\Documents\\GitHub\\freellmapi';
+// Path to a local FreeLLMAPI checkout; override with FREELLMAPI_ROOT.
+const root = process.env.FREELLMAPI_ROOT || 'C:\\Users\\mruha\\Documents\\GitHub\\freellmapi';
 const databasePath = path.join(root, 'server', 'data', 'freeapi.db');
 const gatewayRequire = createRequire(path.join(root, 'server', 'package.json'));
 const Database = gatewayRequire('better-sqlite3');
