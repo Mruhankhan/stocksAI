@@ -1,0 +1,544 @@
+[
+  {
+    "id": "terminal",
+    "name": "Market Terminal",
+    "routes": [
+      "terminal"
+    ],
+    "steps": [
+      {
+        "target": "#shell-rail",
+        "title": "Workspace navigation",
+        "what": "The navigation rail connects StocksAI workspaces.",
+        "why": "You can move between research tools without losing your bearings.",
+        "how": "Choose Terminal, Portfolio, Maritime or Research home.",
+        "look": "The active workspace is marked in the rail."
+      },
+      {
+        "target": "#search-form",
+        "title": "Find a ticker",
+        "what": "Symbol search loads a security into the terminal.",
+        "why": "Every chart and analysis uses the selected symbol.",
+        "how": "Enter AAPL in Search a ticker and press Enter or Search. Wait for the quote and chart to update.",
+        "look": "Check the quote header for the selected symbol.",
+        "action": {
+          "event": "submit",
+          "selector": "#search-form",
+          "kind": "submit"
+        }
+      },
+      {
+        "target": ".quote-header",
+        "title": "Read the quote",
+        "what": "The quote header shows the latest available price, session range and volume.",
+        "why": "These values provide context for the chart.",
+        "how": "Read Open, High, Low and Close alongside the current price.",
+        "look": "Check the exchange and session information."
+      },
+      {
+        "target": "#market-overview",
+        "title": "Market benchmarks",
+        "what": "Overview pills show available benchmark quotes.",
+        "why": "Benchmarks help put a stock move in broader context.",
+        "how": "Select a loaded benchmark to open its chart.",
+        "look": "The terminal changes to the selected symbol."
+      },
+      {
+        "target": "#chart-stage",
+        "title": "Inspect price action",
+        "what": "The chart plots candles for the selected interval.",
+        "why": "Candle ranges help you compare movement over time.",
+        "how": "Move over a candle to inspect its values. Drag to pan and scroll to zoom.",
+        "look": "The data window follows the selected candle."
+      },
+      {
+        "target": "#watchlist-add-form",
+        "title": "Save a symbol",
+        "what": "The watchlist stores symbols locally.",
+        "why": "Keep frequently researched stocks close at hand.",
+        "how": "Enter IBM in Add ticker and select the plus button. If IBM is already saved, enter another ticker.",
+        "look": "Find the ticker in the saved list before continuing.",
+        "action": {
+          "event": "submit",
+          "selector": "#watchlist-add-form",
+          "kind": "watchlist-add"
+        }
+      }
+    ]
+  },
+  {
+    "id": "charts",
+    "name": "Charting and technical analysis",
+    "routes": [
+      "terminal"
+    ],
+    "steps": [
+      {
+        "target": ".timeframe-tabs",
+        "title": "Choose an interval",
+        "what": "Each tab changes the time represented by a candle.",
+        "why": "Short and long intervals reveal different patterns.",
+        "how": "Select 1D for daily candles, then 1h for hourly candles. Choose 1m for minute candles when available.",
+        "look": "The active interval is highlighted and the chart reloads for that interval.",
+        "action": {
+          "event": "click",
+          "selector": ".timeframe-tabs button",
+          "kind": "click"
+        }
+      },
+      {
+        "target": "#indicator-menu-toggle",
+        "title": "Technical studies",
+        "what": "The Indicators menu controls chart overlays.",
+        "why": "Studies add context to raw price movement.",
+        "how": "Open Indicators to see the available studies.",
+        "look": "The menu lists EMA, VWAP, volume and other options.",
+        "action": {
+          "event": "click",
+          "selector": "#indicator-menu-toggle",
+          "kind": "click"
+        }
+      },
+      {
+        "target": "#indicator-panel",
+        "title": "Moving averages and volume",
+        "what": "EMA 9 and EMA 21 smooth closing prices over different periods. Volume bars show traded activity.",
+        "why": "Comparing these studies helps distinguish price movement from trading activity.",
+        "how": "Check EMA 9 and EMA 21 in Indicators. Toggle Volume to show or hide the volume bars.",
+        "look": "Compare the faster EMA 9 with EMA 21 and check the volume bars beneath price.",
+        "prepare": {
+          "click": "#indicator-menu-toggle",
+          "ifHidden": "#indicator-panel"
+        }
+      },
+      {
+        "target": "#compare-form",
+        "title": "Compare another symbol",
+        "what": "Comparison adds another ticker to the chart.",
+        "why": "Relative movement can help compare securities over the same period.",
+        "how": "Enter a second ticker and select Add. Use the remove button to clear it.",
+        "look": "A comparison series appears when data is available.",
+        "action": {
+          "event": "submit",
+          "selector": "#compare-form",
+          "kind": "submit"
+        }
+      },
+      {
+        "target": ".drawing-rail",
+        "title": "Annotate the chart",
+        "what": "Drawing tools add trend lines, price levels, time markers, zones and text.",
+        "why": "Annotations preserve research context for a symbol and interval.",
+        "how": "Select Trend line and mark two chart points. Horizontal price level and Vertical time marker mark a price or time. Rectangle zone marks an area and Text annotation adds a label.",
+        "look": "The selected tool is highlighted. Clear drawings removes annotations for the current symbol and interval."
+      },
+      {
+        "target": "#reset-view",
+        "title": "Reset the view",
+        "what": "Reset returns the chart to its default view.",
+        "why": "Use it to recover after panning or zooming.",
+        "how": "Select Reset after adjusting the view.",
+        "look": "The chart returns to its latest view."
+      }
+    ]
+  },
+  {
+    "id": "watchlist",
+    "name": "Watchlists and alerts",
+    "routes": [
+      "terminal"
+    ],
+    "steps": [
+      {
+        "target": "#watchlist-add-form",
+        "title": "Add a ticker",
+        "what": "The watchlist holds locally saved symbols.",
+        "why": "It helps you revisit research without searching again.",
+        "how": "Enter IBM in Add ticker and select the plus button. If IBM is already saved, enter another ticker.",
+        "look": "Find the ticker in the saved list before continuing.",
+        "action": {
+          "event": "submit",
+          "selector": "#watchlist-add-form",
+          "kind": "watchlist-add"
+        }
+      },
+      {
+        "target": "#watchlist",
+        "title": "Open a saved symbol",
+        "what": "Each row represents a saved symbol.",
+        "why": "Selecting a row changes the active chart.",
+        "how": "Choose a symbol from the list.",
+        "look": "The quote header shows the selected ticker."
+      },
+      {
+        "target": "#alert-form",
+        "title": "Set a price threshold",
+        "what": "A price alert stores an Above or Below threshold for the active symbol.",
+        "why": "It flags a price condition when incoming quotes meet the threshold.",
+        "how": "Choose Above, enter a price such as 200.00, then select the bell. Choose Below to monitor a lower threshold.",
+        "look": "The threshold appears below the form. Checks require incoming quotes while the terminal runs."
+      },
+      {
+        "target": "#alert-list",
+        "title": "Review alerts",
+        "what": "The alert list shows alerts for the active symbol.",
+        "why": "Review thresholds before leaving the terminal.",
+        "how": "Remove an alert with its remove control when present.",
+        "look": "The list updates after removal."
+      }
+    ]
+  },
+  {
+    "id": "terminal-context",
+    "name": "Market intelligence and context",
+    "routes": [
+      "terminal"
+    ],
+    "steps": [
+      {
+        "target": "#orderflow-panel",
+        "title": "Order flow overview",
+        "what": "Order flow summarizes activity inferred from loaded OHLCV candles.",
+        "why": "It gives context for price moves and activity.",
+        "how": "Open Order flow in the toolbar. Read the capability note before interpreting statistics.",
+        "look": "The panel identifies the source and unavailable capabilities.",
+        "prepare": {
+          "click": "#orderflow-panel-toggle",
+          "ifHidden": "#orderflow-panel"
+        }
+      },
+      {
+        "target": "#orderflow-delta",
+        "title": "Volume delta",
+        "what": "Delta estimates the difference between buying and selling volume.",
+        "why": "Changes in estimated delta can contextualize price moves.",
+        "how": "Inspect the cumulative delta line and compare it with price movement.",
+        "look": "Without bid/ask or aggressor-tagged trades, the split is estimated from candles.",
+        "prepare": {
+          "click": "#orderflow-panel-toggle",
+          "ifHidden": "#orderflow-delta"
+        }
+      },
+      {
+        "target": "#orderflow-profile",
+        "title": "Volume by price",
+        "what": "The profile distributes estimated volume across price levels.",
+        "why": "It identifies areas of comparatively high activity.",
+        "how": "Compare larger profile bars with recent price levels.",
+        "look": "This is a candle-based estimate of volume by price.",
+        "prepare": {
+          "click": "#orderflow-panel-toggle",
+          "ifHidden": "#orderflow-profile"
+        }
+      },
+      {
+        "target": "#orderflow-footprint",
+        "title": "Candle breakdown",
+        "what": "The footprint section summarizes recent candle activity.",
+        "why": "It helps inspect the components of the order-flow estimate.",
+        "how": "Review the recent candle rows in Order flow.",
+        "look": "Candle-derived buy and sell splits are estimates.",
+        "prepare": {
+          "click": "#orderflow-panel-toggle",
+          "ifHidden": "#orderflow-footprint"
+        }
+      },
+      {
+        "target": "#levels-panel",
+        "title": "Support and resistance",
+        "what": "Levels uses swing analysis and floor pivots from loaded candles.",
+        "why": "These reference areas help structure price-action review.",
+        "how": "Open Levels & MTF and review level prices and sources.",
+        "look": "The panel lists computed levels for the selected symbol and interval.",
+        "prepare": {
+          "click": "#levels-panel-toggle",
+          "ifHidden": "#levels-panel"
+        }
+      },
+      {
+        "target": "#mtf-refresh",
+        "title": "Multi-timeframe alignment",
+        "what": "The MTF control requests additional candle intervals.",
+        "why": "Alignment helps compare directional context across horizons.",
+        "how": "Select Fetch all timeframes and wait for provider requests.",
+        "look": "Available rows show each interval. Unavailable rows indicate missing coverage.",
+        "prepare": {
+          "click": "#levels-panel-toggle",
+          "ifHidden": "#mtf-refresh"
+        }
+      },
+      {
+        "target": "#ai-analysis",
+        "title": "Market intelligence sources",
+        "what": "The local technical engine analyzes loaded candles. FreeLLMAPI is an optional configured source.",
+        "why": "Knowing the source helps interpret the result and its limitations.",
+        "how": "Open AI analysis and choose Local technical engine. For a configured FreeLLMAPI source, choose it and refresh available models.",
+        "look": "The source and model controls show available choices.",
+        "prepare": {
+          "click": "#ai-panel-toggle",
+          "ifHidden": "#ai-analysis"
+        }
+      },
+      {
+        "target": "#ai-mode",
+        "title": "Choose analysis source",
+        "what": "Local technical engine computes deterministic observations from displayed candles. FreeLLMAPI uses a configured external source.",
+        "why": "The source determines how the analysis is produced.",
+        "how": "Choose Local technical engine for the available local analysis. Select FreeLLMAPI only if configured.",
+        "look": "Read the source status before running analysis.",
+        "prepare": {
+          "click": "#ai-panel-toggle",
+          "ifHidden": "#ai-analysis"
+        }
+      },
+      {
+        "target": "#ai-model",
+        "title": "Model routing",
+        "what": "Model routing chooses an available model or an automatic routing mode.",
+        "why": "The requested model can differ from the one that serves a request.",
+        "how": "Refresh models using the adjacent refresh button. Choose Best available or a listed model when configured.",
+        "look": "The model list and provider status reflect discovery results.",
+        "prepare": {
+          "click": "#ai-panel-toggle",
+          "ifHidden": "#ai-analysis"
+        }
+      },
+      {
+        "target": "#ai-fallback",
+        "title": "Configured fallback",
+        "what": "Allow configured fallback permits the provider routing chain to try alternatives.",
+        "why": "It can affect which model serves the request.",
+        "how": "Review the checkbox before selecting Analyze chart. Clear it when you want to disallow configured fallback.",
+        "look": "Result metadata identifies the requested and serving model when available.",
+        "prepare": {
+          "click": "#ai-panel-toggle",
+          "ifHidden": "#ai-analysis"
+        }
+      },
+      {
+        "target": "#ai-analyze",
+        "title": "Analyze the chart",
+        "what": "Analyze chart runs the selected source on the active symbol and interval.",
+        "why": "The resulting evidence supports further research.",
+        "how": "Select the source and model routing. Choose whether to allow configured fallback, then select Analyze chart.",
+        "look": "Check the result metadata for the source and interval. If the provider request fails, local observations can be shown separately with a failure notice.",
+        "prepare": {
+          "click": "#ai-panel-toggle",
+          "ifHidden": "#ai-analyze"
+        }
+      },
+      {
+        "target": ".replay-bar",
+        "title": "Replay historical candles",
+        "what": "Replay reveals loaded candles incrementally.",
+        "why": "It helps inspect historical decisions with later candles hidden.",
+        "how": "Press Replay, pause, use backward and forward buttons, change speed or drag the timeline. Use stop to return to the latest chart.",
+        "look": "The timestamp and last candle move through history. Controls activate after replay starts."
+      },
+      {
+        "target": "#backtest-toggle",
+        "title": "Open backtesting",
+        "what": "Backtest opens the strategy research terminal.",
+        "why": "Historical simulation examines a strategy on past candles.",
+        "how": "Select Backtest to open the workspace for the current symbol.",
+        "look": "The backtesting workspace offers its own tours in Help Center."
+      }
+    ]
+  },
+  {
+    "id": "terminal-studies",
+    "name": "Technical studies",
+    "routes": [
+      "terminal"
+    ],
+    "steps": [
+      {
+        "target": "#indicator-menu-toggle",
+        "title": "Open studies",
+        "what": "Indicators opens chart study controls.",
+        "why": "Studies compare price with smoothed or volume-weighted references.",
+        "how": "Select Indicators in the chart toolbar.",
+        "look": "The menu lists EMA 9, EMA 21, VWAP, Volume, Volume profile and Support / resistance.",
+        "action": {
+          "event": "click",
+          "selector": "#indicator-menu-toggle",
+          "kind": "click"
+        }
+      },
+      {
+        "target": "#ema9-toggle",
+        "title": "Fast moving average",
+        "what": "EMA 9 smooths recent closing prices with greater weight on recent values.",
+        "why": "It responds faster to price changes than a longer average.",
+        "how": "Check EMA 9 and compare it with EMA 21.",
+        "look": "Look for the faster line turning closer to recent candles.",
+        "prepare": {
+          "click": "#indicator-menu-toggle",
+          "ifHidden": "#indicator-panel"
+        }
+      },
+      {
+        "target": "#ema21-toggle",
+        "title": "Slower moving average",
+        "what": "EMA 21 smooths prices over a longer period.",
+        "why": "It offers a slower reference for the direction of price.",
+        "how": "Check EMA 21 and compare both averages around a recent swing.",
+        "look": "Notice where the lines diverge or cross.",
+        "prepare": {
+          "click": "#indicator-menu-toggle",
+          "ifHidden": "#indicator-panel"
+        }
+      },
+      {
+        "target": "#vwap-toggle",
+        "title": "Volume-weighted price",
+        "what": "VWAP weights prices by traded volume in the loaded data.",
+        "why": "It gives a volume-weighted reference for current price.",
+        "how": "Check VWAP in Indicators.",
+        "look": "Compare the line with the current candle.",
+        "prepare": {
+          "click": "#indicator-menu-toggle",
+          "ifHidden": "#indicator-panel"
+        }
+      },
+      {
+        "target": "#volume-toggle",
+        "title": "Volume bars",
+        "what": "Volume bars show activity for each candle.",
+        "why": "They provide context for the size of a price move.",
+        "how": "Toggle Volume and inspect the lower chart.",
+        "look": "Compare bar heights during large and small moves.",
+        "prepare": {
+          "click": "#indicator-menu-toggle",
+          "ifHidden": "#indicator-panel"
+        }
+      },
+      {
+        "target": "#profile-toggle",
+        "title": "Volume profile",
+        "what": "The volume profile estimates activity by price level.",
+        "why": "It highlights areas of comparatively high estimated activity.",
+        "how": "Enable Volume profile (estimate) in Indicators.",
+        "look": "Look for larger profile bars near frequently traded price areas.",
+        "prepare": {
+          "click": "#indicator-menu-toggle",
+          "ifHidden": "#indicator-panel"
+        }
+      },
+      {
+        "target": "#levels-toggle",
+        "title": "Support and resistance",
+        "what": "The overlay marks computed swing-based levels.",
+        "why": "Levels provide reference areas for price movement.",
+        "how": "Enable Support / resistance in Indicators.",
+        "look": "Compare horizontal levels with recent highs and lows.",
+        "prepare": {
+          "click": "#indicator-menu-toggle",
+          "ifHidden": "#indicator-panel"
+        }
+      },
+      {
+        "target": "#scale-input",
+        "title": "Price padding",
+        "what": "Price padding controls space around plotted prices.",
+        "why": "Extra space can make chart annotations easier to inspect.",
+        "how": "Move the Price padding slider in Indicators.",
+        "look": "The chart scale changes while candle data stays the same.",
+        "prepare": {
+          "click": "#indicator-menu-toggle",
+          "ifHidden": "#indicator-panel"
+        }
+      }
+    ]
+  },
+  {
+    "id": "terminal-shortcuts",
+    "name": "Navigation and shortcuts",
+    "routes": [
+      "terminal"
+    ],
+    "steps": [
+      {
+        "target": "[data-shell-command]",
+        "title": "Command palette",
+        "what": "The command palette searches symbols, workspaces and actions.",
+        "why": "It gives quick access to tools from the keyboard.",
+        "how": "Press Ctrl+K or Cmd+K and type a symbol or workspace name. Use arrow keys and Enter to run a result.",
+        "look": "The list filters as you type. Escape closes the palette."
+      },
+      {
+        "target": "[data-shell-help]",
+        "title": "Keyboard shortcuts",
+        "what": "The shortcuts reference lists navigation keys.",
+        "why": "Keyboard navigation reduces repeated pointer movements.",
+        "how": "Open Shortcuts. Use / to focus search, G then T/P/M/H to navigate, or ? to open the reference.",
+        "look": "Escape closes the reference or active overlay."
+      }
+    ]
+  },
+  {
+    "id": "terminal-drawings",
+    "name": "Chart drawing tools",
+    "routes": [
+      "terminal"
+    ],
+    "steps": [
+      {
+        "target": "[data-tool=\"cursor\"]",
+        "title": "Crosshair and pan",
+        "what": "The cursor tool lets you inspect the chart without adding a drawing.",
+        "why": "Use it to read candle values before annotating a move.",
+        "how": "Select the crosshair and move over a candle. Drag horizontally to pan.",
+        "look": "The data window follows the candle under the pointer."
+      },
+      {
+        "target": "[data-tool=\"trend\"]",
+        "title": "Trend line",
+        "what": "A trend line connects two chart points.",
+        "why": "It helps mark the direction of a swing.",
+        "how": "Select Trend line, then mark a starting point and an ending point on the chart.",
+        "look": "A line connects the two points."
+      },
+      {
+        "target": "[data-tool=\"level\"]",
+        "title": "Horizontal price level",
+        "what": "A horizontal level marks a price across the chart.",
+        "why": "It provides a reference for comparing later candles.",
+        "how": "Select Horizontal price level and click at a price near a recent high or low.",
+        "look": "A horizontal annotation appears at that price."
+      },
+      {
+        "target": "[data-tool=\"vertical\"]",
+        "title": "Vertical time marker",
+        "what": "A vertical marker identifies a point in time.",
+        "why": "It helps align an event with price movement.",
+        "how": "Select Vertical time marker and click the candle time to mark.",
+        "look": "A vertical annotation appears at the selected time."
+      },
+      {
+        "target": "[data-tool=\"box\"]",
+        "title": "Rectangle zone",
+        "what": "A rectangle marks an area spanning price and time.",
+        "why": "A zone can highlight a range of trading activity.",
+        "how": "Select Rectangle zone and mark opposite corners of the area.",
+        "look": "The rectangle encloses the selected range."
+      },
+      {
+        "target": "[data-tool=\"text\"]",
+        "title": "Text annotation",
+        "what": "Text annotations attach a note to a chart location.",
+        "why": "A short note records why a level or event matters.",
+        "how": "Select Text annotation and choose a chart location, then enter a label when prompted.",
+        "look": "The label appears at the chosen location."
+      },
+      {
+        "target": "#clear-drawings",
+        "title": "Clear drawings",
+        "what": "Clear drawings removes annotations for this symbol and interval.",
+        "why": "Use it when you want a clean chart for the current view.",
+        "how": "Review your annotations before selecting Clear drawings.",
+        "look": "The current symbol and interval no longer show those drawings."
+      }
+    ]
+  }
+]

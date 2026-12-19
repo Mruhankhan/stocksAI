@@ -208,6 +208,9 @@ body.terminal-page { height: 100dvh; overflow: hidden; background: var(--color-c
 
 /* Workspace pages (portfolio, maritime) ---------------------------------------------------- */
 .terminal-app.workspace-app { grid-template-rows: var(--terminal-bar) 64px minmax(0, 1fr); }
+@media (max-width: 1100px) {
+  .terminal-app.workspace-app { grid-template-rows: auto auto minmax(0, 1fr); }
+}
 .workspace-nav { display: flex; gap: var(--space-2xs); margin-left: var(--space-md); }
 .workspace-nav a { border: 1px solid transparent; border-radius: var(--radius-control); padding: 5px 12px; color: var(--color-muted); font-size: var(--text-xs); text-decoration: none; }
 .workspace-nav a:hover { background: var(--color-paper-3); color: var(--color-ink); }

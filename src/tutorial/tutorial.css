@@ -1,7 +1,8 @@
 .stocks-tour-popover.driver-popover {
   background: #202128; color: #edf0f6; border: 1px solid #41424f;
   border-radius: 12px; box-shadow: 0 16px 48px #0008;
-  width: min(320px, calc(100vw - 28px)); max-width: calc(100vw - 28px);
+  width: min(380px, calc(100vw - 28px)); max-width: calc(100vw - 28px);
+  max-height: calc(100dvh - 24px); overflow-y: auto;
   padding: 17px; font-family: 'IBM Plex Sans', system-ui, sans-serif;
 }
 .stocks-tour-popover .driver-popover-title { font-size: 17px; font-weight: 600; padding-right: 18px; }
@@ -9,7 +10,7 @@
   color: #c4c6d2; font-size: 13px; line-height: 1.5;
 }
 .stocks-tour-popover .driver-popover-footer { align-items: center; margin-top: 14px; }
-.stocks-tour-popover .driver-popover-footer { display: none; }
+.stocks-tour-popover .driver-popover-footer, .stocks-tour-popover .driver-popover-close-btn { display: none !important; }
 .tour-control-row { display: flex; align-items: center; gap: 7px; margin-top: 14px; }
 .tour-control-row .tour-count { margin-right: auto; }
 .tour-control-row button { font: inherit; font-size: 13px; color: #eeeefa; background: #30313b; border: 1px solid #4a4b59; border-radius: 6px; padding: 6px 11px; cursor: pointer; }
@@ -29,6 +30,27 @@
 }
 .tour-extra button { background: none; border: 0; color: #bcaaf4; font-size: 12px; padding: 3px 0; }
 .tour-action-status { margin: 8px 0 0; color: #c7b8ff; }
+.tour-next-hint { color: #b9acd9; font-size: 12px; margin: 10px 0 0; }
+.tour-lesson p { margin: 8px 0; font-size: 13px; line-height: 1.5; color: #d1d1dd; }
+.tour-lesson strong { color: #eee9ff; font-weight: 600; }
+.tour-lesson .tour-unavailable { color: #f1c988; }
+.tour-exit { background: none; border: 0; color: #bcaaf4; cursor: pointer; padding: 8px 0 0; font-size: 12px; }
+.tour-help-mobile { display: none; }
+.tour-help-floating { position: fixed; right: 16px; bottom: 16px; }
+.tour-fallback {
+  position: fixed; z-index: 10001; right: 16px; bottom: 16px;
+  width: min(380px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); overflow: auto;
+  padding: 18px; background: #202128; color: #edf0f6; border: 1px solid #41424f;
+  border-radius: 12px; box-shadow: 0 16px 48px #0008; font: 14px/1.5 system-ui, sans-serif;
+}
+.tour-fallback h2 { font-size: 18px; margin: 0 0 10px; }
+.tour-fallback button { cursor: pointer; }
+.tour-fallback [data-exit] { margin-top: 10px; }
+.tour-menu h3 { font-size: 12px; color: #b9acd9; margin: 12px 0 6px; }
+.tour-menu-row small { display: block; font-size: 11px; color: #b4b2c4; }
+@media (max-width: 1000px) {
+  .tour-help-mobile { display: flex; position: fixed; right: 12px; bottom: 14px; z-index: 800; background: #252630; color: #e3dafa; border: 1px solid #535160; border-radius: 9px; }
+}
 .driver-overlay path { transition: d .25s ease; }
 .driver-active-element { outline: 1px solid #a18af1 !important; outline-offset: 3px; }
 .tour-help { color: inherit; background: transparent; border: 0; display: flex; align-items: center; gap: 9px; padding: 8px; }
