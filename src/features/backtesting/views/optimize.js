@@ -46,7 +46,7 @@ export function mountOptimize(panel, app) {
     const rangeInput = (chosen, key, label) => `<input type="number" step="any"${key === 'step' ? ' min="0"' : ''} data-range="${key}" data-for="${escapeHtml(chosen.path)}" value="${chosen[key]}" aria-label="${escapeHtml(chosen.label)}: ${label}">`;
     const samples = $('#op-samples', panel)?.value || 120;
     $('#op-config', panel).innerHTML = section('Search setup', `
-      <form id="op-form" class="bt-opt-form">
+      <form id="op-form" data-tour="op-form" class="bt-opt-form">
         ${params.length ? `<div class="bt-table-wrap bt-param-table"><table class="bt-table"><caption class="visually-hidden">Parameters to sweep, up to ${MAX_PARAMS}</caption>
           <thead><tr><th scope="col"><span class="visually-hidden">Include</span></th><th scope="col">Parameter</th><th scope="col" class="num">Now</th><th scope="col">From</th><th scope="col">To</th><th scope="col">Step</th><th scope="col" class="num">Values</th></tr></thead>
           <tbody>${params.map(param => {

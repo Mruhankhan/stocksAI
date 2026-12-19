@@ -82,7 +82,7 @@ function render(panel, app) {
     </div>
 
     <section class="bt-pane bt-rules" aria-labelledby="bt-rules-title">
-      <header class="bt-pane-head"><h2 id="bt-rules-title">Rules</h2><span class="bt-section-note">Checked at each candle close on that candle and earlier ones. Orders fill on the next candle.</span></header>
+      <header class="bt-pane-head"><h2 id="bt-rules-title" data-tour="bt-rules-title">Rules</h2><span class="bt-section-note">Checked at each candle close on that candle and earlier ones. Orders fill on the next candle.</span></header>
       ${sides.map(side => `<div class="bt-side" data-side="${side}"><h3 class="bt-side-title">${SIDES[side]}</h3>${ruleGroup(s, `${side}Entry`, `Enter ${side}`)}${ruleGroup(s, `${side}Exit`, `Exit ${side}`)}</div>`).join('')}
     </section>
 

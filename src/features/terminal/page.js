@@ -6,7 +6,7 @@ export function renderTerminal() {
       <header class="app-bar">
         <a class="brand" href="/" aria-label="StocksAI home">${brandMark()}<span>stocks<span>AI</span></span></a>
         <span class="workspace-title">Market terminal</span>
-        <form id="search-form" class="global-search" autocomplete="off"><label class="visually-hidden" for="symbol-input">Search stock symbol</label>${icon('search', 17)}<input id="symbol-input" name="symbol" value="AAPL" placeholder="Search a ticker" spellcheck="false" list="symbol-options"><datalist id="symbol-options"></datalist><button type="submit">Search</button></form>
+        <form id="search-form" data-tour="search-form" class="global-search" autocomplete="off"><label class="visually-hidden" for="symbol-input">Search stock symbol</label>${icon('search', 17)}<input id="symbol-input" name="symbol" value="AAPL" placeholder="Search a ticker" spellcheck="false" list="symbol-options"><datalist id="symbol-options"></datalist><button type="submit">Search</button></form>
         <span id="market-state" class="market-state">Loading market</span>
         <a class="app-icon" href="/" title="Back to homepage" aria-label="Back to homepage">${icon('home', 18)}</a>
         <button class="app-icon mobile-panel-button" id="mobile-watchlist-toggle" type="button" aria-label="Toggle watchlist" aria-expanded="false">${icon('panel', 18)}</button>
@@ -20,7 +20,7 @@ export function renderTerminal() {
         <div class="session-timer"><span id="candle-label">Next candle</span><strong id="candle-timer">—</strong></div>
       </section>
 
-      <nav class="market-overview" id="market-overview" aria-label="Market overview">
+      <nav class="market-overview" id="market-overview" data-tour="market-overview" aria-label="Market overview">
         <span class="overview-label">Overview</span>
         <div id="overview-pills" class="overview-pills" role="list"><span class="overview-loading">Loading indices…</span></div>
         <span id="overview-status" class="overview-status" role="status"></span>
@@ -44,15 +44,15 @@ export function renderTerminal() {
           <div class="chart-toolbar">
             <div class="timeframe-tabs" role="group" aria-label="Candle interval">${['1m','5m','10m','15m','30m','1h','1D','1W','1M'].map(interval => `<button data-interval="${interval}" type="button" class="${interval === '1m' ? 'active' : ''}" aria-pressed="${interval === '1m'}">${interval === '1h' ? '1H' : interval === '1D' ? '1D' : interval === '1W' ? '1W' : interval === '1M' ? '1M' : interval}</button>`).join('')}</div>
             <span class="toolbar-separator"></span>
-            <div class="indicator-menu"><button class="toolbar-button" id="indicator-menu-toggle" type="button" aria-expanded="false" aria-controls="indicator-panel">${icon('sliders', 16)}Indicators${icon('chevron', 14)}</button><div class="indicator-panel" id="indicator-panel" hidden><label><input id="ema9-toggle" type="checkbox" checked><span class="indicator-color ema9"></span>EMA 9</label><label><input id="ema21-toggle" type="checkbox" checked><span class="indicator-color ema21"></span>EMA 21</label><label><input id="vwap-toggle" type="checkbox"><span class="indicator-color vwap"></span>VWAP</label><label><input id="volume-toggle" type="checkbox" checked><span class="indicator-color volume"></span>Volume</label><label><input id="profile-toggle" type="checkbox"><span class="indicator-color profile"></span>Volume profile (estimate)</label><label><input id="levels-toggle" type="checkbox"><span class="indicator-color levels"></span>Support / resistance</label><label class="scale-control" for="scale-input">Price padding<input id="scale-input" type="range" min="0.04" max="0.6" step="0.02" value="0.12"></label></div></div>
-            <form id="compare-form" class="compare-form" autocomplete="off"><label class="visually-hidden" for="compare-input">Compare symbol</label>${icon('compare', 15)}<input id="compare-input" placeholder="Compare" list="symbol-options" spellcheck="false"><button type="submit">Add</button><button id="clear-compare" type="button" aria-label="Remove comparison">${icon('close', 14)}</button></form>
+            <div class="indicator-menu"><button class="toolbar-button" id="indicator-menu-toggle" data-tour="indicator-menu-toggle" type="button" aria-expanded="false" aria-controls="indicator-panel">${icon('sliders', 16)}Indicators${icon('chevron', 14)}</button><div class="indicator-panel" id="indicator-panel" hidden><label><input id="ema9-toggle" type="checkbox" checked><span class="indicator-color ema9"></span>EMA 9</label><label><input id="ema21-toggle" type="checkbox" checked><span class="indicator-color ema21"></span>EMA 21</label><label><input id="vwap-toggle" type="checkbox"><span class="indicator-color vwap"></span>VWAP</label><label><input id="volume-toggle" type="checkbox" checked><span class="indicator-color volume"></span>Volume</label><label><input id="profile-toggle" type="checkbox"><span class="indicator-color profile"></span>Volume profile (estimate)</label><label><input id="levels-toggle" type="checkbox"><span class="indicator-color levels"></span>Support / resistance</label><label class="scale-control" for="scale-input">Price padding<input id="scale-input" type="range" min="0.04" max="0.6" step="0.02" value="0.12"></label></div></div>
+            <form id="compare-form" data-tour="compare-form" class="compare-form" autocomplete="off"><label class="visually-hidden" for="compare-input">Compare symbol</label>${icon('compare', 15)}<input id="compare-input" placeholder="Compare" list="symbol-options" spellcheck="false"><button type="submit">Add</button><button id="clear-compare" type="button" aria-label="Remove comparison">${icon('close', 14)}</button></form>
             <span class="toolbar-spacer"></span>
             <button class="toolbar-button" id="orderflow-panel-toggle" type="button" aria-expanded="false" aria-controls="orderflow-panel">${icon('chart', 16)}<span>Order flow</span></button>
             <button class="toolbar-button" id="levels-panel-toggle" type="button" aria-expanded="false" aria-controls="levels-panel">${icon('level', 16)}<span>Levels &amp; MTF</span></button>
             <button class="toolbar-button" id="ai-panel-toggle" type="button" aria-expanded="false" aria-controls="ai-analysis">${icon('spark', 16)}<span>AI analysis</span></button>
           </div>
 
-          <div class="chart-stage" id="chart-stage">
+          <div class="chart-stage" id="chart-stage" data-tour="chart-stage">
             <canvas id="price-chart" tabindex="0" aria-label="Interactive stock chart. Use arrow keys to pan, plus and minus to zoom, and Home to return to the latest candle."></canvas>
             <div id="data-window" class="data-window">Move over the chart to inspect a candle</div>
             <div id="chart-loading" class="chart-loading" role="status">Loading AAPL chart…</div>
@@ -75,11 +75,11 @@ export function renderTerminal() {
 
         <aside class="watchlist-panel" id="watchlist-panel" aria-label="Watchlist">
           <div class="panel-heading"><h2>Watchlist</h2><button id="watchlist-toggle" class="panel-collapse" type="button" aria-label="Collapse watchlist">${icon('panel', 17)}</button></div>
-          <form id="watchlist-add-form" class="watchlist-add" autocomplete="off"><label class="visually-hidden" for="watchlist-add-input">Add symbol to watchlist</label><input id="watchlist-add-input" placeholder="Add ticker" list="symbol-options" spellcheck="false"><button type="submit" aria-label="Add symbol to watchlist">${icon('plus', 15)}</button></form>
+          <form id="watchlist-add-form" data-tour="watchlist-add-form" class="watchlist-add" autocomplete="off"><label class="visually-hidden" for="watchlist-add-input">Add symbol to watchlist</label><input id="watchlist-add-input" placeholder="Add ticker" list="symbol-options" spellcheck="false"><button type="submit" aria-label="Add symbol to watchlist">${icon('plus', 15)}</button></form>
           <div class="watchlist-columns"><span>Symbol</span><span>Last / day</span></div>
           <div id="watchlist" class="watchlist"></div>
           <div class="watchlist-note">Saved locally. Select a symbol to open its chart.</div>
-          <form id="alert-form" class="alert-form" autocomplete="off"><h3>Price alert</h3><div class="alert-inputs"><label><span>Condition</span><select id="alert-condition"><option value="above">Above</option><option value="below">Below</option></select></label><label><span>Price</span><input id="alert-price" inputmode="decimal" placeholder="0.00" required></label><button type="submit" aria-label="Save price alert">${icon('bell', 16)}</button></div><div id="alert-list" class="alert-list"></div></form>
+          <form id="alert-form" data-tour="alert-form" class="alert-form" autocomplete="off"><h3>Price alert</h3><div class="alert-inputs"><label><span>Condition</span><select id="alert-condition"><option value="above">Above</option><option value="below">Below</option></select></label><label><span>Price</span><input id="alert-price" inputmode="decimal" placeholder="0.00" required></label><button type="submit" aria-label="Save price alert">${icon('bell', 16)}</button></div><div id="alert-list" class="alert-list"></div></form>
         </aside>
         <button id="watchlist-expand" class="watchlist-expand" type="button" aria-label="Expand watchlist" hidden>${icon('panel', 18)}</button>
 

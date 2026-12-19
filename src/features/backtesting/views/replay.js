@@ -79,7 +79,7 @@ export function mountReplay(panel, app) {
     const list = data.candles;
     const defaultIndex = Math.max(1, Math.floor(list.length * 0.6));
     el.innerHTML = section('Start a replay', `
-      <form class="bt-form-grid" id="rp-start">
+      <form class="bt-form-grid" id="rp-start" data-tour="rp-start">
         <label>Start date<input type="date" id="rp-start-date" min="${isoDate(list[1].time)}" max="${isoDate(list.at(-2).time)}" value="${isoDate(list[defaultIndex].time)}" required></label>
         <label>Starting cash<input type="number" id="rp-capital" min="1000" step="1000" value="${app.state.strategy.capital.initial}" required></label>
         <label class="bt-check"><input type="checkbox" id="rp-shorts" checked> Allow short selling</label>
