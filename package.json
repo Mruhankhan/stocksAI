@@ -25,6 +25,7 @@
     "@react-three/postprocessing": "^3.2.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",
+    "driver.js": "^1.14.0",
     "express": "^4.21.2",
     "gsap": "^3.15.1",
     "react": "^19.3.1",

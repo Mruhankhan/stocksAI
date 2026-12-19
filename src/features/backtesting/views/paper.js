@@ -27,7 +27,7 @@ export function mountPaper(panel, app) {
         <div id="pp-fills"></div>
       </div>
       <div class="bt-stack">
-        ${section('Order ticket', `<form class="bt-ticket" id="pp-ticket" autocomplete="off">
+        ${section('Order ticket', `<form class="bt-ticket" id="pp-ticket" data-tour="pp-ticket" autocomplete="off">
           <label>Symbol<input name="symbol" required maxlength="12" spellcheck="false" value=""></label>
           <div class="bt-segmented bt-side" role="group" aria-label="Side"><button type="button" data-side="buy" aria-pressed="true">Buy</button><button type="button" data-side="sell" aria-pressed="false">Sell / short</button></div>
           <label>Type<select name="type">${ORDER_TYPES.map(type => `<option value="${type}">${type}</option>`).join('')}</select></label>

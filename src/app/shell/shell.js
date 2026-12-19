@@ -94,12 +94,12 @@ function shellRailMarkup(active) {
       </div>` : ''}
     </nav>
     <div class="shell-rail-foot">
-      <button class="shell-rail-item" type="button" data-shell-command data-tip="Command palette" aria-label="Open command palette">
+      <button class="shell-rail-item" type="button" data-shell-command data-tour="command-palette" data-tip="Command palette" aria-label="Open command palette">
         <span class="shell-rail-icon">${icon('command', 18)}</span>
         <span class="shell-rail-label">Command</span>
         <kbd class="shell-kbd">${MOD} K</kbd>
       </button>
-      <button class="shell-rail-item" type="button" data-shell-help data-tip="Keyboard shortcuts" aria-label="Keyboard shortcuts">
+      <button class="shell-rail-item" type="button" data-shell-help data-tour="keyboard-shortcuts" data-tip="Keyboard shortcuts" aria-label="Keyboard shortcuts">
         <span class="shell-rail-icon">${icon('keyboard', 18)}</span>
         <span class="shell-rail-label">Shortcuts</span>
         <kbd class="shell-kbd">?</kbd>
@@ -192,6 +192,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   const rail = document.createElement('aside');
   rail.className = 'shell-rail';
   rail.id = 'shell-rail';
+  rail.dataset.tour = 'shell-rail';
   rail.setAttribute('aria-label', 'Global navigation');
   rail.innerHTML = shellRailMarkup(workspace);
   app.insertBefore(rail, skip.nextSibling);

@@ -35,9 +35,9 @@ export default function ResearchWorkbench() {
     setApplied(settings);
   };
   return <section className="story-scene research-workbench" id="workbench" aria-labelledby="workbench-title">
-    <SceneHeading eyebrow="The research workbench" title="Change the rules. Read the evidence.">Explore how parameters change a deterministic example. These candles are illustrative, not historical market data or a forecast.</SceneHeading>
+    <SceneHeading id="workbench-title" eyebrow="The research workbench" title="Change the rules. Read the evidence.">Explore how parameters change a deterministic example. These candles are illustrative, not historical market data or a forecast.</SceneHeading>
     <div className="workbench-layout">
-      <form className="parameter-panel" onSubmit={run}>
+      <form className="parameter-panel" data-tour="home-research-form" onSubmit={run}>
         <div className="panel-heading"><h3>Strategy parameters</h3><span>Illustrative data</span></div>
         <label>Research label<input name="symbol" value={settings.symbol} onChange={update} maxLength={12} /></label>
         <div className="parameter-row"><label>Fast EMA<input name="fast" type="number" min="2" max="100" value={settings.fast} onChange={update} /></label><label>Slow EMA<input name="slow" type="number" min="3" max="110" value={settings.slow} onChange={update} /></label></div>

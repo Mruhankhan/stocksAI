@@ -39,16 +39,16 @@ app.innerHTML = `
         <span class="quote-exchange">${AIS_PROVIDER_INFO.provider} · set ${AIS_PROVIDER_INFO.envKey} in .env</span>
       </div>
       <label class="demo-toggle" title="Renders synthetic vessels for layout testing only">
-        <input id="demo-toggle" type="checkbox">
+        <input id="demo-toggle" data-tour="demo-toggle" type="checkbox">
         <span>Demo fleet (simulated)</span>
       </label>
     </section>
     <div class="terminal-grid maritime-grid">
       <main class="chart-workspace">
         <div class="chart-stage maritime-stage">
-          <canvas id="world-map" aria-label="World map with vessel positions and major ports"></canvas>
+          <canvas id="world-map" data-tour="world-map" aria-label="World map with vessel positions and major ports"></canvas>
           <div id="map-banner" class="map-banner" hidden>SIMULATED VESSELS — synthetic demo data, not real AIS traffic</div>
-          <div id="map-note" class="data-window">Equirectangular reference chart · not for navigation</div>
+          <div id="map-note" data-tour="map-note" class="data-window">Equirectangular reference chart · not for navigation</div>
           <div id="vessel-card" class="vessel-card" hidden></div>
         </div>
         <footer class="workspace-status">

@@ -17,16 +17,16 @@ export function renderPortfolio() {
       <section class="portfolio-controls">
         <form id="allocation-form" class="allocation-form" autocomplete="off">
           <label class="visually-hidden" for="alloc-symbol">Add asset</label>
-          <input id="alloc-symbol" placeholder="Add ticker (e.g. AAPL)" list="symbol-options" spellcheck="false">
+          <input id="alloc-symbol" data-tour="alloc-symbol" placeholder="Add ticker (e.g. AAPL)" list="symbol-options" spellcheck="false">
           <datalist id="symbol-options"></datalist>
           <label class="visually-hidden" for="alloc-weight">Weight</label>
-          <input id="alloc-weight" type="number" min="0" max="100" step="0.5" value="25" inputmode="decimal">
+          <input id="alloc-weight" data-tour="alloc-weight" type="number" min="0" max="100" step="0.5" value="25" inputmode="decimal">
           <button type="submit">${icon('plus', 15)}Add</button>
         </form>
         <label class="control-inline">Initial capital <input id="portfolio-capital" type="number" min="100" step="500" value="10000"></label>
         <label class="control-inline">Benchmark <input id="portfolio-benchmark" value="SPY" spellcheck="false" maxlength="10"></label>
         <label class="control-inline">History <select id="portfolio-range"><option value="252">1 year</option><option value="504" selected>2 years</option><option value="756">3 years</option></select></label>
-        <button id="portfolio-run" class="primary-button" type="button">${icon('play', 15)}Build report</button>
+        <button id="portfolio-run" data-tour="portfolio-run" class="primary-button" type="button">${icon('play', 15)}Build report</button>
         <button id="portfolio-reset" class="mini-button" type="button">Reset</button>
       </section>
 
@@ -52,7 +52,7 @@ export function renderPortfolio() {
 
         <aside class="portfolio-side">
           <section class="workspace-section" aria-labelledby="risk-heading">
-            <div class="section-heading"><h2 id="risk-heading">Risk metrics</h2><span id="risk-observations" class="section-note"></span></div>
+            <div class="section-heading"><h2 id="risk-heading" data-tour="risk-heading">Risk metrics</h2><span id="risk-observations" class="section-note"></span></div>
             <dl class="metric-grid wide" id="risk-metrics"></dl>
             <p class="panel-note" id="risk-caveats"></p>
           </section>
