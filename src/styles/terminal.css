@@ -6,6 +6,8 @@
 @import url("./base.css");
 @import url("@fontsource-variable/space-grotesk");
 @import url("@fontsource/barlow-condensed/500.css");
+@import url("@fontsource/ibm-plex-mono/latin-400.css");
+@import url("@fontsource/ibm-plex-mono/latin-500.css");
 
 body.terminal-page { height: 100dvh; overflow: hidden; background: var(--color-chart); font-size: var(--text-sm); }
 .terminal-app { display: grid; grid-template-rows: var(--terminal-bar) 80px 40px minmax(0, 1fr); height: 100dvh; }
@@ -357,10 +359,10 @@ body.terminal-page { height: 100dvh; overflow: hidden; background: var(--color-c
 }
 
 /* Backtesting window --------------------------------------------------------------------- */
-.backtest-launch { display: inline-flex; align-items: center; gap: 6px; align-self: center; height: 30px; border: 1px solid var(--color-violet); border-radius: 999px; padding-inline: 12px; background: linear-gradient(180deg, rgba(140, 66, 232, 0.32), rgba(140, 66, 232, 0.14)); color: var(--color-ink); font-size: var(--text-xs); font-weight: 500; letter-spacing: 0.02em; cursor: pointer; transition: background-color 160ms ease-out, box-shadow 160ms ease-out, transform 160ms ease-out; box-shadow: 0 0 0 1px rgba(140, 66, 232, 0.12), 0 6px 18px rgba(140, 66, 232, 0.18); }
-.backtest-launch:hover { background: linear-gradient(180deg, rgba(140, 66, 232, 0.48), rgba(140, 66, 232, 0.22)); transform: translateY(-1px); box-shadow: 0 0 0 1px rgba(140, 66, 232, 0.3), 0 8px 24px rgba(140, 66, 232, 0.3); }
-.backtest-launch[aria-expanded="true"] { background: linear-gradient(180deg, rgba(140, 66, 232, 0.5), rgba(140, 66, 232, 0.26)); }
-.backtest-launch svg { color: var(--color-violet); }
+.backtest-launch { display: inline-flex; align-items: center; gap: 6px; align-self: center; height: 30px; border: 1px solid var(--color-rule-2); border-radius: var(--radius-control); padding-inline: 12px; background: var(--color-paper-2); color: var(--color-ink); font-size: var(--text-xs); font-weight: 500; cursor: pointer; }
+.backtest-launch:hover, .backtest-launch[aria-expanded="true"] { border-color: var(--color-accent); color: var(--color-accent); }
+
+.backtest-launch svg { color: var(--color-accent); }
 
 .backtest-overlay { position: fixed; inset: 0; z-index: var(--z-modal); display: grid; place-items: center; padding: var(--space-md); background: rgba(2, 6, 14, 0.62); backdrop-filter: blur(6px); }
 .backtest-overlay[hidden] { display: none; }
@@ -381,8 +383,8 @@ body.terminal-page { height: 100dvh; overflow: hidden; background: var(--color-c
 .backtest-form input[type="range"] { min-height: 0; padding: 0; accent-color: var(--color-violet); }
 .backtest-size-control { display: flex; align-items: center; gap: var(--space-xs); }
 .backtest-size-control output { color: var(--color-ink); font-variant-numeric: tabular-nums; }
-.backtest-run { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; border: 1px solid var(--color-violet); border-radius: var(--radius-control); background: linear-gradient(180deg, rgba(140, 66, 232, 0.4), rgba(140, 66, 232, 0.18)); color: var(--color-ink); font-size: var(--text-xs); font-weight: 500; cursor: pointer; }
-.backtest-run:hover { background: linear-gradient(180deg, rgba(140, 66, 232, 0.55), rgba(140, 66, 232, 0.28)); }
+.backtest-run { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 36px; border: 1px solid var(--color-accent); border-radius: var(--radius-control); background: var(--color-accent); color: var(--color-accent-ink); font-size: var(--text-xs); font-weight: 600; cursor: pointer; }
+.backtest-run:hover { background: var(--color-ink); border-color: var(--color-ink); }
 .backtest-data-note { margin: 0; color: var(--color-muted); font-size: 11px; line-height: 1.5; }
 .backtest-results { display: grid; gap: var(--space-sm); align-content: start; overflow-y: auto; padding-right: 2px; }
 .backtest-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-xs); margin: 0; }
