@@ -75,7 +75,7 @@ function prepare(tour, step) {
     $('[data-shell-action="watchlist"]')?.click();
   }
   if (step.target === '#shell-rail' && matchMedia('(max-width: 1000px)').matches) return '.shell-menu-button';
-  if (['[data-shell-command]', '[data-shell-help]', '[data-tour-help]'].includes(step.target) &&
+  if (['[data-shell-command]', '[data-shell-help]'].includes(step.target) &&
       matchMedia('(max-width: 1000px)').matches && $('#shell-rail') && !$('#shell-rail').classList.contains('is-open')) {
     $('.shell-menu-button')?.click();
   }
@@ -229,24 +229,21 @@ function openMenu(button) {
   trigger = button;
   if (menu) { closePanels(); button.focus(); return; }
   closePanels();
-  menu = document.createElement('section'); menu.className = 'tour-menu';
+  menu = document.createElement('section'); menu.className = 'tour-menu'; menu.id = 'stocksai-tutorials-panel';
   menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Tutorials');
   const local = tours.filter(t => t.routes.includes(route));
   const row = t => `<div class="tour-menu-row"><button data-start="${escape(t.id)}">${escape(t.name)}<small>${t.steps.length} lessons</small></button>${Number.isInteger(progress.positions[t.id]) ? `<button data-resume="${escape(t.id)}">Resume</button>` : ''}</div>`;
   menu.innerHTML = `<header><strong>Tutorials</strong><button data-close aria-label="Close Tutorials">×</button></header>
     <p>Choose a workflow to learn in the application.</p>
     <h3>This workspace</h3>${local.map(row).join('') || '<p>No workspace-specific lessons.</p>'}
-    <details><summary>All other tutorials</summary>${tours.filter(t => !local.includes(t)).map(row).join('')}</details>`;
+    <details open><summary>All other tutorials</summary>${tours.filter(t => !local.includes(t)).map(row).join('')}</details>
+    <button class="tour-path-button" data-onboarding>Choose a learning path</button>`;
   document.body.append(menu);
-  const r = button.getBoundingClientRect(), width = menu.getBoundingClientRect().width;
-  menu.style.left = Math.max(8, Math.min(innerWidth - width - 8, r.right + 10)) + 'px';
-  if (r.right + width + 18 > innerWidth) menu.style.left = Math.max(8, r.left - width - 10) + 'px';
-  menu.style.bottom = Math.max(8, innerHeight - r.bottom) + 'px';
-  menu.style.maxHeight = Math.min(innerHeight - 16, Math.max(220, r.bottom - 8)) + 'px';
   button.setAttribute('aria-expanded', 'true');
   menu.onclick = event => {
     const b = event.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-close')) { closePanels(); button.focus(); }
+    if (b.hasAttribute('data-onboarding')) { showWelcome(); return; }
     if (b.dataset.start) start(b.dataset.start);
     if (b.dataset.resume) start(b.dataset.resume, progress.positions[b.dataset.resume] || 0);
   };
@@ -265,14 +262,15 @@ function showWelcome() {
   welcome.querySelector('button').focus();
 }
 function mount() {
-  const button = route === 'terminal' ? $('[data-tour-help]') : null;
-  if (button) button.onclick = () => openMenu(button);
-  if (button && $('#shell-rail')) {
-    const mobile = document.createElement('button'); mobile.type = 'button';
-    mobile.className = 'tour-help tour-help-mobile'; mobile.dataset.tourHelpMobile = '';
-    mobile.textContent = 'Tutorials'; mobile.setAttribute('aria-label', 'Tutorials');
-    mobile.onclick = () => openMenu(mobile); document.body.append(mobile);
-  }
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'tour-launcher'; button.dataset.tourHelp = '';
+  button.setAttribute('aria-label', 'Tutorials'); button.setAttribute('aria-expanded', 'false');
+  button.setAttribute('aria-controls', 'stocksai-tutorials-panel');
+  button.innerHTML = `<svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M12 6.5C9 4.5 5.5 4.2 2.5 5.5v13c3-1.3 6.5-1 9.5 1 3-2 6.5-2.3 9.5-1v-13C18.5 4.2 15 4.5 12 6.5Z"/><path d="M12 6.5v13"/></svg><span>Tutorials</span>`;
+  button.onclick = () => openMenu(button); document.body.append(button);
+  document.addEventListener('pointerdown', event => {
+    if (menu && !menu.contains(event.target) && !button.contains(event.target)) closePanels();
+  });
   document.addEventListener('keydown', event => {
     if (welcome && event.key === 'Tab') {
       const buttons = [...welcome.querySelectorAll('button')], first = buttons[0], last = buttons.at(-1);
@@ -294,7 +292,6 @@ function mount() {
   });
   if (active?.id && find(active.id) && destination(find(active.id), active.index) === route) start(active.id, active.index);
   else if (active) setActive(null);
-  else if (route === 'terminal' && !progress.onboarded) showWelcome();
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
 else mount();
