@@ -8,6 +8,26 @@ import { COVERAGE_NOTES, DAILY_FAMILY } from '../data.js';
 
 const SIDES = { long: 'Long', short: 'Short' };
 
+function uniqueConditions(conditions) {
+  const seen = new Set();
+  return conditions.filter(condition => {
+    const key = JSON.stringify(condition);
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function removeDuplicateRules(strategy) {
+  let removed = 0;
+  Object.values(strategy.rules).forEach(rule => {
+    const unique = uniqueConditions(rule.conditions);
+    removed += rule.conditions.length - unique.length;
+    rule.conditions = unique;
+  });
+  return removed;
+}
+
 function setPath(object, path, value) {
   const keys = path.split('.');
   const last = keys.pop();
@@ -51,6 +71,7 @@ function ruleGroup(strategy, key, title) {
     </div>
     ${rows ? `<ol class="bt-conditions">${rows}</ol>` : `<p class="bt-empty-inline">${kind === 'exit' ? 'No signal exit. Positions close on the stop, target, trailing stop or at the end of the data.' : 'Add at least one entry condition.'}</p>`}
     <button type="button" class="bt-link-button bt-add" data-add="${key}">Add condition</button>
+    ${uniqueConditions(rule.conditions).length < rule.conditions.length ? `<button type="button" class="bt-link-button" data-dedupe="${key}">Remove identical conditions</button>` : ''}
   </div>`;
 }
 
@@ -61,6 +82,7 @@ function field(label, input, hint = '', visible = false) {
 }
 
 function render(panel, app) {
+  const expanded = new Map([...panel.querySelectorAll('.bt-settings-section')].map(section => [section.dataset.section, section.open]));
   const s = app.state.strategy;
   const { errors, warnings } = validateStrategy(s);
   const sides = s.direction === 'both' ? ['long', 'short'] : [s.direction];
@@ -87,15 +109,15 @@ function render(panel, app) {
     </section>
 
     <section class="bt-pane bt-inspector" aria-label="Strategy settings">
-      <fieldset class="bt-prop-group"><legend>Market</legend>
+      <details class="bt-settings-section" data-section="market" open><summary>Market</summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Market</legend>
         ${field('Symbol', `<input data-path="symbol" value="${escapeHtml(s.symbol)}" maxlength="12" spellcheck="false" class="bt-mono">`, 'US equities and ETFs from the provider chain')}
         ${field('Timeframe', `<select data-path="interval">${['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W', '1M'].map(value => `<option${value === s.interval ? ' selected' : ''}>${value}</option>`).join('')}</select>`, COVERAGE_NOTES[s.interval])}
         ${field('Start', `<input type="date" data-path="start" value="${s.start || ''}">`, DAILY_FAMILY.has(s.interval) ? 'Earlier bars are loaded only to warm up indicators.' : 'Intraday history is limited to the provider window.')}
         ${field('End', `<input type="date" data-path="end" value="${s.end || ''}">`, 'Empty means the latest available bar')}
         ${field('Direction', `<select data-path="direction">${[['long', 'Long only'], ['short', 'Short only'], ['both', 'Long and short']].map(([value, label]) => `<option value="${value}"${value === s.direction ? ' selected' : ''}>${label}</option>`).join('')}</select>`, 'Shorts are simulated and cash-collateralised')}
         ${field('Benchmark', `<input data-path="benchmark" value="${escapeHtml(s.benchmark || '')}" maxlength="12" placeholder="${escapeHtml(s.symbol)} hold" spellcheck="false" class="bt-mono">`, 'Empty means buy and hold the traded symbol')}
-      </fieldset>
-      <fieldset class="bt-prop-group"><legend>Capital and risk</legend>
+      </fieldset></details>
+      <details class="bt-settings-section" data-section="risk" open><summary>Capital and risk</summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Capital and risk</legend>
         ${field('Capital, $', `<input type="number" min="100" step="1000" data-path="capital.initial" value="${s.capital.initial}">`)}
         ${field('Sizing', `<select data-path="sizing.mode">${[['riskPct', 'Risk % per trade'], ['equityPct', '% of equity'], ['fixedNotional', 'Fixed amount']].map(([value, label]) => `<option value="${value}"${value === s.sizing.mode ? ' selected' : ''}>${label}</option>`).join('')}</select>`)}
         ${sizingField}
@@ -103,14 +125,14 @@ function render(panel, app) {
         ${field('Stop-loss, %', `<input type="number" min="0" max="99" step="0.1" data-path="risk.stopLossPct" value="${s.risk.stopLossPct}">`, '0 turns it off')}
         ${field('Take-profit, %', `<input type="number" min="0" max="1000" step="0.1" data-path="risk.takeProfitPct" value="${s.risk.takeProfitPct}">`, '0 turns it off')}
         ${field('Trailing stop, %', `<input type="number" min="0" max="99" step="0.1" data-path="risk.trailingStopPct" value="${s.risk.trailingStopPct}">`, 'Trails the best completed candle. 0 turns it off.')}
-      </fieldset>
-      <fieldset class="bt-prop-group"><legend>Costs and execution</legend>
+      </fieldset></details>
+      <details class="bt-settings-section" data-section="costs" open><summary>Costs and execution</summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Costs and execution</legend>
         ${field('Commission, bps', `<input type="number" min="0" max="1000" step="0.5" data-path="costs.commissionBps" value="${s.costs.commissionBps}">`, 'Basis points of notional, per fill')}
         ${field('Per order, $', `<input type="number" min="0" step="0.5" data-path="costs.commissionPerOrder" value="${s.costs.commissionPerOrder}">`, 'Fixed commission per order')}
         ${field('Slippage, bps', `<input type="number" min="0" max="1000" step="0.5" data-path="costs.slippageBps" value="${s.costs.slippageBps}">`)}
         ${field('Spread, bps', `<input type="number" min="0" max="1000" step="0.5" data-path="costs.spreadBps" value="${s.costs.spreadBps}">`, 'Half the spread is paid on each fill')}
         ${field('Fill at', `<select data-path="execution.fill"><option value="nextOpen"${s.execution.fill === 'nextOpen' ? ' selected' : ''}>Next candle open</option><option value="close"${s.execution.fill === 'close' ? ' selected' : ''}>Signal candle close</option></select>`, s.execution.fill === 'close' ? 'Optimistic: assumes you trade at the close that produced the signal.' : '', s.execution.fill === 'close')}
-      </fieldset>
+      </fieldset></details>
     </section>
 
     <section class="bt-pane bt-library" aria-labelledby="bt-library-title">
@@ -129,9 +151,15 @@ function render(panel, app) {
         <li>Starting capital ${money(s.capital.initial)}, fractional shares.</li></ul></details>
     </section>
   </div>`;
+  panel.querySelectorAll('.bt-settings-section').forEach(section => {
+    if (expanded.has(section.dataset.section)) section.open = expanded.get(section.dataset.section);
+  });
 }
 
 export function mountStrategy(panel, app) {
+  // Older drafts can contain repeated identical rows after repeated Add clicks.
+  const draft = JSON.parse(JSON.stringify(app.state.strategy));
+  if (removeDuplicateRules(draft)) app.setStrategy(draft, { silent: true });
   const rerender = () => {
     const focused = document.activeElement?.dataset?.path;
     render(panel, app);
@@ -190,13 +218,22 @@ export function mountStrategy(panel, app) {
         return strategy;
       });
       rerender();
+    } else if (target.dataset.dedupe) {
+      const key = target.dataset.dedupe;
+      app.setStrategy(strategy => { strategy.rules[key].conditions = uniqueConditions(strategy.rules[key].conditions); return strategy; });
+      rerender();
     } else if (target.dataset.remove) {
       const [key, index] = target.dataset.remove.split(':');
       app.setStrategy(strategy => { strategy.rules[key].conditions.splice(Number(index), 1); return strategy; });
       rerender();
     } else if (target.dataset.load) {
       const saved = store.listStrategies().find(item => item.id === target.dataset.load);
-      if (saved) { app.setStrategy(JSON.parse(JSON.stringify(saved))); rerender(); app.toast(`Loaded "${saved.name}".`); }
+      if (saved) {
+        const loaded = JSON.parse(JSON.stringify(saved));
+        const removed = removeDuplicateRules(loaded);
+        app.setStrategy(loaded); rerender();
+        app.toast(removed ? `Loaded "${saved.name}" and removed identical conditions.` : `Loaded "${saved.name}".`);
+      }
     } else if (target.dataset.duplicate) {
       const copy = store.duplicateStrategy(target.dataset.duplicate);
       if (copy) { rerender(); app.toast(`Duplicated as "${copy.name}".`); }

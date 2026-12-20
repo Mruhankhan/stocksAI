@@ -651,3 +651,125 @@ body.is-resizing .shell-resizer { background: color-mix(in srgb, var(--color-acc
   .shell-rail-item[data-tip]::after { transition: none !important; }
   .shell-ready .chart-loading::before { animation: none; width: 100%; opacity: 0.35; }
 }
+
+/* Non-home workspace material and chart tokens. */
+:root:has(body.terminal-page) {
+  --liquid-base: #07090e;
+  --liquid-data: #111925;
+  --liquid-panel: #101622;
+  --liquid-raised: #182332;
+  --liquid-glass: rgba(16, 22, 34, 0.62);
+  --liquid-rim: rgba(255, 255, 255, 0.14);
+  --liquid-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+  --liquid-cyan: #79cbd1;
+  --liquid-ink: #e4edf4;
+  --liquid-muted: #a0afbe;
+  --liquid-ambient: radial-gradient(ellipse at 8% 0%, rgba(70, 170, 180, 0.07), transparent 42%),
+    radial-gradient(ellipse at 94% 20%, rgba(110, 135, 165, 0.06), transparent 38%), var(--liquid-base);
+  --color-chart: var(--liquid-base);
+  --color-rail: var(--liquid-panel);
+  --color-paper: var(--liquid-panel);
+  --color-paper-2: var(--liquid-data);
+  --color-paper-3: var(--liquid-raised);
+  --color-rule: #263343;
+  --color-rule-2: #394a5b;
+  --color-ink: var(--liquid-ink);
+  --color-ink-2: #bdcbd7;
+  --color-muted: var(--liquid-muted);
+  --color-accent: var(--liquid-cyan);
+  --color-accent-2: #a7b8dc;
+  --color-accent-ink: #071216;
+  --color-focus: #8ce2e7;
+  --shell-rail-bg: var(--liquid-panel);
+  --shell-status-bg: var(--liquid-panel);
+  --grid-line: rgba(109, 139, 160, 0.16);
+  --chart-axis: #9baaba;
+  --chart-crosshair: #617b8c;
+}
+body.terminal-page {
+  background: var(--liquid-ambient);
+  font-variant-numeric: tabular-nums;
+}
+body.terminal-page .shell-rail,
+body.terminal-page .app-bar {
+  background: var(--liquid-panel);
+  box-shadow: var(--liquid-highlight);
+  border-color: var(--liquid-rim);
+}
+body.terminal-page .terminal-app.shell-ready { background: transparent; }
+body.terminal-page .shell-rail { border-right: 1px solid var(--liquid-rim); }
+.shell-rail.is-expanded .shell-rail-item, .shell-rail.is-open .shell-rail-item { gap: 8px; padding-inline: 8px; }
+.shell-rail-label { min-width: 0; }
+.shell-rail:not(.is-expanded):not(.is-open) .shell-rail-item { justify-content: center; padding-inline: 0; }
+.shell-rail:not(.is-expanded):not(.is-open) :is(.shell-rail-label, .shell-rail-hint, .shell-kbd) { display: none; }
+.shell-rail-hint, .shell-command-trigger .shell-kbd {
+  flex: 0 0 auto; margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.shell-rail-hint { font-weight: 500; font-size: 9px; }
+.shell-command-trigger { border-radius: 10px; gap: 8px; }
+body.terminal-page .shell-rail-item.is-active,
+body.terminal-page .shell-ready .overview-pill,
+body.terminal-page .shell-ready .market-state { border-radius: 7px; }
+body.terminal-page .shell-rail-item.is-active {
+  border-color: var(--liquid-rim); background: var(--liquid-raised); box-shadow: var(--liquid-highlight);
+}
+body.terminal-page .shell-ready .market-overview {
+  gap: 12px; padding: 6px 14px; min-height: 38px; background: var(--liquid-panel);
+}
+body.terminal-page .shell-ready .overview-pills { gap: 7px; flex: 1 1 auto; }
+body.terminal-page .shell-ready .overview-pill { flex: 0 0 auto; padding: 4px 9px; }
+body.terminal-page .shell-ready .overview-status { flex: 0 0 auto; margin-left: auto; }
+body.terminal-page :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid var(--color-focus); outline-offset: 2px;
+}
+@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+  body.terminal-page :is(.shell-rail, .app-bar, .shell-command-dialog, .tour-menu) {
+    background: var(--liquid-glass);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    backdrop-filter: blur(16px) saturate(140%);
+    border-color: var(--liquid-rim);
+    box-shadow: var(--liquid-highlight);
+  }
+  body.terminal-page .shell-rail-item.is-active,
+  body.terminal-page .shell-command-trigger {
+    background: color-mix(in srgb, var(--liquid-cyan) 9%, var(--liquid-glass));
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  body.terminal-page :is(.shell-rail, .app-bar, .shell-command-dialog, .tour-menu, .shell-rail-item.is-active, .shell-command-trigger) {
+    background: var(--liquid-panel); -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+}
+/* Reserve a dock for Tutorials above the workspace controls. */
+body.terminal-page .tour-launcher {
+  top: 7px; right: 12px; bottom: auto; min-height: 34px;
+  background: var(--liquid-raised); color: var(--liquid-ink); border-color: var(--liquid-rim);
+  box-shadow: var(--liquid-highlight); border-radius: 9px;
+}
+body.terminal-page .tour-launcher:hover,
+body.terminal-page .tour-launcher[aria-expanded='true'] { border-color: var(--liquid-cyan); color: var(--liquid-cyan); }
+body.terminal-page .tour-menu { top: 49px; right: 12px; bottom: 38px; }
+body.terminal-page .app-bar { padding-right: 150px; }
+@media (max-width: 700px) {
+  body.terminal-page .app-bar { padding-top: 49px; padding-right: 10px; height: auto; }
+  body.terminal-page .tour-menu { top: 49px; bottom: 38px; }
+  body.terminal-page .shell-ready .market-overview { gap: 8px; padding-inline: 8px; }
+}
+@media (max-width: 1000px) {
+  .terminal-page .terminal-app.shell-ready:not(.bt-app) { grid-template-rows: 98px 80px 40px minmax(0, 1fr); }
+  .terminal-page.workspace-page .terminal-app:not(.workspace-app):not(.bt-app) { grid-template-rows: 98px 64px minmax(0, 1fr); }
+  .terminal-page .shell-ready :is(.watchlist-panel, .ai-panel, .orderflow-panel, .levels-panel) { top: 218px; }
+}
+@media (max-width: 800px) {
+  .terminal-page .terminal-app.shell-ready:not(.bt-app) { grid-template-rows: 98px 112px 36px minmax(0, 1fr); }
+  .terminal-page .shell-ready :is(.watchlist-panel, .ai-panel, .orderflow-panel, .levels-panel) { top: 246px; }
+}
+@media (min-width: 701px) and (max-width: 1000px) {
+  body.terminal-page .app-bar { padding-top: 49px; padding-right: 10px; height: auto; }
+}
+@media (max-width: 1000px) {
+  body.terminal-page .app-bar { position: relative; }
+  body.terminal-page .shell-ready .app-bar > .shell-menu-button { position: absolute; top: 8px; left: 12px; }
+  body.terminal-page .shell-ready .app-bar > .brand { position: absolute; top: 10px; left: 54px; display: flex; }
+  body.terminal-page.workspace-page:not(.bt-page) .app-bar > .brand { position: absolute; top: 10px; left: 12px; }
+}

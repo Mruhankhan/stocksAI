@@ -13,17 +13,17 @@
 
 html:root {
   /* Palette */
-  --ws: #0b0c0e;
-  --pane: #111316;
-  --pane-2: #16191d;
-  --slate: #1d2126;
-  --rule: #24282e;
-  --rule-strong: #323840;
-  --ink: #e3e6ea;
-  --ink-2: #a4abb4;
-  --muted: #6c737d;
-  --violet: #9c8cf2;
-  --violet-wash: rgba(156, 140, 242, 0.12);
+  --ws: #07090e;
+  --pane: #101622;
+  --pane-2: #111925;
+  --slate: #182332;
+  --rule: #263343;
+  --rule-strong: #394a5b;
+  --ink: #e4edf4;
+  --ink-2: #bdcbd7;
+  --muted: #a0afbe;
+  --violet: #79cbd1;
+  --violet-wash: rgba(121, 203, 209, 0.12);
   --pos: #3db27e;
   --neg: #e2584f;
   --amber: #d6a03f;
@@ -596,4 +596,57 @@ body.bt-page .app-bar .bt-session[data-state="extended"] { color: var(--amber); 
 @media (prefers-reduced-motion: reduce) {
   .bt-progress-bar span { transition: none; }
   .bt-run-status[data-state="running"]::before { animation: none; }
+}
+
+/* Workspace controls remain opaque for legibility over the glass chrome. */
+.bt-page.terminal-page { background: var(--liquid-ambient, var(--ws)); font-variant-numeric: tabular-nums; }
+.bt-page .app-bar.bt-header {
+  padding-right: 154px; flex-wrap: wrap; height: auto; min-height: var(--bt-header);
+  background: var(--liquid-panel, var(--pane)); border-bottom: 1px solid var(--liquid-rim, var(--rule));
+}
+.terminal-app.bt-app { grid-template-rows: auto var(--bt-strip) minmax(0, 1fr); background: transparent; }
+.bt-page :is(select, input[type='number'], input[type='date'], input[type='text'], input:not([type])) {
+  color-scheme: dark; background-color: var(--pane-2); color: var(--ink);
+  border: 1px solid var(--rule-strong); border-radius: 7px;
+  font-variant-numeric: tabular-nums; accent-color: var(--violet);
+}
+.bt-page :is(select, input):focus-visible, .bt-page summary:focus-visible {
+  outline: 2px solid var(--violet); outline-offset: 2px;
+}
+.bt-page select { appearance: auto; }
+.bt-page input[type='date']::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 0.85; }
+.bt-inspector { padding: 8px var(--s4) var(--s4); }
+.bt-settings-section {
+  border: 1px solid var(--rule-strong); border-radius: 10px;
+  background: var(--pane); overflow: clip;
+}
+.bt-settings-section + .bt-settings-section { margin-top: 10px; }
+.bt-settings-section > summary {
+  display: flex; align-items: center; gap: 8px; padding: 10px 12px;
+  color: var(--ink); background: var(--pane-2); font-size: var(--fs-body);
+  font-weight: 600; cursor: pointer; list-style: none;
+}
+.bt-settings-section > summary::before {
+  content: ''; width: 6px; height: 6px; border: solid var(--muted);
+  border-width: 0 1px 1px 0; transform: rotate(-45deg); flex: 0 0 auto;
+}
+.bt-settings-section[open] > summary::before { transform: rotate(45deg); }
+.bt-settings-section > .bt-prop-group { padding: 4px 12px 8px; margin: 0; }
+.bt-settings-section .bt-prop { min-height: 38px; gap: 4px 10px; }
+.bt-settings-section .bt-prop > :is(input, select) { min-height: 30px; }
+.bt-page .bt-condition { background: var(--pane-2); border-radius: 7px; }
+.bt-page .bt-tabs [role='tab'][aria-selected='true'] {
+  background: var(--slate); border-top-color: var(--violet); box-shadow: inset 0 1px 0 var(--liquid-rim, var(--rule));
+}
+@supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+  .bt-page .app-bar.bt-header { background: var(--liquid-glass, var(--pane)); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .bt-page .app-bar.bt-header { background: var(--pane); }
+}
+@media (max-width: 1000px) {
+  .bt-page .app-bar.bt-header { padding: 49px var(--s3) 6px; }
+}
+@media (max-width: 700px) {
+  .bt-settings-section .bt-prop > :is(input, select) { min-height: 36px; }
 }
