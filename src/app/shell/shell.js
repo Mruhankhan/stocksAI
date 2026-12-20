@@ -63,7 +63,7 @@ function railRoute(route, active) {
   return `<a class="shell-rail-item${isActive ? ' is-active' : ''}" href="${route.href}" data-tip="${route.label}" aria-label="${route.label}"${isActive ? ' aria-current="page"' : ''}>
     <span class="shell-rail-icon">${icon(route.icon, 18)}</span>
     <span class="shell-rail-label">${route.label}</span>
-    <span class="shell-rail-hint">${route.hint}</span>
+    <kbd class="shell-rail-hint">${route.hint}</kbd>
   </a>`;
 }
 
