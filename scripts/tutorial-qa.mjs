@@ -15,13 +15,17 @@ try {
   await mkdir('docs/tutorial-screenshots', { recursive: true });
   for (const path of ['/', '/backtest.html', '/portfolio.html', '/maritime.html']) {
     await page.goto(base + path, { waitUntil: 'domcontentloaded' });
-    await new Promise(resolve => setTimeout(resolve, 500));
-    assert.equal(await page.$('[data-tour-help], [data-tour-help-mobile], .tour-welcome'), null, `Unexpected tutorial entry on ${path}`);
+    await page.waitForSelector('[data-tour-help]');
+    assert.equal(await page.$('.tour-welcome'), null, `Unexpected onboarding on ${path}`);
+    await page.click('[data-tour-help]');
+    await page.waitForSelector('.tour-menu');
+    const panel = await page.$eval('.tour-menu', el => { const r = el.getBoundingClientRect(); return { right: innerWidth - r.right, width: r.width, height: r.height }; });
+    assert.ok(panel.right >= 0 && panel.right <= 20 && panel.width > 200 && panel.height > 200, `Panel not visible on right at ${path}`);
+    await page.click('[data-close]');
   }
   await page.goto(base + '/terminal.html', { waitUntil: 'domcontentloaded' });
-  await page.click('[data-skip-welcome]');
-  await page.click('#shell-rail-toggle');
-  await page.waitForSelector('.shell-rail.is-expanded');
+  await page.waitForSelector('[data-tour-help]');
+  assert.equal(await page.$('.tour-welcome'), null);
   await page.click('[data-tour-help]');
   await page.click('[data-start="watchlist"]');
   await page.waitForSelector('.tour-lesson');
@@ -46,18 +50,26 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => !document.querySelector('.stocks-tour-popover'));
   await page.setViewport({ width: 390, height: 844 });
+  for (const path of ['/', '/backtest.html', '/portfolio.html', '/maritime.html']) {
+    await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+    await page.waitForSelector('[data-tour-help]');
+    await page.click('[data-tour-help]');
+    await page.waitForSelector('.tour-menu');
+    const right = await page.$eval('.tour-menu', el => innerWidth - el.getBoundingClientRect().right);
+    assert.ok(right >= 0 && right <= 16, `Mobile panel not on right at ${path}`);
+    await page.click('[data-close]');
+  }
   await page.goto(base + '/terminal.html', { waitUntil: 'domcontentloaded' });
-  await page.click('[data-tour-help-mobile]');
-  await page.click('.tour-menu summary');
+  await page.click('[data-tour-help]');
   await page.click('[data-start="portfolio-basics"]');
   await page.waitForFunction(() => location.pathname === '/portfolio.html');
   await page.waitForSelector('.tour-lesson');
   await page.click('[data-exit]');
-  assert.equal(await page.$('[data-tour-help], [data-tour-help-mobile]'), null);
+  assert.ok(await page.$('[data-tour-help]'));
   await page.goto(base + '/terminal.html', { waitUntil: 'domcontentloaded' });
-  await page.click('[data-tour-help-mobile]');
+  await page.click('[data-tour-help]');
   await page.waitForSelector('.tour-menu');
   await page.click('[data-close]');
   assert.deepEqual(errors, []);
-  console.log(JSON.stringify({ result: 'passed', checks: ['no tutorial entry or onboarding outside Terminal', 'rail Tutorials', 'real watchlist persistence', 'Next and Back', 'exit', 'resume and refresh', 'mobile Tutorials', 'cross-workspace portfolio spotlight'], pageErrors: errors }));
+  console.log(JSON.stringify({ result: 'passed', checks: ['right-side Tutorials on all workspaces', 'real watchlist persistence', 'Next and Back', 'exit', 'resume and refresh', 'mobile Tutorials', 'cross-workspace portfolio spotlight'], pageErrors: errors }));
 } finally { await browser.close(); }

@@ -14,7 +14,7 @@ Navigation, beginner and advanced paths are defined in `src/tutorial/tours.js`. 
 | Command trigger | `[data-shell-command]` | Find your way around · Search the command palette |
 | Command search and results | `#shell-command-input, #shell-command-list` | Find your way around · Search the command palette |
 | Shortcut reference | `[data-shell-help], .shell-help-dialog` | Find your way around · Keyboard shortcuts |
-| Terminal Tutorials menu and workflow list | `[data-tour-help], .tour-menu` | Find your way around · Return to Tutorials |
+| Tutorials panel and workflow list | `[data-tour-help], .tour-menu` | Find your way around · Return to Tutorials |
 | Resume and other tutorials | `.tour-menu` | Find your way around · Return to Tutorials |
 | Onboarding choices | `.tour-welcome` | StocksAI essentials and Quantitative research path |
 | Spotlight navigation | `.stocks-tour-popover, .tour-fallback` | Every workflow · Back, Next, Exit and Finish |
