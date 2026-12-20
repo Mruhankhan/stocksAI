@@ -47,7 +47,9 @@ export class LineChart {
     if (points.length < 2) {
       ctx.fillStyle = css('--color-muted');
       ctx.font = `400 12px ${css('--font-body')}`;
-      ctx.fillText('Not enough data points', 12, height / 2);
+      ctx.textAlign = 'center';
+      ctx.fillText('No data to display', width / 2, height / 2);
+      ctx.textAlign = 'start';
       return;
     }
     const min = Math.min(...points.map(point => point.value));
@@ -62,7 +64,7 @@ export class LineChart {
     const x = time => pad + (time - minTime) / timeSpan * (plotWidth - pad);
     const y = value => pad + (1 - (value - min) / range) * (height - pad * 2);
     // Gridlines + value axis.
-    ctx.font = `400 10px ${css('--font-body')}`;
+    ctx.font = `400 10px ${css('--font-mono')}`;
     ctx.lineWidth = 1;
     for (let index = 0; index <= 4; index += 1) {
       const row = pad + index * (height - pad * 2) / 4;

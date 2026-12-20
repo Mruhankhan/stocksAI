@@ -184,8 +184,11 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   // Skip link -----------------------------------------------------------------
   const skip = document.createElement('a');
   skip.className = 'shell-skip';
-  skip.href = '#price-chart';
-  skip.textContent = 'Skip to chart';
+  const chart = $('#price-chart', app);
+  const main = $('main', app);
+  if (!chart && main && !main.id) main.id = 'workspace-main';
+  skip.href = chart ? '#price-chart' : `#${main?.id || 'app'}`;
+  skip.textContent = chart ? 'Skip to chart' : 'Skip to workspace';
   app.prepend(skip);
 
   // Navigation rail -----------------------------------------------------------
@@ -217,6 +220,10 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
     menuButton.setAttribute('aria-expanded', 'false');
     menuButton.innerHTML = icon('menu', 18);
     appBar.prepend(menuButton);
+    const mobileTitle = document.createElement('span');
+    mobileTitle.className = 'shell-mobile-title';
+    mobileTitle.textContent = WORKSPACES.find(route => route.key === workspace)?.label || 'Workspace';
+    appBar.append(mobileTitle);
 
     commandTrigger = document.createElement('button');
     commandTrigger.type = 'button';
@@ -579,11 +586,17 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
     if (open) $('.shell-rail-item.is-active', rail)?.focus?.();
   }
 
+  function shouldExpandRail() {
+    try {
+      const preference = localStorage.getItem(RAIL_STORAGE);
+      return preference === null ? window.innerWidth >= 1350 : preference === '1';
+    } catch { return window.innerWidth >= 1350; }
+  }
   if (!mobileQuery.matches) {
-    try { if (localStorage.getItem(RAIL_STORAGE) === '1') {
+    if (shouldExpandRail()) {
       rail.classList.add('is-expanded');
       document.body.classList.add('shell-rail-expanded');
-    } } catch { /* storage unavailable */ }
+    }
   }
   syncRailControl();
 
@@ -599,10 +612,10 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
       rail.classList.remove('is-expanded');
       document.body.classList.remove('shell-rail-expanded');
     } else {
-      try { if (localStorage.getItem(RAIL_STORAGE) === '1') {
+      if (shouldExpandRail()) {
         rail.classList.add('is-expanded');
         document.body.classList.add('shell-rail-expanded');
-      } } catch { /* storage unavailable */ }
+      }
     }
     syncRailControl();
   });
