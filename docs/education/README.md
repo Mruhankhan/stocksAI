@@ -1,6 +1,6 @@
 # StocksAI workspace education
 
-Open **Tutorials** beside Command and Shortcuts in the Terminal rail. On small screens use the visible Tutorials button. Choose a workflow or open **All other tutorials**. Other workspaces and the homepage have no Tutorials entry point or onboarding prompt. A lesson started in the Terminal can guide you to its workspace.
+Open **Tutorials** at the lower right of Terminal, Backtesting, Portfolio, Maritime or Research home. The right-side panel offers the current workspace's lessons and **All other tutorials**. A lesson can guide you to its workspace.
 
 ## Content and coverage
 
