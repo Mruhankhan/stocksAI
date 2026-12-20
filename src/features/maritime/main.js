@@ -9,6 +9,8 @@
 // - Market intelligence quotes come from the existing provider chain and are
 //   DELAYED; port reference coordinates are public static facts.
 import '#styles/terminal.css';
+import { mountShell } from '#app/shell/shell.js';
+import { brandMark } from '#components/icons.js';
 import { fetchSummary } from '#services/market-data.js';
 import { createProjection, buildTrack, haversineNm, positionFreshness, trackDistanceNm, vesselCategory } from './geo.js';
 import { PORTS, MARKET_INTEL, AIS_PROVIDER_INFO } from './reference.js';
@@ -21,9 +23,9 @@ const nm = value => Number.isFinite(value) ? `${compact.format(value)} NM` : 'â€
 
 const app = document.querySelector('#app');
 app.innerHTML = `
-  <div class="terminal-app">
+  <div class="terminal-app workspace-app">
     <header class="app-bar">
-      <a class="brand" href="/"><span>stocks<span>AI</span></span></a>
+      <a class="brand" href="/" aria-label="StocksAI home">${brandMark()}<span>stocks<span>AI</span></span></a>
       <span class="workspace-title">Maritime research</span>
       <nav class="workspace-nav" aria-label="Workspaces">
         <a href="/terminal.html">Terminal</a>
@@ -43,7 +45,7 @@ app.innerHTML = `
         <span>Demo fleet (simulated)</span>
       </label>
     </section>
-    <div class="terminal-grid maritime-grid">
+    <div class="workspace-grid maritime-grid">
       <main class="chart-workspace">
         <div class="chart-stage maritime-stage">
           <canvas id="world-map" data-tour="world-map" aria-label="World map with vessel positions and major ports"></canvas>
@@ -77,6 +79,8 @@ app.innerHTML = `
     </div>
   </div>
 `;
+
+mountShell({ workspace: 'maritime' });
 
 const canvas = $('#world-map');
 const context = canvas.getContext('2d');

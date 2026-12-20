@@ -109,7 +109,7 @@ function render(panel, app) {
     </section>
 
     <section class="bt-pane bt-inspector" aria-label="Strategy settings">
-      <details class="bt-settings-section" data-section="market" open><summary>Market</summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Market</legend>
+      <details class="bt-settings-section" data-section="market" open><summary>Market <span class="bt-settings-summary">${escapeHtml(s.symbol)} · ${escapeHtml(s.interval)}</span></summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Market</legend>
         ${field('Symbol', `<input data-path="symbol" value="${escapeHtml(s.symbol)}" maxlength="12" spellcheck="false" class="bt-mono">`, 'US equities and ETFs from the provider chain')}
         ${field('Timeframe', `<select data-path="interval">${['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W', '1M'].map(value => `<option${value === s.interval ? ' selected' : ''}>${value}</option>`).join('')}</select>`, COVERAGE_NOTES[s.interval])}
         ${field('Start', `<input type="date" data-path="start" value="${s.start || ''}">`, DAILY_FAMILY.has(s.interval) ? 'Earlier bars are loaded only to warm up indicators.' : 'Intraday history is limited to the provider window.')}
@@ -117,7 +117,7 @@ function render(panel, app) {
         ${field('Direction', `<select data-path="direction">${[['long', 'Long only'], ['short', 'Short only'], ['both', 'Long and short']].map(([value, label]) => `<option value="${value}"${value === s.direction ? ' selected' : ''}>${label}</option>`).join('')}</select>`, 'Shorts are simulated and cash-collateralised')}
         ${field('Benchmark', `<input data-path="benchmark" value="${escapeHtml(s.benchmark || '')}" maxlength="12" placeholder="${escapeHtml(s.symbol)} hold" spellcheck="false" class="bt-mono">`, 'Empty means buy and hold the traded symbol')}
       </fieldset></details>
-      <details class="bt-settings-section" data-section="risk" open><summary>Capital and risk</summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Capital and risk</legend>
+      <details class="bt-settings-section" data-section="risk" open><summary>Capital and risk <span class="bt-settings-summary">${s.risk.stopLossPct}% stop · ${s.risk.maxPositions} max</span></summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Capital and risk</legend>
         ${field('Capital, $', `<input type="number" min="100" step="1000" data-path="capital.initial" value="${s.capital.initial}">`)}
         ${field('Sizing', `<select data-path="sizing.mode">${[['riskPct', 'Risk % per trade'], ['equityPct', '% of equity'], ['fixedNotional', 'Fixed amount']].map(([value, label]) => `<option value="${value}"${value === s.sizing.mode ? ' selected' : ''}>${label}</option>`).join('')}</select>`)}
         ${sizingField}
@@ -126,7 +126,7 @@ function render(panel, app) {
         ${field('Take-profit, %', `<input type="number" min="0" max="1000" step="0.1" data-path="risk.takeProfitPct" value="${s.risk.takeProfitPct}">`, '0 turns it off')}
         ${field('Trailing stop, %', `<input type="number" min="0" max="99" step="0.1" data-path="risk.trailingStopPct" value="${s.risk.trailingStopPct}">`, 'Trails the best completed candle. 0 turns it off.')}
       </fieldset></details>
-      <details class="bt-settings-section" data-section="costs" open><summary>Costs and execution</summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Costs and execution</legend>
+      <details class="bt-settings-section" data-section="costs" open><summary>Costs and execution <span class="bt-settings-summary">${s.costs.commissionBps} bps · ${s.execution.fill === 'nextOpen' ? 'Next open' : 'Close'}</span></summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Costs and execution</legend>
         ${field('Commission, bps', `<input type="number" min="0" max="1000" step="0.5" data-path="costs.commissionBps" value="${s.costs.commissionBps}">`, 'Basis points of notional, per fill')}
         ${field('Per order, $', `<input type="number" min="0" step="0.5" data-path="costs.commissionPerOrder" value="${s.costs.commissionPerOrder}">`, 'Fixed commission per order')}
         ${field('Slippage, bps', `<input type="number" min="0" max="1000" step="0.5" data-path="costs.slippageBps" value="${s.costs.slippageBps}">`)}

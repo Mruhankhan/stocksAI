@@ -82,7 +82,7 @@ export class TerminalChart {
     ctx.lineWidth = draft ? 1 : 1.5;
     if (item.type === 'level') {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.plotWidth, y); ctx.stroke();
-      ctx.font = `500 10px ${css('--font-body')}`;
+      ctx.font = `500 10px ${css('--font-mono')}`;
       ctx.fillText(number(a.price), 8, y - 5);
       return;
     }
@@ -93,7 +93,7 @@ export class TerminalChart {
     }
     if (x === null) return;
     if (item.type === 'text') {
-      ctx.font = `500 12px ${css('--font-body')}`;
+      ctx.font = `500 12px ${css('--font-mono')}`;
       ctx.fillText(item.text || 'Note', x + 6, y - 6);
       return;
     }
@@ -219,7 +219,7 @@ export class TerminalChart {
     const span = max - min;
     const y = value => pad + (max - value) / span * height;
     this.frame = { first, last, max, min, span, height, pad, y };
-    ctx.font = `400 11px ${css('--font-body')}`;
+    ctx.font = `400 11px ${css('--font-mono')}`;
     ctx.lineWidth = 1;
     for (let index = 0; index <= 7; index += 1) {
       const row = pad + index * height / 7;
@@ -248,8 +248,8 @@ export class TerminalChart {
         ctx.globalAlpha = 1;
       }
     }
-    if (this.indicators.ema9) this.drawSeries(calculateEma(this.candles, 9), css('--color-amber'));
-    if (this.indicators.ema21) this.drawSeries(calculateEma(this.candles, 21), css('--color-violet'));
+    if (this.indicators.ema9) this.drawSeries(calculateEma(this.candles, 9), css('--chart-ema-fast'));
+    if (this.indicators.ema21) this.drawSeries(calculateEma(this.candles, 21), css('--chart-ema-slow'));
     if (this.indicators.vwap) this.drawSeries(calculateVwap(this.candles), css('--color-accent'));
     if (this.indicators.profile) this.drawVolumeProfile(visible, first, last);
     if (this.showLevels) this.drawSupportResistance();
@@ -279,10 +279,17 @@ export class TerminalChart {
       ctx.fillText(number(lastCandle.close), this.plotWidth + 9, y(lastCandle.close) + 4);
     }
     ctx.fillStyle = css('--chart-axis');
+    let labelRight = 0;
     visible.forEach((candle, index) => {
       const actualIndex = first + index;
-      if (actualIndex % Math.max(1, Math.ceil(95 / this.spacing)) !== 0) return;
-      ctx.fillText(this.formatTime(candle.time).replace(',', ''), (actualIndex - this.firstIndex) * this.spacing - 30, this.height - 6);
+      const center = (actualIndex - this.firstIndex) * this.spacing;
+      if (center < labelRight + 12) return;
+      const label = this.formatTime(candle.time).replace(',', '');
+      const width = ctx.measureText(label).width;
+      const left = Math.max(0, center - width / 2);
+      if (left < labelRight + 12 || left + width > this.plotWidth) return;
+      ctx.fillText(label, left, this.height - 6);
+      labelRight = left + width;
     });
     this.drawCursor();
   }
@@ -317,10 +324,10 @@ export class TerminalChart {
       ctx.beginPath(); ctx.moveTo(0, pocY); ctx.lineTo(this.plotWidth, pocY); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = css('--color-amber');
-      ctx.font = `500 9px ${css('--font-body')}`;
+      ctx.font = `500 9px ${css('--font-mono')}`;
       ctx.fillText('POC', 6, pocY - 4);
     }
-    ctx.font = `500 9px ${css('--font-body')}`;
+    ctx.font = `500 9px ${css('--font-mono')}`;
     ctx.fillStyle = css('--color-muted');
     ctx.fillText('Vol@Price (est.)', x0 + 4, this.frame.pad + 9);
     ctx.restore();
@@ -334,7 +341,7 @@ export class TerminalChart {
     const supports = levels.filter(level => level.role === 'support').sort((a, b) => b.price - a.price).slice(0, 3);
     const resistances = levels.filter(level => level.role === 'resistance').sort((a, b) => a.price - b.price).slice(0, 3);
     ctx.save();
-    ctx.font = `500 10px ${css('--font-body')}`;
+    ctx.font = `500 10px ${css('--font-mono')}`;
     for (const level of [...supports, ...resistances]) {
       const y = this.frame.y(level.price);
       if (y < this.frame.pad || y > this.height - 24) continue;

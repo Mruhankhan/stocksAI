@@ -14,7 +14,7 @@ export class SeriesChart extends LineChart {
   format(value) { return this.formatter ? this.formatter(value) : super.format(value); }
 }
 
-export const OVERLAY_COLORS = ['#6F9BD2', '#D6A03F', '#B0B6BE', '#C48BB4', '#5FB3B3', '#D9895A'];
+export const OVERLAY_COLORS = ['#c5ee62', '#aab3a2', '#e0e3d8', '#87927e', '#c6ccb9', '#697464'];
 
 export class ResearchChart extends TerminalChart {
   constructor(canvas, dataWindow) {
@@ -73,7 +73,7 @@ export class ResearchChart extends TerminalChart {
       ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(this.plotWidth, y); ctx.stroke();
       ctx.setLineDash([]);
       ctx.fillStyle = level.color;
-      ctx.font = `500 10px ${css('--font-body')}`;
+      ctx.font = `500 10px ${css('--font-mono')}`;
       ctx.fillText(`${level.label} ${level.price.toFixed(2)}`, 8, y - 4);
     }
     ctx.restore();
@@ -125,7 +125,7 @@ export class ResearchChart extends TerminalChart {
     const items = this.overlays.filter(overlay => overlay.label);
     if (!items.length) return;
     ctx.save();
-    ctx.font = `500 11px ${css('--font-body')}`;
+    ctx.font = `500 11px ${css('--font-mono')}`;
     let x = 10;
     for (const item of items) {
       ctx.fillStyle = item.color;

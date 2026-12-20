@@ -7,6 +7,7 @@
 // symbols that actually loaded.
 import { BACKEND_UNREACHABLE, fetchMarketChart, searchSymbols } from '#services/market-data.js';
 import '#styles/terminal.css';
+import { mountShell } from '#app/shell/shell.js';
 import { renderPortfolio } from './page.js';
 import { LineChart } from '#components/charts/LineChart.js';
 import { buildPortfolioReport, diversificationStats } from '#lib/portfolio.js';
@@ -17,6 +18,7 @@ const percentOr = (value, digits = 2) => Number.isFinite(value) ? `${(value * 10
 const ratioOr = value => Number.isFinite(value) ? Number(value).toFixed(2) : '—';
 
 document.querySelector('#app').innerHTML = renderPortfolio();
+mountShell({ workspace: 'portfolio' });
 
 const DEFAULT_ALLOCATIONS = [
   { symbol: 'SPY', weight: 60 },
