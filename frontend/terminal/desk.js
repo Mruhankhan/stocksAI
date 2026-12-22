@@ -101,7 +101,9 @@ export function mountDesk(state, chart, load) {
   function selected(id,symbol) {
     if (id==='instrument') {
       instrument.set(symbol,null);
-      fetchSummary(symbol).then(data=>{if (picks.instrument===symbol) instrument.set(symbol,data);}).catch(()=>{});
+      fetchSummary(symbol).then(data=>{if (picks.instrument===symbol) instrument.set(symbol,data);}).catch(()=>{
+        if(picks.instrument===symbol) instrument.set(symbol,{meta:{freshness:'Quote unavailable'}});
+      });
     }
     if (id==='results') research.run(symbol);
     if (id==='compare') {
@@ -149,7 +151,10 @@ export function mountDesk(state, chart, load) {
   selected('instrument',state.symbol);
   selected('results',state.symbol);
   selected('compare','SPY');
-  mountMarkets(panels.overview.node,tiles,select);
+  mountMarkets(panels.overview.node,tiles,(_,symbol)=>{
+    desk.reveal('chart');
+    select('chart',symbol);
+  });
   mountAllocation(allocation,loadAllocations(),null);
   matrix.textContent='Aligning daily returns…';
   const assets=[...new Set([state.symbol,...state.watchlistSymbols])].slice(0,5);

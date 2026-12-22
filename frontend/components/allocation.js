@@ -1,5 +1,5 @@
 import { icon } from './icons.js';
-import { alignedDailyReturns, correlationMatrix } from '#lib/portfolio.js';
+import { alignedDailyReturns, correlationMatrix, pearson } from '#lib/portfolio.js';
 import './allocation.css';
 
 export const DEFAULT_ALLOCATIONS = [
@@ -51,6 +51,8 @@ function view(container, name, kind) {
   dialog.setAttribute('aria-label', name);
   const expand = action('Expand ' + name, icon('expand', 14), () => {
     if (dialog.open) return dialog.close();
+    // Dockview detaches inactive panels when crossing the mobile breakpoint.
+    document.body.append(dialog);
     dialog.append(root);
     expand.innerHTML = icon('close', 16);
     expand.setAttribute('aria-label', expand.title = 'Close ' + name);
@@ -59,7 +61,7 @@ function view(container, name, kind) {
   });
   dialog.onclose = () => {
     if (!dialog.isConnected) return;
-    container.append(root);
+    container.append(root,dialog);
     expand.innerHTML = icon('expand', 14);
     expand.setAttribute('aria-label', expand.title = 'Expand ' + name);
     expand.focus({ preventScroll: true });
@@ -213,12 +215,51 @@ export function mountAllocation(container, allocations, totalValue) {
 
 function heat(value) {
   if (value == null) return 'var(--color-chart)';
-  const mid = value < 0 ? 'var(--au-copper)' : 'var(--au-teal)';
-  const end = value < 0 ? 'var(--au-red)' : 'var(--au-green)';
-  const depth = Math.abs(value) * 2;
-  const from = depth < 1 ? 'var(--color-paper-3)' : mid;
-  const to = depth < 1 ? mid : end;
-  return `color-mix(in srgb, ${from}, ${to} ${100 * (depth < 1 ? depth : depth - 1)}%)`;
+  const end = value < 0 ? 'var(--corr-low)' : 'var(--corr-high)';
+  return `color-mix(in srgb, var(--corr-mid), ${end} ${100*Math.abs(value)}%)`;
+}
+
+function pairPlots(host,a,b,series,times,date) {
+  host.replaceChildren();
+  const x=series[a], y=series[b];
+  const n=x.length;
+  const windowSize=Math.min(21,Math.max(3,Math.floor(n/2)));
+  function plot(title,points,bounds) {
+    const figure=element('figure');
+    figure.append(element('figcaption','',title));
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 340 188');
+    svg.setAttribute('aria-label',title);
+    const [lo,hi,left,right]=bounds;
+    const X=v=>42+282*(v-left)/(right-left);
+    const Y=v=>157-140*(v-lo)/(hi-lo);
+    const percent=v=>(v*100).toFixed(1)+'%';
+    const label=v=>points?percent(v):v.toFixed(1);
+    for (const v of [lo,0,hi]) svg.innerHTML+=`<path d="M42 ${Y(v)}h282" stroke="var(--color-rule)"/><text x="38" y="${Y(v)+4}" text-anchor="end">${label(v)}</text>`;
+    svg.innerHTML+=`<text x="42" y="177">${points?percent(left):date(times[left])}</text><text x="324" y="177" text-anchor="end">${points?percent(right):date(times[right])}</text>`;
+    if(points) {
+      svg.innerHTML+=`<path d="M${X(0)} 17v140" stroke="var(--color-rule)"/>`+
+        x.map((v,i)=>`<circle cx="${X(v)}" cy="${Y(y[i])}" r="2.4" fill="var(--color-ice)" opacity=".75"><title>${date(times[i])} · ${percent(v)} / ${percent(y[i])}</title></circle>`).join('');
+    } else {
+      let path='', command='M';
+      const dots=[];
+      for(let i=windowSize-1;i<n;i++){
+        const r=pearson(x.slice(i-windowSize+1,i+1),y.slice(i-windowSize+1,i+1));
+        if(r==null){command='M';continue;}
+        path+=command+X(i)+' '+Y(r);
+        command='L';
+        dots.push(`<circle cx="${X(i)}" cy="${Y(r)}" r="1.6" fill="var(--color-accent)"><title>${date(times[i])} · ${r.toFixed(4)}</title></circle>`);
+      }
+      svg.innerHTML+=`<path d="${path}" stroke="var(--color-accent)" fill="none" stroke-width="1.6"/>`+dots.join('');
+      if(!path) figure.append('No defined rolling correlations');
+    }
+    figure.append(svg);
+    host.append(figure);
+  }
+  const bound=Math.max(.0001,...x.map(Math.abs),...y.map(Math.abs));
+  plot(a+' (x) / '+b+' (y) · Daily returns',true,[-bound,bound,-bound,bound]);
+  if(n>windowSize) plot(a+' / '+b+' · '+windowSize+'-session rolling correlation',false,[-1,1,windowSize-1,n-1]);
+  else host.append('More history needed for rolling correlation.');
 }
 
 export function mountCorrelation(container, candlesBySymbol) {
@@ -257,8 +298,14 @@ export function mountCorrelation(container, candlesBySymbol) {
   foot.innerHTML = '<span>−1</span><i></i><span>0</span><i></i><span>+1</span>';
   const tip = element('div', 'au-pair');
   tip.setAttribute('role', 'status');
-  bar.prepend(period, sample, filter, exportButton);
-  root.append(filters, scroll, foot, tip);
+  const plots=element('div','au-plots');
+  const mode=element('select');
+  mode.setAttribute('aria-label','Matrix display');
+  mode.add(new Option('Full','full'));
+  mode.add(new Option('Triangle','triangle'));
+  mode.onchange=render;
+  bar.prepend(period, sample, mode, filter, exportButton);
+  root.append(filters, scroll, foot, tip, plots);
   root.onkeydown = event => {
     if (event.key === 'Escape' && !filters.hidden) {
       event.preventDefault();
@@ -277,6 +324,7 @@ export function mountCorrelation(container, candlesBySymbol) {
     filter.classList.toggle('au-lit', active.length !== entries.length);
     scroll.replaceChildren();
     tip.textContent = '';
+    plots.replaceChildren();
     exportButton.disabled = true;
     if (symbols.length < 2 || observations < 2) {
       const message = entries.length < 2 ? 'Load daily candles for two or more assets to compare returns.'
@@ -302,29 +350,35 @@ export function mountCorrelation(container, candlesBySymbol) {
         const cell = button.parentElement;
         cell.parentElement.cells[0].classList.add('au-lit');
         header.cells[cell.cellIndex].classList.add('au-lit');
+        for(const row of body.rows) row.cells[cell.cellIndex]?.classList.add('au-lit');
+        for(const td of cell.parentElement.cells) td.classList.add('au-lit');
       }
     }
     for (const a of symbols) {
       const row = body.insertRow();
       row.append(element('th', '', a));
       for (const b of symbols) {
+        if(mode.value==='triangle' && symbols.indexOf(b)>symbols.indexOf(a)) {row.insertCell();continue;}
         const value = correlations[a][b];
         const formatted = value == null ? '—' : value.toFixed(2);
-        const detail = `${a} / ${b}  ${value == null ? 'Constant returns' : value.toFixed(4)}  (n=${observations})`;
+        const detail = `${a} / ${b}  ${value == null ? 'Constant returns' : value.toFixed(4)}  (n=${observations}) · ${dates}`;
         const button = action(detail, formatted, () => {
           pinned?.setAttribute('aria-pressed', 'false');
           pinned = pinned === button ? null : button;
           pinned?.setAttribute('aria-pressed', 'true');
+          pairPlots(plots,pinned?a:symbols[1],pinned?b:symbols[0],bySymbol,times,date);
           show(pinned);
         });
         button.setAttribute('aria-pressed', 'false');
         button.style.backgroundColor = heat(value);
+        if(value>.57 || value<-.83) button.style.color='var(--color-rail)';
         button.onpointerenter = button.onfocus = () => show(button);
         button.onpointerleave = button.onblur = () => show(pinned);
         row.insertCell().append(button);
       }
     }
     scroll.append(table);
+    pairPlots(plots,symbols[1],symbols[0],bySymbol,times,date);
     exportButton.disabled = false;
     exportButton.onclick = () => {
       const quote = symbol => '"' + String(symbol).replace(/^[=+@\s-]/, "'$&").replaceAll('"', '""') + '"';

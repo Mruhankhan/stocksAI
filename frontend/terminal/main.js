@@ -16,7 +16,7 @@ import { loadDrawings, saveDrawings, loadAlerts, saveAlerts, loadWatchlistSymbol
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
 const query = new URLSearchParams(location.search);
-const normalize = value => String(value || '').trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '').slice(0, 12);
+import { resolveSymbol as normalize } from './instruments.js';
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 const price = value => Number.isFinite(Number(value)) ? currency.format(Number(value)) : '—';

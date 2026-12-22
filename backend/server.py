@@ -16,6 +16,7 @@ from .ai_gateway import analyze_chart, gateway_models, gateway_status
 from .providers.ais import AisCache, AisStreamClient, ais_status
 from .providers.base import ProviderError, make_session, normalize_symbol, utc_now
 from .providers.manager import ProviderManager
+from .providers.instruments import InstrumentData
 from .research.api import router as research_router
 
 
@@ -677,6 +678,12 @@ def create_app():
     @app.get("/api/summary")
     async def summary(request: Request):
         return await handle_summary(adapt_request(request))
+
+    instruments = InstrumentData()
+
+    @app.get("/api/instrument/{resource}")
+    async def instrument(resource: str, symbol: str):
+        return await instruments.get(await get_http(app_state), normalize_symbol(symbol), resource)
 
     @app.get("/api/symbols")
     async def symbols(request: Request):

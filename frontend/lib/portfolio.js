@@ -153,7 +153,7 @@ export function correlationMatrix(bySymbol) {
   return { symbols, correlations };
 }
 
-function pearson(a, b) {
+export function pearson(a, b) {
   const n = Math.min(a.length, b.length);
   if (n < 2 || a.length !== b.length || a.every(value => value === a[0]) || b.every(value => value === b[0])) return null;
   let sumA = 0;
