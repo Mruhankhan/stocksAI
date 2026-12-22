@@ -14,8 +14,52 @@ export function sectorWeights(data) {
   const names=['technology','consumer cyclical','communication services','healthcare','financial services','energy','industrials','utilities','basic materials','real estate','consumer defensive'];
   const weights=new Map(exposures(data).map(([name,w])=>[name.toLowerCase(),w]));
   const result=sectors.map(([,name],i)=>weights.get(name.toLowerCase()) ?? weights.get(names[i]));
-  return result.every(w=>w>0)?result:null;
+  return result.every(w=>Number.isFinite(w) && w>0)?result:null;
 }
+const shortNames=['Technology','Consumer','Comm.','Health','Financials','Energy','Industrials','Utilities','Materials','Real Estate','Staples'];
+
+// Split the longer axis near half the remaining weight. Each leaf receives
+// its share of the area before the fixed gutter is inset.
+function layoutSectors(map, weights) {
+  const width=map.clientWidth, height=map.clientHeight;
+  if(!width || !height || !map.children.length) return;
+  function place(index,x,y,w,h) {
+    const tile=map.children[index];
+    Object.assign(tile.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px'});
+    const full=w>=110 && h>=74;
+    const size=Math.min(14,Math.max(9,Math.min((w-5)/4.7,h/3.6,width/22)));
+    const name=full?sectors[index][1]:shortNames[index];
+    const tickerOnly=w<name.length*size*.49+6 || h<32;
+    tile.firstChild.textContent=tickerOnly?sectors[index][0]:name;
+    tile.children[1].hidden=tickerOnly || h<(full?74:52) || w<70;
+    tile.lastChild.hidden=h<29;
+    tile.style.fontSize=size+'px';
+  }
+  if(!weights) {
+    const columns=Math.min(6,Math.max(2,Math.round(Math.sqrt(sectors.length*width/(1.55*height)))));
+    const rows=Math.ceil(sectors.length/columns);
+    let i=0;
+    for(let row=0;row<rows;row++) {
+      const count=Math.round((sectors.length-i)/(rows-row));
+      for(let col=0;col<count;col++) place(i++,col*width/count,row*height/rows,width/count,height/rows);
+    }
+    return;
+  }
+  function split(ids,x,y,w,h) {
+    if(ids.length===1) return place(ids[0],x,y,w,h);
+    const total=ids.reduce((sum,i)=>sum+weights[i],0);
+    let cut=1, part=weights[ids[0]];
+    while(cut<ids.length-1 && Math.abs(total/2-part-weights[ids[cut]])<Math.abs(total/2-part)) {
+      part+=weights[ids[cut++]];
+    }
+    const across=w>h*1.45;
+    const dx=across?w*part/total:0, dy=across?0:h*part/total;
+    split(ids.slice(0,cut),x,y,across?dx:w,across?h:dy);
+    split(ids.slice(cut),x+dx,y+dy,w-dx,h-dy);
+  }
+  split(weights.map((_,i)=>i).sort((a,b)=>weights[b]-weights[a]),0,0,width,height);
+}
+
 const daily = new Map();
 export function historyFor(symbol,force=false) {
   const prior = daily.get(symbol);
@@ -79,13 +123,15 @@ export function mountMarkets(overview,tiles,select) {
     button.textContent=key; button.onclick=()=>{category=key;show();};tabs.append(button);
   }
   overview.querySelector('#overview-status').textContent='Latest provider quotes';
-  tiles.innerHTML=`<div class="sector-controls"><select aria-label="Sector period"><option value="1">1 day</option><option value="5">5 sessions</option><option value="21">21 sessions</option></select><select aria-label="Sector tile size"><option>Equal Size</option><option>Market Cap Weighted</option></select></div><div class="sector-map"></div><footer><span>≤ −3%</span><i></i>0%<i></i><span>≥ +3%</span></footer><small role="status"></small>`;
+  tiles.innerHTML=`<div class="sector-controls"><select aria-label="Sector period"><option value="1">1 day</option><option value="5">5 sessions</option><option value="21">21 sessions</option></select><select aria-label="Sector tile size"><option>Auto</option><option>Equal Size</option><option>Market Cap Weighted</option></select></div><div class="sector-map"></div><footer><span>≤ −3%</span><i></i>0%<i></i><span>≥ +3%</span></footer><small role="status"></small>`;
   const [days,weight]=tiles.querySelectorAll('select');
   const map=tiles.querySelector('.sector-map');
+  let sizing=null;
+  new ResizeObserver(()=>layoutSectors(map,sizing)).observe(map);
   async function heat() {
     const id=++heatRevision;
     map.setAttribute('aria-busy','true');
-    const weightsRequest=weight.selectedIndex===1?fundSectors("SPY"):null;
+    const weightsRequest=weight.selectedIndex!==1?fundSectors("SPY"):null;
     const items=await Promise.all(sectors.map(async ([symbol,label])=>{
       const data = await summary(symbol);
       let change=movement(data?.summary);
@@ -100,31 +146,22 @@ export function mountMarkets(overview,tiles,select) {
     const snapshot=await weightsRequest;
     if (id!==heatRevision) return;
     const weights=sectorWeights(snapshot);
-    tiles.lastChild.textContent=weights ? 'S&P 500 weights via SPY · '+snapshot.provider :
-      snapshot ? 'Equal size · '+(statusText[snapshot.status] || 'Incomplete sector weights') : '';
+    sizing=weights;
+    const note=weights?'S&P 500 weights via SPY · '+snapshot.provider:
+      snapshot?'Equal size · '+(statusText[snapshot.status] || 'Incomplete sector weights'):'Equal size';
+    weight.title=note;
+    tiles.lastChild.textContent=weight.selectedIndex===2 && !weights?note:'';
     map.replaceChildren();
     map.removeAttribute('aria-busy');
-    map.classList.toggle('weighted',!!weights);
-    // Group similar weights so small sectors keep a legible minimum width.
-    const order=items.map((_,i)=>i);
-    if(weights) order.sort((a,b)=>weights[b]-weights[a]);
-    const groups=weights?[order.slice(0,1),order.slice(1,3),order.slice(3,5),order.slice(5,8),order.slice(8)]:[];
-    const totals=groups.map(group=>group.reduce((sum,i)=>sum+weights[i],0));
-    const smallest=Math.min(...totals);
-    map.style.gridTemplateRows=totals.map(w=>'minmax('+Math.min(220,82*w/smallest)+'px,'+w+'fr)').join(' ');
-    const parents=[];
-    groups.forEach(group=>{
-      const row=document.createElement('div');
-      row.style.gridTemplateColumns=group.map(i=>'minmax(96px,'+weights[i]+'fr)').join(' ');
-      map.append(row);
-      for(const i of group) parents[i]=row;
-    });
     items.forEach(({symbol,label,change,source,quote},index)=>{
       const button=document.createElement('button');
       button.type='button';
       button.dataset.sector=symbol;
-      const hue=change>0?'--sector-green':'--sector-red';
-      if(Number.isFinite(change)) button.style.backgroundColor=`color-mix(in srgb,var(${hue}) ${Math.min(100,Math.abs(change)*100/3)}%,var(--color-rule))`;
+      if(Number.isFinite(change) && change!==0) {
+        const side=change>0?'green':'red';
+        button.style.backgroundColor=`color-mix(in srgb,var(--sector-${side}) ${Math.min(100,Math.sqrt(Math.abs(change)/3)*100)}%,var(--sector-${side}-base))`;
+        button.dataset.direction=side;
+      }
       button.innerHTML=`<strong>${label}</strong><small>${symbol}</small><span>${delta(change)}</span>`;
       const previous=quote?.regular_market_previous_close ?? quote?.previous_close;
       const latest=quoteValue(quote);
@@ -136,8 +173,9 @@ export function mountMarkets(overview,tiles,select) {
       ].filter(Boolean).join('\n');
       button.setAttribute('aria-label',button.title);
       button.onclick=()=>select('sectors',symbol);
-      (parents[index] || map).append(button);
+      map.append(button);
     });
+    layoutSectors(map,sizing);
   }
   days.onchange=()=>{period=Number(days.value);heat();};
   weight.onchange=heat;
