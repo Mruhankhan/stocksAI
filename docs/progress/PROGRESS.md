@@ -1,5 +1,11 @@
 # stocksAI AUREON implementation log
 
+## Terminal chart style
+
+Legacy Bars preferences now open as filled candles. Explicit OHLC choices persist via
+`ohlcSelected`. The existing renderer and market data are unchanged. All 107 frontend
+tests passed, including the saved-style regression test. Visual review remains open.
+
 ## Resume here
 
 **The research workspaces are usable. The full design brief remains partially implemented.** The original redesign started from `cf85351`. Work resumed at `fe600bf` on `main`, tracking [Mruhankhan/stocksAI](https://github.com/Mruhankhan/stocksAI). This checkpoint preserves the upstream font import fix from `15b474c` and includes the workspace, testing and documentation updates below. No broker connection or live orders were added.

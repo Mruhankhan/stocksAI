@@ -1096,7 +1096,7 @@ contextMenu.innerHTML = `
   <div class="context-menu-item" data-action="type-candle">Candles</div>
   <div class="context-menu-item" data-action="type-line">Line</div>
   <div class="context-menu-item" data-action="type-area">Area</div>
-  <div class="context-menu-item" data-action="type-bars">Bars</div>
+  <div class="context-menu-item" data-action="type-bars">OHLC bars</div>
   <div class="context-menu-separator"></div>
   <div class="context-menu-item" data-action="scale-linear">Linear scale</div>
   <div class="context-menu-item" data-action="scale-log">Log scale</div>

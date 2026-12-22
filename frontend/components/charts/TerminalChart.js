@@ -248,7 +248,11 @@ export class TerminalChart {
     try {
       const state = JSON.parse(localStorage.getItem(this._storageKey()));
       if (!state) return;
-      if (Object.hasOwn(CHART_TYPES, state.chartType)) this.chartType = state.chartType;
+      if (Object.hasOwn(CHART_TYPES, state.chartType)) {
+        // Older Terminal builds labeled open/close ticks simply "Bars".
+        const legacyBars = this.terminal && state.chartType === 'bars' && !state.ohlcSelected;
+        this.chartType = legacyBars ? CHART_TYPES.candle : state.chartType;
+      }
       if (Object.hasOwn(SCALE_MODES, state.scaleMode)) this.scaleMode = state.scaleMode;
       if (state.spacing >= 2 && state.spacing <= 80) this.spacing = Number(state.spacing);
       if (state.padding >= 0 && state.padding <= 1) this.padding = Number(state.padding);
@@ -275,6 +279,7 @@ export class TerminalChart {
         prefs: this.prefs,
         indicators: this.indicators,
         chartType: this.chartType,
+        ohlcSelected: this.chartType === CHART_TYPES.bars,
         scaleMode: this.scaleMode,
         spacing: this.spacing,
         padding: this.padding,
