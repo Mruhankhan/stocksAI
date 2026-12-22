@@ -216,7 +216,8 @@ export function mountAllocation(container, allocations, totalValue) {
 function heat(value) {
   if (value == null) return 'var(--color-chart)';
   const end = value < 0 ? 'var(--corr-low)' : 'var(--corr-high)';
-  return `color-mix(in srgb, var(--corr-mid), ${end} ${100*Math.abs(value)}%)`;
+  const base = value < 0 ? "var(--corr-loss)" : "var(--corr-gain)";
+  return value===0 ? "var(--corr-mid)" : `color-mix(in srgb, ${base}, ${end} ${100*Math.abs(value)}%)`;
 }
 
 function pairPlots(host,a,b,series,times,date) {
@@ -295,7 +296,7 @@ export function mountCorrelation(container, candlesBySymbol) {
   const sample = element('span', 'au-sample');
   const scroll = element('div', 'au-scroll');
   const foot = element('div', 'au-scale');
-  foot.innerHTML = '<span>−1</span><i></i><span>0</span><i></i><span>+1</span>';
+  foot.innerHTML = '<span>−1.00</span><span>0.00</span><span>+1.00</span>';
   const tip = element('div', 'au-pair');
   tip.setAttribute('role', 'status');
   const plots=element('div','au-plots');
@@ -371,7 +372,6 @@ export function mountCorrelation(container, candlesBySymbol) {
         });
         button.setAttribute('aria-pressed', 'false');
         button.style.backgroundColor = heat(value);
-        if(value>.57 || value<-.83) button.style.color='var(--color-rail)';
         button.onpointerenter = button.onfocus = () => show(button);
         button.onpointerleave = button.onblur = () => show(pinned);
         row.insertCell().append(button);

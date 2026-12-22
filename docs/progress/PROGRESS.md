@@ -1,5 +1,14 @@
 # stocksAI AUREON implementation log
 
+## AUREON panel refinement
+
+Sector tiles now follow the panel dimensions and use a weighted binary treemap
+only with all 11 positive weights. Short labels keep the full details in the
+tooltip. Correlation coefficients stay white across the fixed diverging scale.
+Inspected Chrome renders at 1280×760, 1536×960 and 1920×1080 plus the expanded
+matrix. The build, 109 JS tests and terminal browser suite passed. Live sector
+weights remain unavailable locally, so renders used the unweighted fallback.
+
 ## Terminal market panels
 
 Completed provider-aware chart selection, shared sector snapshots, weighted
