@@ -147,15 +147,38 @@ body:has(.desk-focus) :is(.au-header,.tour-launcher,#shell-rail.shell-rail) { di
 #app #overview-pills .overview-pill span:first-child { text-align:left; color:var(--color-ink); }
 #app #overview-pills .overview-pill > * { font:inherit; }
 #app #overview-status { font:400 11px var(--font-body); padding-inline:5px; color:var(--color-muted); }
-.au-sectors { display:grid; grid-template-rows:28px minmax(125px,1fr) 18px; gap:3px; padding:2px 6px; }
+.au-sectors { display:grid; grid-template-rows:auto minmax(110px,1fr) auto auto; gap:4px; padding:4px 6px; }
 .sector-controls,.au-sectors footer { display:flex; align-items:center; gap:5px; justify-content:space-between; font-size:11px; color:var(--color-ink-2); }
-.sector-map,.sector-map > div { display:flex; gap:3px; min-height:0; }
-.sector-map { flex-direction:column; }
-.sector-map > div,.sector-map button { flex-basis:0; }
-.sector-map button { min-width:0; padding:3px; color:var(--color-ink); border:1px solid transparent; border-radius:4px; background:var(--color-paper-3); cursor:pointer; overflow:hidden; transition:filter .12s; text-align:left; }
-.sector-map button:hover { filter:brightness(1.24); border-color:var(--color-ice); }
-.sector-map button > * { display:block; font-size:clamp(11px,3.7cqi,16px); line-height:1.4; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
-.sector-map button > span { font-weight:550; }
+.sector-controls select { max-width:62%; font:inherit; }
+.sector-map { display:grid; gap:4px; grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr)); grid-auto-rows:minmax(80px,1fr); overflow:auto; scrollbar-width:thin; }
+.sector-map.weighted { grid-template-columns:minmax(300px,1fr); }
+.sector-map.weighted > div { display:grid; gap:4px; }
+.sector-map button { min-width:0; padding:6px; color:var(--color-ink); border:1px solid var(--ws-rim); border-radius:var(--radius-control); background:var(--color-paper-3); cursor:pointer; transition:filter .12s; text-align:left; display:grid; grid-template-columns:auto auto; align-content:center; gap:4px; }
+.sector-map button:is(:hover,:focus-visible) { filter:brightness(1.14); border-color:var(--color-accent); }
+.sector-map button > * { font:550 clamp(11px,3.6cqi,16px)/1.18 var(--font-body); }
+.sector-map strong { grid-column:1/-1; white-space:normal; overflow-wrap:anywhere; }
+.sector-map button span { text-align:right; font-family:var(--font-mono); }
+.sector-map button small { opacity:.85; }
+.au-sectors footer i { height:6px; flex:1; background:linear-gradient(90deg,var(--sector-red),var(--color-rule)); }
+.au-sectors footer i:last-of-type { background:linear-gradient(90deg,var(--color-rule),var(--sector-green)); }
+.au-sectors small[role] { color:var(--color-ink-2); }
+#app #overview-pills .overview-pill span:first-child { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.inst-data { margin:8px 0; color:var(--color-ink-2); }
+.inst-data article { padding-block:8px; border-top:1px solid var(--color-rule); }
+.inst-data h4 { display:flex; justify-content:space-between; margin:0 0 8px; color:var(--color-accent); font:600 13px var(--font-body); }
+.inst-data img { width:32px; height:32px; object-fit:contain; float:left; margin:0 8px 4px 0; }
+.inst-table { overflow:auto; clear:both; }
+.inst-table table { width:100%; border-collapse:collapse; }
+.inst-table td { padding:5px 3px; text-align:right; font:500 11px var(--font-mono); color:var(--color-ink); }
+.inst-table td:first-child { text-align:left; font:500 12px var(--font-body); color:var(--color-ink-2); }
+.inst-table tr:nth-child(odd),.inst-news { background:var(--color-paper-2); }
+.inst-news { display:grid; gap:4px; margin-bottom:6px; padding:9px; border:1px solid var(--color-rule); border-radius:6px; text-decoration:none; color:var(--color-ink); }
+.inst-news:hover { border-color:var(--color-rule-2); }
+.inst-event { display:flex; flex-wrap:wrap; justify-content:space-between; padding:6px 10px; border-left:1px solid var(--color-rule-2); position:relative; }
+.inst-event::before { content:""; position:absolute; left:-3px; top:12px; width:5px; height:5px; border-radius:50%; background:var(--color-accent); }
+.inst-event time { color:var(--color-ink); }
+.inst-donut { width:min(45%,160px); aspect-ratio:1; margin:12px auto; border-radius:50%; mask:radial-gradient(circle,transparent 44%,black 45%); }
+.au-instrument .instrument-tabs { position:sticky; top:0; z-index:2; background:var(--color-chart); }
 .au-instrument { padding:0 9px 6px; }
 .instrument-tabs { margin:0 -7px 7px; }
 .au-instrument header { display:flex; align-items:center; gap:9px; }

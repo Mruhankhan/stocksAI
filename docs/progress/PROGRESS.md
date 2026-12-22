@@ -1,5 +1,16 @@
 # stocksAI AUREON implementation log
 
+## Terminal market panels
+
+Completed provider-aware chart selection, shared sector snapshots, weighted
+heatmap fallback, matrix plots and optional instrument feeds. See the provider
+setup in docs/architecture/PROJECT_STRUCTURE.md. Production build, structure
+validation and 109 JS tests passed. Python ran 161 tests with one skip.
+Verified all 24 live Yahoo chart and quote pairs at 5m. Chrome checked overview
+clicks, 11 sector tiles, four tabs for AAPL/NVDA/SPY/QQQ/XLY, matrix selection,
+triangle mode, CSV and expanded desktop/mobile resizing. Pending licensed keys
+for live enriched records and SPY sector weights. Vercel deployment untested.
+
 ## Terminal chart style
 
 Legacy Bars preferences now open as filled candles. Explicit OHLC choices persist via

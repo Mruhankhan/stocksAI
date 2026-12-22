@@ -99,7 +99,9 @@ def normalize_symbol(value):
 
 
 def yahoo_symbol(symbol):
-    if symbol.startswith("^") or "=" in symbol:
+    if symbol == "USDJPY=X":
+        return "JPY=X"
+    if symbol == "DX-Y.NYB" or symbol.startswith("^") or "=" in symbol:
         return symbol
     return symbol.replace(".", "-")
 

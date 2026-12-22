@@ -65,6 +65,8 @@ class YahooProvider(HttpProvider):
             if not result:
                 raise symbol_not_found(self.name, symbol)
             returned = ((result.get("meta") or {}).get("symbol") or "").upper()
+            if returned == "USDJPY=X":
+                returned = "JPY=X"
             if returned and returned != yahoo_symbol(symbol).upper():
                 # Never silently substitute another instrument's data.
                 raise ProviderError(f"yahoo returned {returned} for {symbol}", provider=self.name, kind="invalid", retryable=False)
