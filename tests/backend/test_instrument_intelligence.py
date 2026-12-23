@@ -203,6 +203,32 @@ class ParsedData(TestCase):
 
 
 class TransportTests(IsolatedAsyncioTestCase):
+    async def test_gold_news_with_yahoo_display_disabled(self):
+        http = self.Http(payload={"articles": [
+            {"title": "Gold futures report", "url": "https://example.org/metal",
+             "domain": "example.org", "seendate": "20261221T150000Z"},
+            {"title": "Silver prices", "url": "https://example.org/other",
+             "domain": "example.org", "seendate": "20261221T120000Z"}]})
+        with patch.dict(os.environ, {"VERCEL": "1"}, clear=True):
+            data = await InstrumentData().dataset(http, "GC=F", "news")
+        self.assertEqual(data["provider"], "GDELT Project")
+        self.assertEqual(len(data["rows"]), 1)
+        self.assertTrue(data["rows"][0]["indexed"])
+        self.assertFalse(data["contextOnly"])
+
+    async def test_metal_reports_survive_blocked_headlines(self):
+        http = self.Http(429)
+        reports = result("CFTC", [{"market": "GOLD", "asOf": date, "url": "https://example.org/report",
+                                   "openInterest": 123} for date in ("2026-12-08", "2026-12-15")])
+        with patch.dict(os.environ, {"VERCEL": "1"}, clear=True), patch(
+                "backend.providers.feeds.contract", new_callable=AsyncMock, return_value=reports):
+            data = await InstrumentData().dataset(http, "GC=F", "news")
+        self.assertTrue(data["contextOnly"])
+        self.assertEqual(len(data["rows"]), 2)
+        self.assertTrue(data["rows"][0]["report"])
+        self.assertEqual(data["rows"][0]["published"], "2026-12-15")
+        self.assertIn({"provider": "Yahoo Finance", "status": "restricted"}, data["issues"])
+
     async def test_index_yield_requires_the_exact_benchmark(self):
         info = {"asOf": "2025-12-21", "trackingIndex": "S&P 500 Index", "indexDividendYieldPct": 2}
         with patch("backend.providers.index_data.product", new_callable=AsyncMock,

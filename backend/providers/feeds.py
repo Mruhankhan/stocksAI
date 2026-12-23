@@ -8,6 +8,7 @@ from email.utils import parsedate_to_datetime
 from urllib.parse import quote, urlencode, urlsplit
 
 from .base import yahoo_symbol
+from .asset_context import contract
 from .edgar import edgar
 from .sources import combined, result, web_link, xml
 
@@ -200,12 +201,58 @@ async def authorized_news(licensed, http, symbol):
     return result(source["provider"], rows, fetched=source["fetched"])
 
 
+METALS = {"GC=F": "gold", "SI=F": "silver"}
+
+
+async def metal_news(client, http, symbol):
+    metal = METALS[symbol]
+    query = f'("{metal} futures" OR "{metal} prices" OR "{metal} bullion") sourcelang:english'
+    url = "https://api.gdeltproject.org/api/v2/doc/doc?" + urlencode({
+        "query": query, "mode": "artlist", "format": "json", "maxrecords": 30,
+        "timespan": "3d", "sort": "datedesc"})
+
+    def parse(payload):
+        rows = []
+        for item in payload["articles"]:
+            title = plain(item.get("title"))
+            if not re.search(rf"\b{metal}\b", title, re.I):
+                continue
+            row = article(title, item.get("url"), item.get("seendate"), item.get("domain"),
+                          category="Industry")
+            if row:
+                rows.append({**row, "topic": metal.title(), "ticker": symbol, "relatedOnly": True,
+                             "indexed": True})
+        return rows
+
+    return await client.request(http, "GDELT Project", url, parse, ttl=900, empty=True,
+                                source="https://www.gdeltproject.org/")
+
+
+async def metal_fallback(client, http, symbol, refresh):
+    # Keep the report date and indexing time distinct from publication dates.
+    coverage, report, policy = await asyncio.gather(
+        metal_news(client, http, symbol), contract(client, http, symbol),
+        feed(client, http, FED, refresh=refresh))
+    if coverage["rows"]:
+        return [coverage]
+    reports = []
+    for item in report["rows"]:
+        row = article(item["market"], item["url"], item["asOf"], "CFTC",
+                      ticker=symbol, category="Industry")
+        if row:
+            reports.append({**item, **row, "report": True})
+    return [coverage, {**report, "rows": reports},
+            {**policy, "rows": [{**r, "topic": "Monetary policy"} for r in policy["rows"][:4]]}]
+
+
 def dedupe(rows):
     seen = set()
     unique = []
     for row in rows:
         url = urlsplit(row["url"])
         path = url.netloc + url.path.rstrip("/")
+        if row.get("report"):
+            path += row["published"]
         if not url.path or url.path.endswith((".php", ".aspx")):
             path += "?" + url.query
         headline = re.sub(r"[\W_]+", "", row["title"].casefold()) + row["published"][:10]
@@ -265,4 +312,11 @@ async def headlines(licensed, http, symbol, asset, topic, refresh):
         url = "https://news.google.com/rss/search?q=" + quote(query or "US stock market") + "&hl=en-US&gl=US&ceid=US:en"
         jobs.append(feed(client, http, ("Google News", url), refresh=refresh))
     parts = await asyncio.gather(*jobs)
-    return combined(parts, dedupe([row for part in parts for row in part["rows"]])[:180])
+    fallback = symbol in METALS and not any(part["rows"] for part in parts)
+    if fallback:
+        parts.extend(await metal_fallback(client, http, symbol, refresh))
+    data = combined(parts, dedupe([row for part in parts for row in part["rows"]])[:180])
+    if fallback:
+        data["metal"] = METALS[symbol]
+        data["contextOnly"] = not any(row.get("indexed") for row in data["rows"])
+    return data
