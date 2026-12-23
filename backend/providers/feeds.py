@@ -202,11 +202,47 @@ async def authorized_news(licensed, http, symbol):
 
 
 METALS = {"GC=F": "gold", "SI=F": "silver"}
+COMPANIES = {"AAPL": "Apple", "NVDA": "Nvidia", "AMD": "AMD", "MSFT": "Microsoft",
+             "AMZN": "Amazon", "GOOG": "Google", "GOOGL": "Google", "TSLA": "Tesla",
+             "MU": "Micron", "MRVL": "Marvell", "ALAB": "Astera Labs", "INTC": "Intel"}
+PUBLISHERS = {"reuters.com", "apnews.com", "bloomberg.com", "ft.com", "wsj.com", "cnbc.com",
+              "arstechnica.com", "techcrunch.com", "theverge.com", "macrumors.com",
+              "appleinsider.com", "wired.com", "bbc.com", "9to5mac.com", "tomshardware.com"}
 
 
-async def metal_news(client, http, symbol):
-    metal = METALS[symbol]
-    query = f'("{metal} futures" OR "{metal} prices" OR "{metal} bullion") sourcelang:english'
+async def shared_links(client, http, symbol):
+    company = COMPANIES[symbol]
+    url = "https://hn.algolia.com/api/v1/search_by_date?" + urlencode({
+        "query": company, "tags": "story", "hitsPerPage": 60, "restrictSearchableAttributes": "title"})
+
+    def parse(payload):
+        rows = []
+        for item in payload["hits"]:
+            href = web_link(item.get("url"))
+            domain = urlsplit(href).hostname.removeprefix("www.") if href else None
+            title = plain(item.get("title"))
+            if domain not in PUBLISHERS or not re.search(rf"\b{re.escape(company)}\b", title, re.I):
+                continue
+            if re.match(r"(show|ask|launch) hn:", title, re.I):
+                continue
+            row = article(title, href, item.get("created_at"), domain, ticker=symbol)
+            if row:
+                rows.append({**row, "shared": True, "relatedOnly": True})
+        return rows
+
+    return await client.request(http, "Hacker News via Algolia", url, parse, ttl=900, empty=True)
+
+
+async def indexed_news(client, http, symbol, asset):
+    metal = METALS.get(symbol)
+    term = metal or COMPANIES.get(symbol) or KEYWORDS.get(symbol, symbol)
+    if metal:
+        query = f'("{metal} futures" OR "{metal} prices" OR "{metal} bullion")'
+    elif asset in ("stock", "etf"):
+        query = f'("{term}" AND (stock OR shares OR earnings OR ETF))'
+    else:
+        query = f'"{term}"'
+    query += " sourcelang:english"
     url = "https://api.gdeltproject.org/api/v2/doc/doc?" + urlencode({
         "query": query, "mode": "artlist", "format": "json", "maxrecords": 30,
         "timespan": "3d", "sort": "datedesc"})
@@ -215,12 +251,12 @@ async def metal_news(client, http, symbol):
         rows = []
         for item in payload["articles"]:
             title = plain(item.get("title"))
-            if not re.search(rf"\b{metal}\b", title, re.I):
+            if not re.search(rf"(?<!\w){re.escape(term)}(?!\w)", title, re.I):
                 continue
             row = article(title, item.get("url"), item.get("seendate"), item.get("domain"),
-                          category="Industry")
+                          ticker=symbol, category=None if asset=="stock" else "Industry")
             if row:
-                rows.append({**row, "topic": metal.title(), "ticker": symbol, "relatedOnly": True,
+                rows.append({**row, "topic": term, "ticker": symbol, "relatedOnly": True,
                              "indexed": True})
         return rows
 
@@ -231,7 +267,7 @@ async def metal_news(client, http, symbol):
 async def metal_fallback(client, http, symbol, refresh):
     # Keep the report date and indexing time distinct from publication dates.
     coverage, report, policy = await asyncio.gather(
-        metal_news(client, http, symbol), contract(client, http, symbol),
+        indexed_news(client, http, symbol, "future"), contract(client, http, symbol),
         feed(client, http, FED, refresh=refresh))
     if coverage["rows"]:
         return [coverage]
@@ -312,9 +348,16 @@ async def headlines(licensed, http, symbol, asset, topic, refresh):
         url = "https://news.google.com/rss/search?q=" + quote(query or "US stock market") + "&hl=en-US&gl=US&ceid=US:en"
         jobs.append(feed(client, http, ("Google News", url), refresh=refresh))
     parts = await asyncio.gather(*jobs)
-    fallback = symbol in METALS and not any(part["rows"] for part in parts)
+    needs_news = symbol and not any(row for part in parts for row in part["rows"]
+                                     if not row.get("filing") and row["provider"] not in (FED[0], EIA[0]))
+    fallback = needs_news and symbol in METALS
     if fallback:
         parts.extend(await metal_fallback(client, http, symbol, refresh))
+    elif needs_news:
+        if symbol in COMPANIES:
+            parts.append(await shared_links(client, http, symbol))
+        if not any(r.get("shared") for p in parts for r in p["rows"]):
+            parts.append(await indexed_news(client, http, symbol, asset))
     data = combined(parts, dedupe([row for part in parts for row in part["rows"]])[:180])
     if fallback:
         data["metal"] = METALS[symbol]

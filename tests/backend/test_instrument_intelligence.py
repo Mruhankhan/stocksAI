@@ -203,6 +203,24 @@ class ParsedData(TestCase):
 
 
 class TransportTests(IsolatedAsyncioTestCase):
+    async def test_apple_news_without_display_rights_uses_only_relevant_publisher_links(self):
+        hits = [{"title": title, "url": url, "created_at": "2026-01-10T12:34:00Z"} for title, url in (
+            ("Apple results", "https://www.reuters.com/example"),
+            ("Apple results", "https://reuters.com.example.org/example"),
+            ("Pineapple", "https://www.bbc.com/example"),
+            ("Apple", "javascript:void(0)"))]
+        with patch.dict(os.environ, {"VERCEL": "1"}, clear=True), patch(
+                "backend.providers.feeds.edgar", new_callable=AsyncMock,
+                return_value=result("SEC EDGAR", status="restricted")):
+            http = self.Http(payload={"hits": hits})
+            data = await InstrumentData().dataset(http, "AAPL", "news")
+        self.assertEqual(http.calls, 1)
+        self.assertEqual(data["status"], "ok")
+        self.assertEqual(len(data["rows"]), 1)
+        self.assertTrue(data["rows"][0]["shared"])
+        self.assertEqual(data["rows"][0]["publisher"], "reuters.com")
+        self.assertIn({"provider": "Apple Newsroom", "status": "restricted"}, data["issues"])
+
     async def test_gold_news_with_yahoo_display_disabled(self):
         http = self.Http(payload={"articles": [
             {"title": "Gold futures report", "url": "https://example.org/metal",

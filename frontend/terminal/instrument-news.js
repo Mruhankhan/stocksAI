@@ -51,11 +51,12 @@ function renderStory(parent,{primary,related}) {
   if(related.length) add(meta,'span','+'+related.length+' related');
   image(header,primary.image);
   add(header,'strong',primary.title);
-  const timing=primary.indexed?'Indexed ':primary.report?'Report date ':'';
+  const timing=primary.shared?'Shared ':primary.indexed?'Indexed ':primary.report?'Report date ':'';
   add(header,'small',primary.publisher+' · '+timing+localTime(primary.published));
   if(primary.report && Number.isFinite(primary.openInterest))
     add(header,'small','Weekly open interest · '+primary.openInterest.toLocaleString('en-US')+' contracts');
   if(primary.summary) add(card,'p',primary.summary);
+  if(primary.shared) add(card,'small','Community-submitted title and sharing time. Open the publisher for the original article.');
   link(card,'Read at '+primary.publisher+' ↗',primary.url);
   for(const item of related) link(card,item.publisher+' · '+item.title+' ↗',item.url);
   add(card,'small',[primary.provider,'Retrieved '+localTime(primary.fetched)].join(' · '));
@@ -80,7 +81,10 @@ export function mountNews(host,{symbol='',asset='',market=false}={}) {
   function render(){
     if(!data) return;
     output.replaceChildren();
-    if(data.status!=='ok') return notice(output,data.status);
+    if(data.status!=='ok'){
+      notice(output,data.status,data.status==='restricted'?'No accessible headline feed for this selection.':undefined);
+      return;
+    }
     const groups=groupNews(newsSelection(data.rows,filters));
     if(!groups.length) return notice(output,'empty','No matching headlines. Try another category or search.');
     for(const story of groups.slice(0,limit)) renderStory(output,story);
@@ -100,7 +104,13 @@ export function mountNews(host,{symbol='',asset='',market=false}={}) {
     if(data.contextOnly){
       add(meta,'p','Direct '+data.metal+' headlines are unavailable.'+(data.rows.length?' Showing official market reports and monetary policy releases.':''));
       link(meta,'Open '+data.metal+' futures news on Yahoo Finance ↗','https://finance.yahoo.com/quote/'+encodeURIComponent(symbol)+'/news/');
-    } else if(data.metal) link(meta,'Article discovery by the GDELT Project ↗','https://www.gdeltproject.org/');
+    } else if(data.rows.some(row=>row.indexed)) link(meta,'Article discovery by the GDELT Project ↗','https://www.gdeltproject.org/');
+    const shared=data.rows.some(row=>row.shared);
+    if(shared) link(meta,'Links shared on Hacker News via Algolia ↗','https://hn.algolia.com/');
+    if(symbol && !data.contextOnly && (shared || !data.rows.length || data.rows.every(row=>row.filing))){
+      if(symbol==='AAPL') link(meta,'Apple Newsroom ↗','https://www.apple.com/newsroom/');
+      link(meta,'Open '+symbol+' news on Yahoo Finance ↗','https://finance.yahoo.com/quote/'+encodeURIComponent(symbol)+'/news/');
+    }
     reset();
   }
   load(false);

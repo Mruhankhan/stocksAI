@@ -1,5 +1,18 @@
 # stocksAI AUREON implementation log
 
+## Restricted symbol news
+
+When direct headlines are missing, supported company names can discover
+publisher links shared on Hacker News via Algolia. Filter by company title
+and exact publisher domain. Shared dates are submission times. The GDELT
+lookup also covers other instrument classes. Group provider failures by
+status and offer direct source links when coverage is missing.
+
+Verified AAPL in local Chrome with Vercel display permissions disabled.
+The drawer showed publisher links including Reuters and The Verge. Build,
+structure validation, 117 JS and 29 instrument Python tests passed. Check
+live availability after deployment. No change to display permissions.
+
 ## Gold and silver news fallback
 
 When primary news is unavailable, GC=F and SI=F try the [GDELT Project](https://www.gdeltproject.org/)
