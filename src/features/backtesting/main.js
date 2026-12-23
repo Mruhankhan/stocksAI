@@ -3,14 +3,10 @@
 // eight workspaces together so a configuration flows from the builder to the
 // backtest, analytics, optimisation, replay and paper trading without being
 // re-entered. Engine code lives in src/quant (no DOM); views render only.
-import '@fontsource/ibm-plex-sans/latin-400.css';
-import '@fontsource/ibm-plex-sans/latin-500.css';
-import '@fontsource/ibm-plex-sans/latin-600.css';
-import '@fontsource/ibm-plex-mono/latin-400.css';
-import '@fontsource/ibm-plex-mono/latin-500.css';
 import '#styles/terminal.css';
 import '#app/shell/shell.css';
 import './backtest.css';
+import './laboratory.css';
 import { mountShell } from '#app/shell/shell.js';
 import { renderBacktestTerminal, TABS } from './page.js';
 import { DAILY_FAMILY, loadCandles, loadQuote, searchSymbols } from './data.js';
@@ -80,7 +76,7 @@ const app = {
     state.strategy = typeof next === 'function' ? next(cloneStrategy(previous)) : next;
     store.saveDraft(state.strategy);
     const marketChanged = MARKET_FIELDS.some(key => previous[key] !== state.strategy[key]);
-    if (state.result) setRunState('stale');
+    if (state.result || state.runState === 'running') setRunState('stale');
     renderRail();
     renderHeader();
     if (!silent) app.emit('strategy', state.strategy);
@@ -105,16 +101,18 @@ async function loadData(force = false) {
   const strategy = state.strategy;
   const range = rangeForLoad(strategy);
   const key = `${strategy.symbol}|${strategy.interval}|${range.start || ''}|${range.end || ''}`;
-  if (!force && state.data?.key === key) return state.data;
+  if (!force && !state.loading && state.data?.key === key) return state.data;
   loadController?.abort();
   loadController = new AbortController();
   const signal = loadController.signal;
   state.loading = true;
+  state.data = null;
   state.dataError = null;
   renderHeader();
   app.emit('loading', true);
   try {
     const { candles, meta } = await loadCandles({ symbol: strategy.symbol, interval: strategy.interval, start: range.start, end: range.end }, signal);
+    if (signal.aborted) return null;
     const startTime = strategy.start ? Date.parse(`${strategy.start}T00:00:00Z`) / 1000 : null;
     let tradeStart = startTime ? candles.findIndex(candle => candle.time >= startTime) : Math.min(candles.length - 1, warmupBars(strategy));
     if (tradeStart < 0) tradeStart = candles.length - 1;
@@ -125,7 +123,7 @@ async function loadData(force = false) {
     refreshQuote();
     return state.data;
   } catch (error) {
-    if (error.name === 'AbortError') return null;
+    if (signal.aborted || error.name === 'AbortError') return null;
     state.loading = false;
     state.data = null;
     state.dataError = error;
@@ -153,9 +151,13 @@ function setRunState(next, text) {
   const el = $('#bt-run-status');
   el.dataset.state = next;
   el.textContent = text || { idle: 'Not run', running: 'Running…', done: 'Results current', stale: 'Settings changed — rerun', error: 'Run failed' }[next];
+  $('#bt-run').disabled = next === 'running';
+  app.emit('runState', next);
 }
 
-async function runBacktest({ switchTo = 'backtest' } = {}) {
+async function runBacktest({ switchTo = state.tab === 'strategy' ? null : 'backtest' } = {}) {
+  if (state.runState === 'running') return null;
+  const draft = state.strategy;
   const { errors } = validateStrategy(state.strategy);
   if (errors.length) {
     setRunState('error', 'Fix strategy errors');
@@ -165,11 +167,12 @@ async function runBacktest({ switchTo = 'backtest' } = {}) {
   }
   setRunState('running');
   const data = await loadData();
+  if (draft !== state.strategy) return null;
   if (!data) { setRunState('error', 'No data'); toast(state.dataError?.message || 'Historical data is unavailable for this selection.', 'error'); return null; }
   // Yield so the "Running…" state paints before the synchronous engine run.
   await new Promise(resolve => setTimeout(resolve, 16));
   try {
-    const strategy = cloneStrategy(state.strategy);
+    const strategy = cloneStrategy(draft);
     let benchmarkCandles = null;
     const benchmarkSymbol = (strategy.benchmark || '').toUpperCase();
     if (benchmarkSymbol && benchmarkSymbol !== strategy.symbol) {
@@ -180,10 +183,12 @@ async function runBacktest({ switchTo = 'backtest' } = {}) {
         toast(`Benchmark ${benchmarkSymbol} unavailable (${error.message}); comparing with buy & hold of ${strategy.symbol}.`, 'warn');
       }
     }
+    if (draft !== state.strategy) return null;
     const result = runStrategyBacktest(data.candles, strategy, { tradeStart: data.tradeStart, benchmarkCandles, benchmarkSymbol: benchmarkCandles ? benchmarkSymbol : null });
     result.dataMeta = data.meta;
     const analytics = analyzeBacktest(result);
     const print = await fingerprint(strategy, result.candles, result.engineVersion);
+    if (draft !== state.strategy) return null;
     state.result = result;
     state.analytics = analytics;
     state.fingerprint = print;
@@ -202,7 +207,7 @@ async function runBacktest({ switchTo = 'backtest' } = {}) {
     renderRail();
     app.emit('result', result);
     if (switchTo && state.tab !== switchTo && ['strategy', 'explorer'].includes(state.tab)) switchTab(switchTo);
-    toast(`Backtest complete: ${result.trades.length} trades, ${pct(analytics.summary.totalReturn)} total return.`);
+    if (state.tab !== 'strategy') toast(`Backtest complete: ${result.trades.length} trades, ${pct(analytics.summary.totalReturn)} total return.`);
     return result;
   } catch (error) {
     console.error(error);
@@ -304,6 +309,9 @@ function switchTab(key) {
   });
   $$('.bt-panel').forEach(panel => { panel.hidden = panel.id !== `panel-${key}`; });
   document.body.dataset.btTab = key;
+  $('#bt-tabs [aria-selected="true"]').scrollIntoView({ inline: 'nearest', block: 'nearest' });
+  $('#price-chart').scrollTop = 0;
+  $('.bt-body').scrollTop = 0;
   const url = new URL(location.href);
   url.searchParams.set('tab', key);
   url.searchParams.set('symbol', state.strategy.symbol);

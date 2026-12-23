@@ -34,8 +34,6 @@ html:root {
  --reference: var(--color-accent-2);
 
  /* Type */
- --font-body: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
- --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
  --fs-meta: 12px;
  --fs-body: 13px;
  --fs-title: 15px;

@@ -8,16 +8,21 @@
 //   synthetic vessels for layout testing. It is never mixed with live data.
 // - Market intelligence quotes come from the existing provider chain and are
 //   DELAYED; port reference coordinates are public static facts.
-import '#styles/terminal.css';
+import '#styles/tokens.css';
+import '#styles/base.css';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/jetbrains-mono';
 import { mountShell } from '#app/shell/shell.js';
-import { brandMark } from '#components/icons.js';
+import './maritime.css';
+import { brandMark, icon } from '#components/icons.js';
 import { fetchSummary } from '#services/market-data.js';
 import { createProjection, buildTrack, haversineNm, positionFreshness, trackDistanceNm, vesselCategory } from './geo.js';
 import { PORTS, MARKET_INTEL, AIS_PROVIDER_INFO } from './reference.js';
 import { LAND_RINGS } from './land.js';
 
 const $ = selector => document.querySelector(selector);
-const projection = createProjection(undefined, 1200, 600);
+const portNames = PORTS.map(port => port.name).join(', ');
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const nm = value => Number.isFinite(value) ? `${compact.format(value)} NM` : '—';
 
@@ -32,51 +37,56 @@ app.innerHTML = `
         <a href="/portfolio.html">Portfolio</a>
         <a href="/maritime.html" class="active" aria-current="page">Maritime</a>
       </nav>
-      <span id="ais-state" class="market-state">Checking AIS provider…</span>
     </header>
-    <section class="quote-header">
-      <div class="quote-identity">
-        <span class="quote-symbol">AIS</span>
-        <span id="ais-message">Checking AIS provider capability…</span>
-        <span class="quote-exchange">${AIS_PROVIDER_INFO.provider} · set ${AIS_PROVIDER_INFO.envKey} in .env</span>
-      </div>
-      <label class="demo-toggle" title="Renders synthetic vessels for layout testing only">
-        <input id="demo-toggle" data-tour="demo-toggle" type="checkbox">
-        <span>Demo fleet (simulated)</span>
-      </label>
-    </section>
-    <div class="workspace-grid maritime-grid">
-      <main class="chart-workspace">
-        <div class="chart-stage maritime-stage">
-          <canvas id="world-map" data-tour="world-map" aria-label="World map with vessel positions and major ports"></canvas>
-          <div id="map-banner" class="map-banner" hidden>SIMULATED VESSELS — synthetic demo data, not real AIS traffic</div>
-          <div id="map-note" data-tour="map-note" class="data-window">Equirectangular reference chart · not for navigation</div>
+    <main class="marine-desk" aria-label="Maritime research">
+      <section class="marine-panel marine-map">
+        <header class="marine-head">
+          <h1>${icon('globe', 18)}Maritime research</h1>
+          <label class="marine-toggle" title="Renders synthetic vessels for layout testing only">
+            <input id="demo-toggle" data-tour="demo-toggle" type="checkbox" autocomplete="off">
+            <span>Demo fleet (simulated)</span>
+          </label>
+        </header>
+        <div id="map-banner" role="status" hidden>Simulated vessels for layout testing only. AIS traffic is hidden.</div>
+        <div class="marine-plot">
+          <canvas id="world-map" data-tour="world-map" aria-label="World map with vessel positions and major ports"
+            aria-describedby="map-note map-description ais-count ais-freshness"></canvas>
+          <span class="visually-hidden" id="map-description">Reference ports and chokepoints include ${portNames}.</span>
           <div id="vessel-card" class="vessel-card" hidden></div>
         </div>
-        <footer class="workspace-status">
+        <div class="marine-key">
+          <span class="key-port">Port</span>
+          <span class="key-channel">Chokepoint</span>
+          <span id="map-note" data-tour="map-note">Equirectangular reference chart. Not for navigation.</span>
+        </div>
+        <footer class="marine-status">
           <span id="ais-count">No vessel data loaded.</span>
-          <span id="ais-freshness">—</span>
-          <span id="ais-refresh">—</span>
+          <span id="ais-freshness"></span>
+          <span id="ais-refresh"></span>
         </footer>
-      </main>
+      </section>
 
-      <aside class="maritime-side">
-        <section class="workspace-section">
-          <div class="section-heading"><h2>AIS capability</h2><span id="ais-mode" class="section-note"></span></div>
-          <dl class="metric-grid wide" id="ais-capabilities"></dl>
-          <p class="panel-note" id="ais-setup-note"></p>
+      <aside class="marine-side" aria-label="Coverage and activity">
+        <section class="marine-panel">
+          <header class="marine-head"><h2>AIS capability</h2><span id="ais-state" role="status">Checking AIS provider…</span></header>
+          <div class="marine-provider"><span>${AIS_PROVIDER_INFO.provider}</span><span id="ais-mode"></span></div>
+          <dl id="ais-capabilities"></dl>
+          <div class="marine-note"><p id="ais-message">Checking AIS provider capability…</p><p id="ais-setup-note"></p></div>
         </section>
-        <section class="workspace-section">
-          <div class="section-heading"><h2>Port activity</h2><span class="section-note">within 60 NM</span></div>
-          <div class="table-scroll" id="port-activity"><p class="panel-note">Counts appear only from real AIS positions. Without a provider this stays unavailable — StocksAI does not estimate port traffic.</p></div>
-        </section>
-        <section class="workspace-section">
-          <div class="section-heading"><h2>Maritime market intelligence</h2><span id="intel-updated" class="section-note"></span></div>
-          <p class="panel-note">Delayed quotes via the market-data engine (same chain as the terminal).</p>
-          <div id="market-intel"></div>
+        <section class="marine-panel">
+          <header class="marine-head"><h2>Port activity</h2><span>Within 60 NM</span></header>
+          <div id="port-activity"><p class="marine-note">Counts require real AIS positions.</p></div>
         </section>
       </aside>
-    </div>
+
+      <section class="marine-panel marine-intel">
+        <header class="marine-head">
+          <h2>Maritime market intelligence</h2>
+          <span id="intel-updated">Loading quotes…</span>
+        </header>
+        <div id="market-intel"></div>
+      </section>
+    </main>
   </div>
 `;
 
@@ -90,28 +100,24 @@ let selectedMmsi = null;
 
 // ------------------------------------------------------------------ map base
 function resizeCanvas() {
-  const rect = canvas.parentElement.getBoundingClientRect();
+  const { width, height } = canvas.getBoundingClientRect();
   const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  const width = Math.max(320, Math.round(rect.width));
-  const height = Math.max(240, Math.round(width * 0.52));
   canvas.width = Math.round(width * ratio);
   canvas.height = Math.round(height * ratio);
-  canvas.style.width = `${width}px`;
-  canvas.style.height = `${height}px`;
+
   context.setTransform(ratio, 0, 0, ratio, 0, 0);
 }
 
 function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
 
 function drawBase() {
-  const width = parseFloat(canvas.style.width);
-  const height = parseFloat(canvas.style.height);
+  const { width, height } = canvas.getBoundingClientRect();
   const projection = createProjection(undefined, width, height);
-  context.fillStyle = css('--color-chart') || '#12130F';
+  context.fillStyle = css('--color-chart');
   context.fillRect(0, 0, width, height);
   // Land polygons (Natural Earth 110m, public domain).
-  context.fillStyle = 'rgba(231, 226, 213, 0.05)';
-  context.strokeStyle = 'rgba(231, 226, 213, 0.16)';
+  context.fillStyle = css('--marine-land');
+  context.strokeStyle = css('--marine-coast');
   context.lineWidth = 1;
   for (const ring of LAND_RINGS) {
     context.beginPath();
@@ -126,7 +132,7 @@ function drawBase() {
     context.stroke();
   }
   // Graticule.
-  context.strokeStyle = 'rgba(231, 226, 213, 0.06)';
+  context.strokeStyle = css('--marine-grid');
   for (let longitude = -150; longitude <= 150; longitude += 30) {
     context.beginPath();
     context.moveTo(projection.x(longitude), 0);
@@ -139,41 +145,76 @@ function drawBase() {
     context.lineTo(width, projection.y(latitude));
     context.stroke();
   }
-  // Ports and chokepoints.
-  context.font = '500 9px ' + (css('--font-body') || 'sans-serif');
-  for (const port of PORTS) {
-    const x = projection.x(port.longitude);
-    const y = projection.y(port.latitude);
-    const isChoke = port.country === 'Chokepoint';
-    context.fillStyle = isChoke ? css('--color-amber') || '#D6A64A' : 'rgba(103, 183, 194, 0.9)';
-    if (isChoke) {
+  drawPorts(projection);
+  return projection;
+}
+
+// Reserve marker space first, then place names only where they fit.
+function drawPorts(projection) {
+  const { width, height } = projection;
+  const points = PORTS.map(port => ({
+    x: projection.x(port.longitude),
+    y: projection.y(port.latitude),
+    name: port.name,
+    choke: port.country === 'Chokepoint',
+  })).sort((a, b) => Number(b.choke) - Number(a.choke));
+  const occupied = points.map(({ x, y }) => ({ left: x - 5, right: x + 5, top: y - 5, bottom: y + 5 }));
+  const size = width > 1150 ? 13 : width > 660 ? 12 : 11;
+  const labels = new Set();
+  context.font = `500 ${size}px ${css('--font-body')}`;
+  context.textBaseline = 'middle';
+  context.lineJoin = 'round';
+  for (const { x, y, name, choke } of points) {
+    const color = css(choke ? '--color-accent' : '--color-ice');
+    context.fillStyle = context.strokeStyle = color;
+    context.shadowColor = color;
+    context.shadowBlur = 7;
+    if (choke) {
       context.beginPath();
-      context.arc(x, y, 3.4, 0, Math.PI * 2);
+      context.lineWidth = 1.8;
+      context.arc(x, y, 3.5, 0, Math.PI * 2);
       context.stroke();
     } else {
       context.fillRect(x - 2, y - 2, 4, 4);
     }
-    if (width > 760 || isChoke) {
-      context.fillText(port.name, x + 5, y + 3);
+    context.shadowBlur = 0;
+    const label = name.replace(/ (approaches|route)$/, '').replace(/ \(.*\)$/, '');
+    if (labels.has(label) || (width < 560 && !choke && !['Shanghai', 'Santos', 'Rotterdam', 'Los Angeles'].includes(label))) continue;
+    const w = context.measureText(label).width;
+    for (const [left, cy] of [[x + 8, y], [x - 8 - w, y], [x - w / 2, y - 16], [x - w / 2, y + 16]]) {
+      const right = left + w;
+      const top = cy - size / 2 - 2;
+      const bottom = cy + size / 2 + 2;
+      if (left < 4 || right > width - 4 || top < 0 || bottom > height) continue;
+      if (occupied.some(r => left < r.right && right > r.left && top < r.bottom && bottom > r.top)) continue;
+      occupied.push({ left: left - 4, right: right + 4, top, bottom });
+      labels.add(label);
+      context.strokeStyle = css('--color-chart');
+      context.lineWidth = 3;
+      context.strokeText(label, left, cy);
+      context.fillText(label, left, cy);
+      break;
     }
   }
-  return projection;
 }
 
-const freshnessColor = label => ({
-  live: css('--color-positive') || '#67B7C2',
-  delayed: css('--color-amber') || '#D6A64A',
-  cached: '#BFAF8C',
-  stale: css('--color-negative') || '#D97770',
-  unknown: css('--color-muted') || '#959183',
-}[label] || css('--color-muted'));
+const freshnessToken = {
+  live: '--color-positive',
+  delayed: '--color-accent',
+  cached: '--color-violet',
+  stale: '--color-negative',
+  unknown: '--color-muted',
+};
 
 function drawVessels(projection) {
   const source = demoMode ? demoFleet() : vessels;
+  const colors = Object.fromEntries(Object.entries(freshnessToken).map(([label, token]) => [label, css(token)]));
+  const simulated = css('--color-copper');
   for (const vessel of source) {
-    const track = buildTrack(demoMode ? vessel.positions : vessel.positions);
+    const track = vessel.positions;
     if (track.length > 1) {
-      context.strokeStyle = demoMode ? 'rgba(217, 119, 112, 0.5)' : 'rgba(214, 166, 74, 0.45)';
+      context.strokeStyle = demoMode ? simulated : colors.delayed;
+      context.globalAlpha = 0.62;
       context.lineWidth = 1.2;
       context.beginPath();
       track.forEach((point, index) => {
@@ -188,8 +229,8 @@ function drawVessels(projection) {
     if (!latest) continue;
     const x = projection.x(latest.longitude);
     const y = projection.y(latest.latitude);
-    const freshness = demoMode ? { label: 'simulated' } : positionFreshness(latest.timestamp);
-    const color = demoMode ? 'rgba(217, 119, 112, 0.95)' : freshnessColor(freshness.label);
+    context.globalAlpha = 1;
+    const color = demoMode ? simulated : colors[positionFreshness(latest.timestamp).label];
     context.fillStyle = color;
     context.strokeStyle = color;
     if (vessel.mmsi === selectedMmsi) {
@@ -205,13 +246,7 @@ function drawVessels(projection) {
 
 function renderMap() {
   resizeCanvas();
-  const projection = drawBase();
-  drawVessels(projection);
-  const width = parseFloat(canvas.style.width);
-  context.fillStyle = css('--color-muted');
-  context.font = '500 10px ' + (css('--font-body') || 'system-ui');
-  context.fillText(demoMode ? 'SIMULATED DEMO FLEET' : `${vessels.length} live vessel${vessels.length === 1 ? '' : 's'} in session cache`, 12, parseFloat(canvas.style.height) - 10);
-  void width;
+  drawVessels(drawBase());
 }
 
 // ------------------------------------------------------------------ demo fleet
@@ -249,41 +284,45 @@ function vesselLabel(vessel) {
   return vessel.static?.name || `MMSI ${vessel.mmsi}`;
 }
 
-function renderAisStatus(status, positionsBody) {
-  const configured = Boolean(status.configured);
-  $('#ais-state').textContent = demoMode ? 'AIS SIMULATED DEMO' : configured ? 'AIS LIVE' : 'AIS UNAVAILABLE';
-  $('#ais-state').classList.toggle('illustrative', demoMode || !configured);
-  $('#ais-message').textContent = demoMode
-    ? 'Simulated demo fleet shown for layout testing. Switch the toggle off for real AIS.'
-    : (status.message || (configured ? 'Live positions stream from aisstream.io.' : ''));
-  $('#ais-mode').textContent = configured ? 'live-websocket' : 'unavailable';
-  const capabilities = status.capabilities || {};
+let feedStatus = {};
+let snapshot = null;
+
+function renderAisStatus() {
+  const { configured, capabilities = {}, unavailable } = feedStatus;
+  const connection = snapshot?.connection || feedStatus.cache?.connection;
+  const connected = connection === 'live' && !unavailable;
+  const mode = unavailable ? 'Feed unreachable' : configured ? (connection || 'Configured') : 'No API key';
+  $('#ais-state').textContent = demoMode ? 'Simulated' : connected ? 'AIS connected' : configured && !unavailable ? 'AIS configured' : 'AIS unavailable';
+  $('#ais-state').classList.toggle('connected', connected && !demoMode);
+  $('#ais-mode').textContent = mode;
+  $('#ais-message').textContent = unavailable
+    ? 'AIS data could not be retrieved. Retrying automatically.'
+    : configured
+      ? 'Positions are cached in memory and reset when the backend restarts.'
+      : `Set ${AIS_PROVIDER_INFO.envKey} in the backend .env to enable live tracking.`;
+  $('#ais-setup-note').textContent = 'No historical AIS archive is connected.';
+  const available = enabled => unavailable ? 'Unknown' : enabled ? 'Available' : 'Unavailable';
   const rows = [
-    ['Live positions', capabilities.livePositions ? 'available' : 'unavailable'],
-    ['Vessel identity (static)', capabilities.staticData || capabilities.vesselStaticData ? 'available' : 'unavailable'],
-    ['Position history', capabilities.history || capabilities.positionHistory ? 'session cache' : 'unavailable'],
-    ['Port activity', capabilities.livePositions ? 'derived from live positions' : 'unavailable'],
-    ['Historical tracks', 'unavailable (no AIS archive connected)'],
+    ['Live positions', connected ? available(capabilities.livePositions) : 'Unavailable'],
+    ['Vessel identity (static)', available(capabilities.staticData || capabilities.vesselStaticData)],
+    ['Position history', (capabilities.history || capabilities.positionHistory) && snapshot ? 'Session cache' : 'Unavailable'],
+    ['Port activity', !demoMode && vessels.length ? 'From AIS positions' : 'Unavailable'],
+    ['Historical tracks', 'Unavailable'],
   ];
-  $('#ais-capabilities').innerHTML = rows.map(([label, value]) => {
-    const unavailable = String(value).toLowerCase().includes('unavailable');
-    return `<div class="${unavailable ? 'capability-unavailable' : ''}"><dt>${label}</dt><dd>${value}</dd></div>`;
-  }).join('');
-  $('#ais-setup-note').textContent = configured
-    ? 'The backend subscribes on first request and caches positions in memory with their original AIS timestamps.'
-    : `Configure ${AIS_PROVIDER_INFO.envKey} (free key at ${AIS_PROVIDER_INFO.docs}) to enable live tracking. The map will not invent traffic.`;
-  const cache = positionsBody?.connection ? positionsBody : null;
-  const freshness = vessels.length
-    ? positionFreshness(vessels[0].latest.timestamp)
-    : null;
+  $('#ais-capabilities').innerHTML = rows.map(([label, value]) =>
+    `<div><dt>${label}</dt><dd>${value}</dd></div>`
+  ).join('');
+
+  const freshness = vessels.length ? positionFreshness(vessels[0].latest.timestamp) : null;
+  const messages = snapshot?.messagesReceived;
   $('#ais-count').textContent = demoMode
-    ? `${demoFleet().length} simulated vessels (synthetic).`
+    ? `${demoFleet().length} simulated vessels`
     : vessels.length
-      ? `${vessels.length} vessel${vessels.length === 1 ? '' : 's'} in cache${cache?.messagesReceived ? ` · ${cache.messagesReceived} AIS messages received` : ''}.`
-      : configured
-        ? 'Connected, but no positions received yet (first report can take a minute).'
-        : 'No vessel data. Live positions require a configured AIS provider.';
-  $('#ais-freshness').textContent = demoMode ? 'Freshness: simulated' : freshness ? `Newest fix: ${freshness.label} (${Math.round((freshness.ageSeconds ?? 0) / 60)} min old)` : 'Freshness: —';
+      ? `${vessels.length} vessel${vessels.length === 1 ? '' : 's'} in cache${messages ? `, ${messages} AIS messages` : ''}`
+      : connected ? 'Waiting for the first position report.' : 'No vessel data. AIS unavailable.';
+  $('#ais-freshness').textContent = !demoMode && freshness
+    ? `Newest fix ${Math.round(freshness.ageSeconds / 60)} min ago (${freshness.label})`
+    : '';
 }
 
 function renderVesselCard(vessel) {
@@ -294,68 +333,86 @@ function renderVesselCard(vessel) {
   const freshness = positionFreshness(latest.timestamp);
   const category = vessel.static?.category || vesselCategory(vessel.static?.shipType);
   card.innerHTML = `
-    <header><strong>${vesselLabel(vessel)}</strong><button type="button" id="vessel-card-close" aria-label="Close vessel details">×</button></header>
+    <header><strong></strong><button type="button" id="vessel-card-close" aria-label="Close vessel details">×</button></header>
     <dl>
-      <div><dt>MMSI</dt><dd>${vessel.mmsi}</dd></div>
-      <div><dt>Category</dt><dd>${category}</dd></div>
+      <div><dt>MMSI</dt><dd data-mmsi></dd></div>
+      <div><dt>Category</dt><dd data-category></dd></div>
       <div><dt>Speed</dt><dd>${latest.sog == null ? '—' : `${Number(latest.sog).toFixed(1)} kn`}</dd></div>
       <div><dt>Course</dt><dd>${latest.cog == null ? '—' : `${Number(latest.cog).toFixed(0)}°`}</dd></div>
-      <div><dt>Last fix</dt><dd>${new Date(latest.timestamp * 1000).toLocaleString()} · ${freshness.label}</dd></div>
-      <div><dt>Track</dt><dd>${track.length} fixes · ${nm(trackDistanceNm(track))}</dd></div>
-      <div><dt>Destination</dt><dd>${vessel.static?.destination || '—'}</dd></div>
+      <div><dt>Last fix</dt><dd>${new Date(latest.timestamp * 1000).toLocaleString()} (${freshness.label})</dd></div>
+      <div><dt>Track</dt><dd>${track.length} fixes, ${nm(trackDistanceNm(track))}</dd></div>
+      <div><dt>Destination</dt><dd data-destination></dd></div>
     </dl>
-    <p class="panel-note">Identity and fixes come from the AIS session cache; history resets when the backend restarts.</p>`;
+    <p class="marine-note">AIS session history resets when the backend restarts.</p>`;
+  card.querySelector('strong').textContent = vesselLabel(vessel);
+  card.querySelector('[data-mmsi]').textContent = vessel.mmsi;
+  card.querySelector('[data-category]').textContent = category;
+  card.querySelector('[data-destination]').textContent = vessel.static?.destination || '—';
   card.hidden = false;
-  $('#vessel-card-close').addEventListener('click', () => { selectedMmsi = null; renderVesselCard(null); renderMap(); });
+  $('#vessel-card-close').addEventListener('click', () => {
+    selectedMmsi = null;
+    renderVesselCard(null);
+    renderMap();
+    canvas.focus({ preventScroll: true });
+  });
 }
+
+function selectVessel(vessel) {
+  selectedMmsi = vessel?.mmsi ?? null;
+  renderVesselCard(vessel);
+  renderMap();
+}
+
+canvas.addEventListener('keydown', event => {
+  if (demoMode || !vessels.length) return;
+  if (event.key === 'Escape') return selectVessel(null);
+  if (!['ArrowLeft', 'ArrowRight', 'Enter'].includes(event.key)) return;
+  event.preventDefault();
+  if (event.key === 'Enter' && selectedMmsi) return $('#vessel-card-close').focus();
+  const index = vessels.findIndex(vessel => vessel.mmsi === selectedMmsi);
+  const next = event.key === 'ArrowLeft' ? Math.max(0, index) - 1 : index + 1;
+  selectVessel(vessels[(next + vessels.length) % vessels.length]);
+});
 
 canvas.addEventListener('click', event => {
   if (demoMode) return;
   const rect = canvas.getBoundingClientRect();
-  const width = parseFloat(canvas.style.width);
-  const height = parseFloat(canvas.style.height);
-  const projection = createProjection(undefined, width, height);
+  const projection = createProjection(undefined, rect.width, rect.height);
   const clickX = event.clientX - rect.left;
   const clickY = event.clientY - rect.top;
   let best = null;
   let bestDistance = 18;
   for (const vessel of vessels) {
-    const latest = buildTrack(vessel.positions).at(-1);
-    if (!latest) continue;
+    const latest = vessel.latest;
     const distance = Math.hypot(projection.x(latest.longitude) - clickX, projection.y(latest.latitude) - clickY);
     if (distance < bestDistance) { best = vessel; bestDistance = distance; }
   }
-  selectedMmsi = best?.mmsi ?? null;
-  renderVesselCard(best);
-  renderMap();
+  selectVessel(best);
 });
 
 // ------------------------------------------------------------------ port activity
 function renderPortActivity() {
   const holder = $('#port-activity');
-  if (demoMode) {
-    holder.innerHTML = '<p class="panel-note">Port activity is unavailable in demo mode — it is only computed from real AIS positions.</p>';
-    return;
-  }
-  if (!vessels.length) {
-    holder.innerHTML = '<p class="panel-note">Counts appear only from real AIS positions. Without a provider this stays unavailable — StocksAI does not estimate port traffic.</p>';
+  if (demoMode || !vessels.length) {
+    holder.innerHTML = `<p class="marine-note">${demoMode
+      ? 'Demo vessels are excluded. Port counts require real AIS positions.'
+      : 'No AIS positions available. Port counts use only observed vessels within 60 nautical miles.'}</p>`;
     return;
   }
   const rows = PORTS.filter(port => port.locode).map(port => {
     const nearby = vessels.filter(vessel => {
-      const latest = buildTrack(vessel.positions).at(-1);
-      return latest && haversineNm(port, { latitude: latest.latitude, longitude: latest.longitude }) <= 60;
+      return haversineNm(port, vessel.latest) <= 60;
     });
     return { port, count: nearby.length };
   }).filter(row => row.count > 0)
     .sort((a, b) => b.count - a.count)
     .slice(0, 10);
   holder.innerHTML = rows.length
-    ? `<table class="data-table"><thead><tr><th>Port</th><th>LOCODE</th><th>Vessels ≤60 NM</th></tr></thead><tbody>
-      ${rows.map(row => `<tr><td>${row.port.name}</td><td>${row.port.locode}</td><td>${row.count}</td></tr>`).join('')}
+    ? `<table><thead><tr><th>Port</th><th>LOCODE</th><th>Vessels</th></tr></thead><tbody>
+      ${rows.map(row => `<tr><th scope="row">${row.port.name}</th><td>${row.port.locode}</td><td>${row.count}</td></tr>`).join('')}
     </tbody></table>
-    <p class="panel-note">Derived from the live session cache only — not a historical port-call database.</p>`
-    : '<p class="panel-note">No vessels within 60 NM of any reference port in the current cache window.</p>';
+    <p class="marine-note">Counts use the latest fix per vessel in the session cache. Historical port calls are unavailable.</p>`
+    : '<p class="marine-note">No cached vessels within 60 NM of a reference port.</p>';
 }
 
 // ------------------------------------------------------------------ market intel
@@ -366,54 +423,97 @@ async function refreshIntel() {
     ['Tanker equities', MARKET_INTEL.tankerEquities],
     ['Dry bulk & containers', MARKET_INTEL.dryBulkAndContainers],
   ];
-  holder.innerHTML = groups.map(([label]) => `<h3 class="panel-subhead">${label}</h3><div class="intel-grid" data-group="${label}"><span class="muted panel-note">Loading…</span></div>`).join('');
+  holder.innerHTML = groups.map(([label, symbols]) => `
+    <section data-group="${label}">
+      <h3>${label}</h3>
+      ${symbols.map(item => `<div class="intel-row">
+        <span class="intel-symbol">${item.symbol}</span><span class="intel-label">${item.label}</span>
+        <strong>—</strong><span class="marine-change">—</span><small>Loading…</small>
+      </div>`).join('')}
+    </section>`).join('');
+
   let updated = 0;
-  for (const [label, symbols] of groups) {
-    const container = holder.querySelector(`[data-group="${CSS.escape(label)}"]`);
-    container.innerHTML = '';
-    for (const item of symbols) {
-      const row = document.createElement('button');
-      row.type = 'button';
-      row.className = 'intel-row';
+  const sources = new Set();
+  const items = groups.flatMap(([, symbols]) => symbols);
+  const rows = holder.querySelectorAll('.intel-row');
+  // Keep display order stable and limit concurrent requests to the provider chain.
+  const pending = items.entries();
+  async function loadRows() {
+    for (const [index, item] of pending) {
+      const row = rows[index];
+      const state = row.querySelector('small');
       try {
-        const { summary, meta } = await fetchSummary(item.symbol);
-        const current = Number(summary.current_price ?? summary.regular_market_price);
-        const previous = Number(summary.previous_close ?? summary.regular_market_previous_close ?? current);
-        const change = previous ? (current - previous) / previous * 100 : 0;
-        const delayed = meta.delayed !== false;
-        row.innerHTML = `<span class="intel-symbol">${item.symbol}</span><span class="intel-label">${item.label}</span>
-          <strong>${Number.isFinite(current) ? `$${current.toFixed(2)}` : '—'}</strong>
-          <span class="${change >= 0 ? 'positive' : 'negative'}">${change >= 0 ? '+' : ''}${Number.isFinite(change) ? change.toFixed(2) : '—'}%</span>
-          <span class="badge ${delayed ? '' : 'badge-ok'}">${delayed ? 'delayed' : 'live'}</span>`;
-        row.title = `${item.symbol} · ${summary.display_name || ''}`;
+        const { summary, meta } = await fetchSummary(item.symbol, AbortSignal.timeout(20000));
+        const price = summary.current_price ?? summary.regular_market_price;
+        const previous = summary.previous_close ?? summary.regular_market_previous_close;
+        if (!Number.isFinite(price)) throw new Error('No price');
+        row.querySelector('strong').textContent = `${summary.currency && summary.currency !== 'USD' ? summary.currency + ' ' : '$'}${price.toFixed(2)}`;
+        if (Number.isFinite(previous) && previous !== 0) {
+          const change = (price - previous) / previous * 100;
+          const field = row.querySelector('.marine-change');
+          field.textContent = `${change > 0 ? '+' : ''}${change.toFixed(2)}%`;
+          if (change) field.classList.add(change > 0 ? 'positive' : 'negative');
+        }
+        state.textContent = meta.stale || meta.freshness === 'stale' ? 'Stale'
+          : meta.cached ? 'Cached' : meta.realtime && meta.delayed === false ? 'Live' : 'Delayed';
+        row.title = [summary.display_name || item.symbol, meta.provider, summary.regular_market_time].filter(Boolean).join(', ');
+        if (meta.provider) sources.add(meta.provider);
         updated += 1;
       } catch {
-        row.innerHTML = `<span class="intel-symbol">${item.symbol}</span><span class="intel-label">${item.label}</span><strong>—</strong><span class="muted">unavailable</span>`;
+        state.textContent = 'Unavailable';
       }
-      container.append(row);
     }
   }
-  $('#intel-updated').textContent = updated ? `${updated} quotes · delayed` : 'unavailable';
+  await Promise.all([loadRows(), loadRows(), loadRows()]);
+  $('#intel-updated').textContent = updated
+    ? [`${updated} of ${items.length} quotes`, ...sources].join(', ')
+    : 'Quotes unavailable';
 }
 
 // ------------------------------------------------------------------ AIS refresh
-async function refreshAis() {
-  try {
-    const statusResponse = await fetch('/api/ais/status', { cache: 'no-store' });
-    const status = await statusResponse.json();
-    let positionsBody = null;
-    if (status.configured) {
-      const positionsResponse = await fetch('/api/ais/positions', { cache: 'no-store' });
-      if (positionsResponse.ok) positionsBody = await positionsResponse.json();
-    }
-    vessels = positionsBody?.positions || [];
-    renderAisStatus(status, positionsBody);
-    renderPortActivity();
-    renderMap();
-    $('#ais-refresh').textContent = `Updated ${new Date().toLocaleTimeString()}`;
-  } catch (error) {
-    $('#ais-count').textContent = `AIS feed unreachable: ${error.message}`;
+let refreshTimer;
+let feedRequest;
+function renderFeed() {
+  canvas.tabIndex = !demoMode && vessels.length ? 0 : -1;
+  if (selectedMmsi) {
+    const selected = vessels.find(vessel => vessel.mmsi === selectedMmsi);
+    const focused = document.activeElement.id === 'vessel-card-close';
+    if (!selected) selectedMmsi = null;
+    renderVesselCard(selected);
+    if (focused && selected) $('#vessel-card-close').focus({ preventScroll: true });
   }
+  renderAisStatus();
+  renderPortActivity();
+  renderMap();
+}
+
+async function refreshAis() {
+  feedRequest = new AbortController();
+  const signal = AbortSignal.any([feedRequest.signal, AbortSignal.timeout(20000)]);
+  async function load(path) {
+    const response = await fetch(path, { cache: 'no-store', signal });
+    if (!response.ok) throw new Error('AIS unavailable');
+    return response.json();
+  }
+  try {
+    const status = await load('/api/ais/status');
+    const data = status.configured ? await load('/api/ais/positions') : null;
+    vessels = (data?.positions || []).map(vessel => {
+      const positions = buildTrack(vessel.positions);
+      return { ...vessel, positions, latest: positions.at(-1) };
+    }).filter(vessel => vessel.latest).sort((a, b) => b.latest.timestamp - a.latest.timestamp);
+    feedStatus = status;
+    snapshot = data;
+    $('#ais-refresh').textContent = `Checked ${new Date().toLocaleTimeString()}`;
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+    feedStatus = { unavailable: true };
+    snapshot = null;
+    vessels = [];
+    $('#ais-refresh').textContent = 'Check failed';
+  }
+  renderFeed();
+  refreshTimer = setTimeout(refreshAis, 30000);
 }
 
 $('#demo-toggle').addEventListener('change', event => {
@@ -421,13 +521,22 @@ $('#demo-toggle').addEventListener('change', event => {
   $('#map-banner').hidden = !demoMode;
   selectedMmsi = null;
   renderVesselCard(null);
-  renderAisStatus({ configured: false, capabilities: {}, message: 'Simulated demo fleet shown for layout testing.' }, null);
-  renderPortActivity();
-  renderMap();
+  renderFeed();
 });
 
-window.addEventListener('resize', renderMap);
-renderMap();
-refreshAis();
+const mapResize = new ResizeObserver(renderMap);
+function startFeed() {
+  mapResize.observe(canvas);
+  refreshAis();
+}
+window.addEventListener('pagehide', () => {
+  mapResize.disconnect();
+  clearTimeout(refreshTimer);
+  feedRequest?.abort();
+});
+window.addEventListener('pageshow', event => {
+  if (event.persisted) startFeed();
+});
+startFeed();
+document.fonts.ready.then(renderMap);
 refreshIntel();
-setInterval(refreshAis, 30000);
