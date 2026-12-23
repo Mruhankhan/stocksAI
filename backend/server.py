@@ -682,8 +682,10 @@ def create_app():
     instruments = InstrumentData()
 
     @app.get("/api/instrument/{resource}")
-    async def instrument(resource: str, symbol: str):
-        return await instruments.get(await get_http(app_state), normalize_symbol(symbol), resource)
+    async def instrument(resource: str, symbol: str = "", asset: str = "", period: str = "annual",
+                         topic: str = "", refresh: bool = False):
+        return await instruments.dataset(await get_http(app_state), normalize_symbol(symbol), resource,
+                                         asset=asset, period=period, topic=topic, refresh=refresh)
 
     @app.get("/api/symbols")
     async def symbols(request: Request):

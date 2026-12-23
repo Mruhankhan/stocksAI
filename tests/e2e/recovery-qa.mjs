@@ -1,10 +1,13 @@
-// End-to-end failure -> recovery QA on an isolated port pair:
+// End-to-end failure -> recovery QA against the production build (run npm run build first).
 //   backend 4187 with STOCKSAI_OFFLINE=1  -> terminal must show error + retry, never fake candles
 //   backend 4187 healthy again            -> clicking "Try again" restores real candles
+import assert from 'node:assert/strict';
+import {mkdir} from 'node:fs/promises';
+import {once} from 'node:events';
 import puppeteer from 'puppeteer-core';
 import { spawn } from 'node:child_process';
 
-const CHROME = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const CHROME = process.env.PLAYWRIGHT_CHROMIUM || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function waitHealthy(url, timeoutMs = 20000) {
@@ -20,7 +23,8 @@ async function waitHealthy(url, timeoutMs = 20000) {
 }
 
 function startBackend(offline) {
-  const child = spawn('python', ['server.py'], {
+  const child = spawn(process.env.PYTHON || 'python', ['-m', 'uvicorn', 'backend.server:app', '--host', '127.0.0.1', '--port', '4187'], {
+    windowsHide: true,
     cwd: process.cwd(),
     env: { ...process.env, PORT: '4187', STOCKSAI_OFFLINE: offline ? '1' : '0' },
     stdio: 'ignore',
@@ -30,7 +34,8 @@ function startBackend(offline) {
 }
 
 async function probe(page, label) {
-  await sleep(6000);
+  await page.waitForFunction(expected=>document.querySelector('#chart-error')?.hidden === expected &&
+    (expected ? /\d/.test(document.querySelector('#quote-price')?.textContent || '') : true),{},label==='recovered');
   const state = await page.evaluate(() => ({
     errorShown: !document.querySelector('#chart-error')?.hidden,
     errorText: (document.querySelector('#chart-error-message')?.textContent || '').slice(0, 220),
@@ -51,36 +56,46 @@ async function probe(page, label) {
   return state;
 }
 
-async function main() {
-  let backend = startBackend(true);
-  if (!await waitHealthy('http://127.0.0.1:4187/api/health')) { console.error('offline backend never became healthy'); process.exit(1); }
-  const vite = spawn('npx', ['vite', '--host', '127.0.0.1', '--port', '4175', '--strictPort', '--bypass-lock'], {
-    cwd: process.cwd(),
-    env: { ...process.env, STOCKSAI_API_URL: 'http://127.0.0.1:4187' },
-    stdio: 'ignore',
-    shell: true,
-  });
-  await waitHealthy('http://127.0.0.1:4175/', 20000).catch(() => {});
-
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--window-size=1600,950'] });
-  const page = await browser.newPage();
-  await page.setViewport({ width: 1600, height: 950 });
-  await page.goto('http://127.0.0.1:4175/terminal.html?symbol=AAPL&interval=1m', { waitUntil: 'domcontentloaded' });
-  console.log('--- OFFLINE (all providers refused) ---');
-  console.log(JSON.stringify(await probe(page, 'offline'), null, 2));
-
-  // Recover: swap in a healthy backend, then click the in-UI retry button.
-  backend.kill();
-  backend = startBackend(false);
-  if (!await waitHealthy('http://127.0.0.1:4187/api/health')) { console.error('healthy backend never came up'); process.exit(1); }
-  await page.click('#retry-chart');
-  console.log('--- RECOVERED (retry clicked, same page) ---');
-  console.log(JSON.stringify(await probe(page, 'recovered'), null, 2));
-
-  await browser.close();
-  vite.kill();
-  backend.kill();
-  process.exit(0);
+async function stop(child) {
+  if (!child || child.exitCode !== null || child.signalCode) return;
+  const exit=once(child, 'exit');
+  child.kill();
+  await exit;
 }
 
-main().catch(error => { console.error('QA failed:', error); process.exit(1); });
+async function main() {
+  await mkdir('captures/market-qa', {recursive:true});
+  const origin='http://127.0.0.1:4187';
+  let backend, browser;
+  async function start(offline) {
+    backend=startBackend(offline);
+    assert.ok(await waitHealthy(origin+'/api/health') && backend.exitCode===null,'Backend failed to start');
+  }
+  try {
+    await start(true);
+    browser=await puppeteer.launch({executablePath:CHROME,headless:true});
+    const page=await browser.newPage();
+    await page.setViewport({width:1600,height:950});
+    await page.goto(origin+'/terminal.html?symbol=AAPL&interval=1m',{waitUntil:'domcontentloaded'});
+    const offline=await probe(page,'offline');
+    assert.ok(offline.errorShown && !/\d/.test(offline.headerPrice));
+    await page.click('.inst-trigger');
+    await page.waitForSelector('.au-news-drawer [data-status="unavailable"]');
+    assert.equal(await page.$('.au-news-drawer .inst-news'),null);
+    await page.click('[aria-label="Close news panel"]');
+    await stop(backend);
+    await start(false);
+    await page.click('#retry-chart');
+    const recovered=await probe(page,'recovered');
+    assert.ok(!recovered.errorShown && recovered.canvasPainted);
+    await page.click('.inst-trigger');
+    await page.click('.au-news-drawer [aria-label="Refresh news"]');
+    await page.waitForSelector('.au-news-drawer .inst-news a[href^="https://"]');
+    console.log('PASS production chart and News recovered without reloading the page');
+  } finally {
+    await browser?.close();
+    await stop(backend);
+  }
+}
+
+main().catch(error => { console.error('QA failed:', error); process.exitCode=1; });

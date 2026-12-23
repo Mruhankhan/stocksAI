@@ -1,8 +1,7 @@
 import {fetchMarketChart,fetchSummary} from '#services/market-data.js';
 
-import {categories,sectors,instrumentType} from './instruments.js';
-import {dataset,exposures,fundSectors,fundNews,statusText} from '#services/instrument-data.js';
-import {renderDataset} from './instrument-panel.js';
+import {categories,sectors} from './instruments.js';
+import {exposures,fundSectors,statusText} from '#services/instrument-data.js';
 
 function timestamp(value) {
   const date=new Date(typeof value==='number' && value<1e12?value*1000:value);
@@ -13,7 +12,7 @@ export function sectorWeights(data) {
   // SPY reports the sector exposures of a float-cap weighted S&P 500 tracker.
   const names=['technology','consumer cyclical','communication services','healthcare','financial services','energy','industrials','utilities','basic materials','real estate','consumer defensive'];
   const weights=new Map(exposures(data).map(([name,w])=>[name.toLowerCase(),w]));
-  const result=sectors.map(([,name],i)=>weights.get(name.toLowerCase()) ?? weights.get(names[i]));
+  const result=sectors.map(([,name],i)=>weights.get(name.toLowerCase()) ?? weights.get(names[i]) ?? (i===2?weights.get('communication'):null));
   return result.every(w=>Number.isFinite(w) && w>0)?result:null;
 }
 const shortNames=['Technology','Consumer','Comm.','Health','Financials','Energy','Industrials','Utilities','Materials','Real Estate','Staples'];
@@ -75,7 +74,6 @@ export function historyFor(symbol,force=false) {
   return request;
 }
 export const fmt = value => Number.isFinite(value) ? value.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}) : '—';
-const compact = new Intl.NumberFormat('en-US',{notation:'compact',maximumFractionDigits:2});
 export const delta = v => Number.isFinite(v) ? (v>0?'+':'')+v.toFixed(2)+'%' : '—';
 const direction = v => v>0?'positive':v<0?'negative':'';
 export const quoteValue = s => s?.regular_market_price ?? s?.current_price ?? s?.close;
@@ -147,8 +145,8 @@ export function mountMarkets(overview,tiles,select) {
     if (id!==heatRevision) return;
     const weights=sectorWeights(snapshot);
     sizing=weights;
-    const note=weights?'S&P 500 weights via SPY · '+snapshot.provider:
-      snapshot?'Equal size · '+(statusText[snapshot.status] || 'Incomplete sector weights'):'Equal size';
+    const note=weights?'S&P 500 weights via SPY · '+snapshot.provider+(snapshot.classified?' · '+snapshot.coverage.toFixed(1)+'% classified':''):
+      snapshot?'Equal size · '+(snapshot.status==='ok'?'Incomplete sector weights':statusText[snapshot.status]):'Equal size';
     weight.title=note;
     tiles.lastChild.textContent=weight.selectedIndex===2 && !weights?note:'';
     map.replaceChildren();
@@ -185,111 +183,4 @@ export function mountMarkets(overview,tiles,select) {
   }
   refresh();
   setInterval(refresh,120000);
-}
-
-export function mountInstrument(root) {
-  let symbol, quote, meta, bars, tab='Overview', summaryOpen=false;
-  root.innerHTML='<div class="instrument-tabs"></div><section></section>';
-  const panel=root.lastChild;
-  for (const name of ['Overview','News','Fundamentals','Events']) {
-    const button=document.createElement('button');
-    button.textContent=name;
-    button.onclick=()=>{tab=name;contentKey=null;render();};
-    root.firstChild.append(button);
-  }
-  let contentKey, revision=0, classification, profile, ratios;
-  function render() {
-    root.querySelectorAll('.instrument-tabs button').forEach(b=>b.setAttribute('aria-pressed',String(b.textContent===tab)));
-    if (!symbol) return;
-    const type=classification || instrumentType(symbol,quote);
-    const key=[symbol,type,tab,!!quote,!!meta].join('/');
-    if (key!==contentKey) {
-      contentKey=key;
-      const id=++revision;
-      const resources=type==='etf' ? {
-        Overview:['fund'],News:['news'],Fundamentals:['fund','sectors','holdings'],Events:['dividends','splits']
-      } : {
-        Overview:['profile','ratios'],News:['news'],Fundamentals:['ratios','income','balance','cash'],Events:['earnings','dividends','splits']
-      };
-      const host=document.createElement('div');
-      host.className='inst-data';
-      panel.replaceChildren(document.createElement('div'),host);
-      if(type==='unknown' && !quote && !meta) {
-        host.textContent='Loading instrument…';
-      } else if (!['etf','stock','unknown'].includes(type)) {
-        if(tab!=='Overview') host.textContent=statusText.unsupported+' · '+type;
-      } else for(const resource of resources[tab]) {
-        const slot=document.createElement('article');
-        host.append(slot);
-        renderDataset(slot,resource,{status:'loading'},type);
-        const request=resource==='sectors'?fundSectors(symbol):
-          resource==='news' && type==='etf'?fundNews(symbol):dataset(symbol,resource);
-        request.then(data=>{
-          if(id!==revision) return;
-          if(resource==='profile' && type==='unknown' && data.rows?.[0]?.isEtf) {
-            classification='etf';
-            render();
-            return;
-          }
-          if(resource==='profile') profile=data.rows?.[0];
-          if(resource==='ratios') ratios=data.rows?.[0];
-          renderDataset(slot,resource,data,type);
-          if(tab==='Overview' && (resource==='profile'||resource==='ratios')) render();
-        });
-      }
-    }
-    if(tab!=='Overview') {
-      panel.firstChild.textContent=symbol+' · '+tab;
-      return;
-    }
-    const change=movement(quote), value=quoteValue(quote);
-    const range=bars?.slice(-252) || [];
-    const volume=range.filter(b=>b.volume>0);
-    const metric=v=>Number.isFinite(v)?compact.format(v):'—';
-    const high=range.length?Math.max(...range.map(c=>c.high)):null;
-    const low=range.length?Math.min(...range.map(c=>c.low)):null;
-    const summary = [
-      ...(['stock','unknown'].includes(type)?[['Market cap',metric(profile?.marketCap ?? quote?.market_cap)],['P/E',fmt(ratios?.peTTM ?? ratios?.priceToEarningsRatioTTM ?? quote?.trailing_pe)],['EPS',fmt(ratios?.epsTTM ?? quote?.eps)]]:[]),
-      ['Period high',fmt(high)],
-      ['Period low',fmt(low)],
-      ['Avg. volume',volume.length?metric(volume.reduce((s,c)=>s+c.volume,0)/volume.length):'—']
-    ];
-    const asOf = quote?.regular_market_time ? new Date(quote.regular_market_time) : null;
-    panel.firstChild.innerHTML=`<header><b></b><div><strong></strong> <span></span><small></small></div></header>
-      <div class="inst-price">${fmt(value)} <span class="${direction(change)}">${delta(change)}</span></div>
-      <p></p><dl>${summary.map(([key,v])=>`<div><dt>${key}</dt><dd>${v}</dd></div>`).join('')}</dl>
-      <details ${tab==='Fundamentals' || summaryOpen?'open':''}><summary>${type==='etf'?'Fund':'Instrument'} summary</summary><p></p></details>`;
-    const details=panel.querySelector('details');
-    if (high>low && Number.isFinite(value)) {
-      const track=document.createElement('div');
-      track.className='inst-range';
-      track.innerHTML='<span></span><i></i>';
-      track.firstChild.textContent='Price within '+range.length+' daily bars';
-      track.title='Low '+fmt(low)+' / Quote '+fmt(value)+' / High '+fmt(high);
-      const position=(value-low)/(high-low);
-      track.style.setProperty('--position',Math.max(0,Math.min(1,position))*100+'%');
-      if(position<0 || position>1) track.firstChild.textContent='Quote outside the loaded range';
-      details.before(track);
-    }
-    details.ontoggle=()=>{if (tab==='Overview' && details.isConnected) summaryOpen=details.open;};
-    panel.querySelector('b').textContent=symbol.slice(0,2);
-    panel.querySelector('strong').textContent=symbol;
-    panel.querySelector('header span').textContent=quote?.display_name || '';
-    panel.querySelector('small').textContent=[quote?.full_exchange_name,quote?.instrument_type || type,quote?.currency].filter(Boolean).join(' / ');
-    panel.querySelector('p').textContent=[meta?.provider,meta?.stale?'stale':meta?.delayed?'delayed':meta?.freshness,asOf && isFinite(asOf)?asOf.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):null].filter(Boolean).join(' / ') || 'Quote unavailable';
-    panel.querySelector('details p').textContent=(quote?.description || '')+' Range covers '+range.length+' daily bars. Dashes indicate unavailable fields.';
-  }
-  return {
-    select(name){tab=name;render();},
-    set(ticker, data) {
-      if (symbol!==ticker) {
-        symbol=ticker;bars=null;summaryOpen=false;
-        classification=profile=ratios=undefined;
-        historyFor(ticker).then(result=>{if(symbol===ticker){bars=result;render();}}).catch(()=>{});
-      }
-      quote=data?.summary;meta=data?.meta;
-      if(quote?.instrument_type) classification=instrumentType(ticker,quote);
-      render();
-    }
-  };
 }

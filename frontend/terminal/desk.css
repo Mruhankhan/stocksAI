@@ -175,9 +175,6 @@ body:has(.desk-focus) :is(.au-header,.tour-launcher,#shell-rail.shell-rail) { di
 .inst-table tr:nth-child(odd),.inst-news { background:var(--color-paper-2); }
 .inst-news { display:grid; gap:4px; margin-bottom:6px; padding:9px; border:1px solid var(--color-rule); border-radius:6px; text-decoration:none; color:var(--color-ink); }
 .inst-news:hover { border-color:var(--color-rule-2); }
-.inst-event { display:flex; flex-wrap:wrap; justify-content:space-between; padding:6px 10px; border-left:1px solid var(--color-rule-2); position:relative; }
-.inst-event::before { content:""; position:absolute; left:-3px; top:12px; width:5px; height:5px; border-radius:50%; background:var(--color-accent); }
-.inst-event time { color:var(--color-ink); }
 .inst-donut { width:min(45%,160px); aspect-ratio:1; margin:12px auto; border-radius:50%; mask:radial-gradient(circle,transparent 44%,black 45%); }
 .au-instrument .instrument-tabs { position:sticky; top:0; z-index:2; background:var(--color-chart); }
 .au-instrument { padding:0 9px 6px; }

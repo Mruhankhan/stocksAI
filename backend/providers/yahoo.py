@@ -11,7 +11,7 @@ Supported source intervals: 1m (last ~7 days), 2m/5m/15m/30m/60m/90m (last
 market bars for intraday intervals. StocksAI's 10m and 4h are aggregated
 server-side from 5m and 1h.
 """
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from .base import (
     HttpProvider, ProviderError, align_daily_candles, numeric, symbol_not_found,
@@ -110,6 +110,36 @@ class YahooProvider(HttpProvider):
             "delayed": True,
         }
 
+    async def archive(self, symbol):
+        """Ten-year price baselines and corporate actions, separate from chart windows."""
+        now = datetime.now(timezone.utc)
+        start = now - timedelta(days=3670)
+        data = await self._chart_json(symbol,
+            f"interval=1d&period1={int(start.timestamp())}&period2={int(now.timestamp())}&events=div%2Csplit")
+        meta = data["meta"]
+        closes = data["indicators"]["quote"][0]["close"]
+        prices = [{"time": stamp, "close": float(close)}
+                  for stamp, close in zip(data.get("timestamp", []), closes)
+                  if close is not None and float(close) > 0]
+        if not prices:
+            raise symbol_not_found(self.name, symbol, "No daily history")
+        actions = []
+        events = data.get("events") or {}
+        for kind in ("dividends", "splits"):
+            for event in (events.get(kind) or {}).values():
+                if not event.get("date"):
+                    continue
+                day = trading_date_of(event["date"]).isoformat()
+                info = {"date": day, "asOf": day, "ticker": symbol, "type": kind,
+                        "url": f"https://finance.yahoo.com/quote/{yahoo_symbol(symbol)}/history/"}
+                if kind == "dividends" and event.get("amount") is not None:
+                    actions.append({**info, "exDate": day, "amount": event["amount"],
+                                    "currency": event.get("currency") or meta.get("currency")})
+                if kind == "splits" and event.get("numerator") and event.get("denominator"):
+                    actions.append({**info, "numerator": event["numerator"], "denominator": event["denominator"]})
+        return {"prices": prices, "actions": sorted(actions, key=lambda r: r["date"], reverse=True),
+                "asOf": trading_date_of(prices[-1]["time"]).isoformat(), "currency": meta.get("currency")}
+
     async def quote(self, symbol):
         """Latest quote from the chart metadata (one small request)."""
         result = await self._chart_json(symbol, "region=US&lang=en-US&interval=1d&range=5d")
@@ -168,6 +198,10 @@ class YahooProvider(HttpProvider):
             "full_exchange_name": meta.get("fullExchangeName") or meta.get("exchangeName") or "US",
             "currency": meta.get("currency") or "USD",
             "instrument_type": meta.get("instrumentType"),
+            "fifty_two_week_high": meta.get("fiftyTwoWeekHigh"),
+            "fifty_two_week_low": meta.get("fiftyTwoWeekLow"),
+            "expiration": meta.get("expireDate") or meta.get("expirationDate"),
+            "settlement": meta.get("settlementPrice"),
             "exchange_timezone": meta.get("exchangeTimezoneName"),
             "market_state": meta.get("marketState") or us_session_key(),
             "regular_market_time": datetime.fromtimestamp(market_time, tz=timezone.utc).isoformat() if market_time else utc_now(),

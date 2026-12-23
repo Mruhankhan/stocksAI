@@ -28,12 +28,19 @@ export function resolveSymbol(value) {
   return aliases.get(raw) ?? raw.replace(/[^A-Z0-9.^=-]/g,'').slice(0,20);
 }
 export function instrumentType(symbol,quote) {
+  symbol=resolveSymbol(symbol);
   if (symbol.startsWith('^') || symbol==='DX-Y.NYB') return 'index';
   if (symbol.endsWith('=F')) return 'future';
   if (symbol.endsWith('=X')) return 'forex';
-  if (['SPY','QQQ','DIA','IWM',...sectors.map(([id])=>id)].includes(symbol)) return 'etf';
+  if (/^[A-Z0-9]{2,10}-(USD|EUR|USDT|BTC)$/.test(symbol)) return 'crypto';
+  if (['SPY','QQQ','SMH','DIA','IWM',...sectors.map(([id])=>id)].includes(symbol)) return 'etf';
   const type=(quote?.instrument_type || '').toUpperCase();
   if (type==='ETF') return 'etf';
+  if (type==='INDEX') return 'index';
+  if (type==='CRYPTOCURRENCY' || type==='CRYPTO') return 'crypto';
+  if (type==='CURRENCY' || type==='FOREX') return 'forex';
+  if (type==='FUTURE') return 'future';
+  if (type==='COMMODITY') return 'commodity';
   if (type==='EQUITY' || type==='STOCK') return 'stock';
   return type ? 'other' : 'unknown';
 }

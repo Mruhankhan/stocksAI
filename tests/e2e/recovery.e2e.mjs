@@ -12,6 +12,7 @@
 // Chromium (PLAYWRIGHT_CHROMIUM may point to an existing executable). Starts
 // its own Vite server on 4175. Screenshots go to captures/e2e/.
 import { spawn } from 'node:child_process';
+import { themes } from '../../frontend/components/charts/chart-studies.js';
 import { mkdirSync } from 'node:fs';
 
 let chromium;
@@ -24,7 +25,7 @@ try {
 
 const PYTHON = process.env.PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const API_PORT = 4187;
-const WEB_PORT = 4175;
+const WEB_PORT = Number(process.env.RECOVERY_WEB_PORT || 4175);
 const OUT = 'captures/e2e';
 mkdirSync(OUT, { recursive: true });
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -57,14 +58,14 @@ async function stop(child) {
 async function probe(page, label) {
   await page.waitForFunction(() => !document.querySelector('#chart-error')?.hidden || /O\s/.test(document.querySelector('#data-window')?.textContent || '') || document.querySelector('#data-provider')?.textContent !== 'Connecting', null, { timeout: 30000 }).catch(() => {});
   await sleep(3000);
-  const state = await page.evaluate(() => ({
+  const state = await page.evaluate(candleTokens => ({
     errorShown: !document.querySelector('#chart-error')?.hidden,
     errorText: (document.querySelector('#chart-error-message')?.textContent || '').slice(0, 220),
     badge: document.querySelector('#data-provider')?.textContent || '',
     candlesPainted: (() => {
       const canvas = document.querySelector('#price-chart');
       if (!canvas) return false;
-      // Count pixels in the candle colours (--color-positive / --color-negative).
+      // Count pixels in the actual default chart palette.
       // Background, grid and axes are painted even when there is no data.
       const rgb = name => {
         const probe = document.createElement('span');
@@ -74,7 +75,7 @@ async function probe(page, label) {
         probe.remove();
         return value;
       };
-      const colours = [rgb('--color-positive'), rgb('--color-negative')];
+      const colours = candleTokens.map(key => rgb('--color-' + key));
       const data = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
       let candlePixels = 0;
       for (let index = 0; index < data.length; index += 4) {
@@ -82,7 +83,7 @@ async function probe(page, label) {
       }
       return candlePixels > 500;
     })(),
-  }));
+  }), themes.Aureon);
   await page.screenshot({ path: `${OUT}/recovery-${label}.png` });
   return state;
 }
@@ -93,13 +94,13 @@ let vite;
 let browser;
 try {
   if (!await waitHealthy(`http://127.0.0.1:${API_PORT}/api/health`)) throw new Error('offline backend never became healthy');
-  vite = spawn('npx', ['vite', '--host', '127.0.0.1', '--port', String(WEB_PORT), '--strictPort', '--bypass-lock'], {
+  vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', '--host', '127.0.0.1', '--port', String(WEB_PORT), '--strictPort', '--bypass-lock'], {
     cwd: process.cwd(),
     env: { ...process.env, STOCKSAI_API_URL: `http://127.0.0.1:${API_PORT}` },
-    stdio: 'ignore',
-    shell: process.platform === 'win32',
+    stdio: ['ignore','ignore','inherit'],
+    windowsHide: true,
   });
-  if (!await waitHealthy(`http://127.0.0.1:${WEB_PORT}/terminal.html`)) throw new Error('Vite never came up');
+  if (!await waitHealthy(`http://127.0.0.1:${WEB_PORT}/terminal.html`) || vite.exitCode !== null) throw new Error('Vite never came up');
 
   browser = await chromium.launch(process.env.PLAYWRIGHT_CHROMIUM ? { executablePath: process.env.PLAYWRIGHT_CHROMIUM } : {});
   const page = await browser.newPage({ viewport: { width: 1600, height: 950 } });

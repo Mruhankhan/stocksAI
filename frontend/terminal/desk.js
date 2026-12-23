@@ -1,11 +1,14 @@
 import { mountWorkspace } from './workspace.js';
-import { historyFor,mountMarkets,mountInstrument } from './markets.js';
+import { historyFor,mountMarkets } from './markets.js';
+import { mountInstrument } from './instrument-panel.js';
+import { mountNewsDrawer } from './instrument-news.js';
 import { mountResearch } from './research.js';
 import { loadAllocations,mountAllocation,mountCorrelation } from '#components/allocation.js';
 import { fetchSummary } from '#services/market-data.js';
 import { icon } from '#components/icons.js';
 import { TerminalChart } from '#components/charts/TerminalChart.js';
 import './desk.css';
+import './instrument.css';
 
 const $ = selector=>document.querySelector(selector);
 const part = (className,html='')=>{
@@ -90,7 +93,8 @@ export function mountDesk(state, chart, load) {
   panel('alerts','Price alerts',alert);
   panel('overview','Market overview',$('#market-overview'),true);
   const tiles=panel('sectors','Sector heatmap',undefined,true);
-  const instrument=mountInstrument(panel('instrument','Instrument',undefined,true));
+  const instrument=mountInstrument(panel('instrument','Instrument',undefined,true),historyFor);
+  const newsDrawer=mountNewsDrawer(app,state);
   const research=mountResearch(panel('results','Backtest results',undefined,true),historyFor);
   const allocation=panel('allocation','Allocation',part('au-weights'));
   const matrix=panel('correlation','Correlation matrix');
@@ -129,6 +133,7 @@ export function mountDesk(state, chart, load) {
       if (picks[id]===symbol && id!==from) continue;
       picks[id]=symbol;
       if (id==='chart') {
+        newsDrawer.update(symbol);
         if (!alreadyLoading) { if(desk.compact) desk.reveal('chart'); load(symbol); }
       } else selected(id,symbol);
     }
@@ -170,8 +175,9 @@ export function mountDesk(state, chart, load) {
       queueMicrotask(()=>tools.querySelector('[aria-haspopup="dialog"]')?.click());
       return;
     }
-    if(key==='news'||key==='events') {
-      desk.reveal('instrument'); instrument.select(key==='news'?'News':'Events');return;
+    if(key==='news') return newsDrawer.open('Symbol');
+    if(key==='events') {
+      desk.reveal('instrument'); instrument.select('Events');return;
     }
     if (Object.hasOwn(panels,key)) desk.reveal(key);
   }
@@ -179,6 +185,9 @@ export function mountDesk(state, chart, load) {
   const requested=new URLSearchParams(location.search).get('panel');
   if (requested) action(requested);
   return {select,desk,picks,tools,
-    quote(symbol,summary,meta){if(picks.instrument===symbol) instrument.set(symbol,{summary,meta});}
+    quote(symbol,summary,meta){
+      if(picks.chart===symbol) newsDrawer.update(symbol,summary);
+      if(picks.instrument===symbol) instrument.set(symbol,{summary,meta});
+    }
   };
 }

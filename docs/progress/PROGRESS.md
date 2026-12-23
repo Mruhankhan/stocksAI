@@ -1,5 +1,45 @@
 # stocksAI AUREON implementation log
 
+## Instrument intelligence
+
+Implemented the four asset-aware Instrument tabs and the independent News
+drawer. [Data sources, permissions and verification steps](../architecture/INSTRUMENT_INTELLIGENCE.md)
+cover the FastAPI adapters, shared client requests and per-process caches.
+The chart, watchlist, sector map and correlation matrix retain their existing
+quote and history clients. A separate price archive provides longer baselines
+and corporate actions. Index exposure through funds is explicitly marked as
+an ETF proxy. The separate index statistics route requires exact benchmark
+identity and complete same-session inputs for breadth.
+
+Local checks passed for the production build, repository structure, 117
+JavaScript tests and 182 Python tests with one skip. Chrome covered all 21
+requested instruments, 24 Market Overview rows, 11 sector tiles, linked
+and independent symbols, news and events, resizing, matrix CSV, failure and
+recovery, mobile layouts, all 14 app checks and 20 backtest scenarios.
+Inspected rendered overview, financial trends, news and calendar views.
+Vite reports large chunks. Python emits FastAPI deprecation and Windows
+transport cleanup warnings.
+
+Keyless probes returned equity reports, AAPL annual, quarterly and TTM
+history, six exchange-matched descriptions, all 11 news topics, BLS
+readings, Federal Reserve, BEA, New York Fed and Treasury events.
+State Street supplied dated product data for SPY, DIA and all 11 sectors,
+plus distinct benchmark dividend yields for ^GSPC and ^DJI. SPY, QQQ, DIA,
+IWM and XLY returned holdings and sector coverage.
+The BIS query endpoint returned 503. The published bulk file supplied both
+currencies for EURUSD, JPY=X and GBPUSD. CFTC and CoinGecko supplied all
+four futures and both crypto contexts. The production recovery check also
+verified chart and news restoration on the same page after an outage.
+
+Remaining coverage depends on upstream access. SEC EDGAR and the BLS
+schedule returned 403 locally. BLS monthly observations worked. SMH
+holdings, certain company facts and index valuations could not be verified
+from these feeds. Leave gaps explicit. FINRA access, Google News discovery,
+thumbnails and licensed Finnhub/FMP data have separate permissions.
+Before public deployment verify redistribution rights, shared upstream
+limits and credentials against the authorized plans. No public deployment
+or credentialed end-to-end verification was performed.
+
 ## AUREON panel refinement
 
 Sector tiles now follow the panel dimensions and use a weighted binary treemap
