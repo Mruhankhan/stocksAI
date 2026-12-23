@@ -6,6 +6,7 @@
 // fail to load the report says so per-symbol and the metrics only use
 // symbols that actually loaded.
 import { BACKEND_UNREACHABLE, fetchMarketChart, fetchSummary, searchSymbols } from '#services/market-data.js';
+import '#app/shell/shell.css';
 import '#styles/tokens.css';
 import '#styles/base.css';
 import '@fontsource-variable/geist';
@@ -247,7 +248,7 @@ async function buildReport() {
   }
   state.report = report;
   renderReport(report, { benchmark });
-  setStatus(`Report built from ${report.observations} shared daily closes (${new Date(report.firstTime * 1000).toLocaleDateString()} – ${new Date(report.lastTime * 1000).toLocaleDateString()}).${missing.length ? ` Excluded and reweighted without ${missing.join(', ')}.` : ''}`);
+  setStatus(`Report built from ${report.observations} shared daily closes (${new Date(report.firstTime * 1000).toLocaleDateString([], {timeZone:'UTC'})} – ${new Date(report.lastTime * 1000).toLocaleDateString([], {timeZone:'UTC'})}).${missing.length ? ` Excluded and reweighted without ${missing.join(', ')}.` : ''}`);
 }
 
 function drawdownSeries(equity) {

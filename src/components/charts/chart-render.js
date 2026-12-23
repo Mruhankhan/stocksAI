@@ -4,7 +4,8 @@ import { nyDate } from '#lib/quant/time.js';
 export const dash = style => style === 'dash' ? [6, 4] : style === 'dot' ? [2, 3] : [];
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
 const time = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
-const date = new Intl.DateTimeFormat([], { month: 'short', day: 'numeric' });
+const sessionDate = new Intl.DateTimeFormat([], { month: 'short', day: 'numeric' });
+const date = new Intl.DateTimeFormat([], { timeZone:'UTC', month: 'short', day: 'numeric' });
 const num = n => Number.isFinite(n) ? n.toFixed(2) : '—';
 const vol = n => Number.isFinite(n) ? compact.format(n) : '—';
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -257,7 +258,7 @@ function axes(chart) {
     }
     if (i % step || x < 27 || x > plotWidth - 28) continue;
     const newDay = previous >= 0 && nyDate(previous) !== nyDate(seconds);
-    const label = (intraday && !newDay ? time : date).format(seconds * 1000);
+    const label = (!intraday ? date : newDay ? sessionDate : time).format(seconds * 1000);
     line(ctx, colors.grid, x, 0, x, bottom, .48);
     text(ctx, label, colors.axis, x, bottom + 16);
     previous = seconds;
@@ -319,7 +320,9 @@ export function paint(chart) {
   ctx.fillRect(0, 0, width, height);
   ctx.font = '450 11px ' + chart.mono;
   chart.hitRegions = [];
-  chart.panes = paneLayout(Math.max(1, height - chart.bottomMargin), indicators, prefs.sizes);
+  // Preserve a readable price axis when the chart is short. Restore the
+  // configured studies automatically once the pane is tall enough.
+  chart.panes = height < 214 ? [] : paneLayout(height - chart.bottomMargin, indicators, prefs.sizes);
   chart.volumeHeight = chart.panes.find(p => p.key === 'volume')?.height || 0;
   chart.priceBottom = chart.panes[0]?.top ?? height - chart.bottomMargin;
   chart.frame = null;

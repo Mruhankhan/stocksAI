@@ -246,6 +246,7 @@ function renderHeader() {
     badge.title = `Candles: ${meta.source}${meta.adjusted ? ', split and dividend adjusted' : ', unadjusted'}`;
   }
   const last = data?.candles.at(-1);
+  badge.dataset.asOf = !state.loading && !state.dataError && last ? new Date(last.time * 1000).toISOString().slice(0,10) : '';
   if (summary?.current_price) {
     $('#bt-price').textContent = price(summary.current_price);
     const change = summary.previous_close ? summary.current_price / summary.previous_close - 1 : null;

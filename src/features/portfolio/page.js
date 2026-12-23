@@ -6,7 +6,7 @@ function panel(id, title, body, note = '') {
       <h2 id="${id}-heading" ${id === 'risk' ? 'data-tour="risk-heading"' : ''}>${title}</h2>
       ${note}
       <div class="pf-actions">
-        <label title="Swap panel with…" class="pf-swap">${icon('compare', 15)}<select aria-label="Swap ${title} with"></select></label>
+        <label title="Swap panel with…" class="pf-swap"><select aria-label="Swap ${title} with"></select></label>
         <button type="button" data-expand aria-label="Expand ${title}" title="Expand">${icon('expand', 14)}</button>
         <button type="button" data-fold aria-label="Toggle ${title}" title="Collapse" aria-expanded="true">${icon('chevron', 16)}</button>
       </div>
@@ -75,7 +75,7 @@ export function setupPanels(root) {
     const fold = panel.querySelector('[data-fold]');
     const expand = panel.querySelector('[data-expand]');
     const swap = panel.querySelector('.pf-swap select');
-    swap.add(new Option('Swap panel with…', ''));
+    swap.add(new Option('⇄', ''));
     panels.forEach((other, i) => {
       if (other !== panel) swap.add(new Option(other.querySelector('h2').textContent, i));
     });

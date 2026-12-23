@@ -76,7 +76,7 @@ export class LineChart {
     }
     // Time axis labels (first / middle / last).
     ctx.fillStyle = css('--chart-axis');
-    const formatDay = time => new Date(time * 1000).toLocaleDateString([], { month: 'short', day: 'numeric', year: '2-digit' });
+    const formatDay = time => new Date(time * 1000).toLocaleDateString([], { timeZone:'UTC', month: 'short', day: 'numeric', year: '2-digit' });
     ctx.fillText(formatDay(minTime), pad, height - 2);
     const midLabel = formatDay(minTime + timeSpan / 2);
     ctx.fillText(midLabel, plotWidth / 2 - 18, height - 2);

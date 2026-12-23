@@ -2,6 +2,8 @@
   color-scheme: dark;
 
   /* AUREON, shared workspace palette */
+  --au-surface: linear-gradient(140deg, #0B1421, #060D17 72%);
+  --field-edge: #607490;
   --color-ice: #57C8F5;
   --color-copper: #F47758;
   --color-hover: #1B2B40;

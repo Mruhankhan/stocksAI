@@ -8,6 +8,7 @@
 //   synthetic vessels for layout testing. It is never mixed with live data.
 // - Market intelligence quotes come from the existing provider chain and are
 //   DELAYED; port reference coordinates are public static facts.
+import '#app/shell/shell.css';
 import '#styles/tokens.css';
 import '#styles/base.css';
 import '@fontsource-variable/space-grotesk';

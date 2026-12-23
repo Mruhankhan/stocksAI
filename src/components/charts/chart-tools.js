@@ -160,6 +160,9 @@ export function mountChartTools(chart, container) {
     const grid = node('div', body, null, { class: 'ac-grid' });
     for (const [key, name] of Object.entries(swatches)) colorInput(row(grid, name), key, name);
     button(body, 'Reset colors', () => { chart.prefs.colors = {}; commit(); renderTab(tab); });
+    const credit = node('p', body, 'The equity comparison uses Lightweight Charts™ by ');
+    node('a',credit,'TradingView',{href:'https://www.tradingview.com/',target:'_blank',rel:'noopener noreferrer'});
+    node('a',credit,' · Apache 2.0 license',{href:'/licenses/lightweight-charts.txt',target:'_blank',rel:'noopener noreferrer'});
     node('p', body, 'Drag the price or time axis to scale it. Double-click an axis to fit. Drag a pane divider to resize.');
   }
 

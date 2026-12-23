@@ -1,5 +1,6 @@
 import '#styles/terminal.css';
 import '#app/shell/shell.css';
+import { mountChartTools } from '#components/charts/chart-tools.js';
 import { mountDesk } from './desk.js';
 import { fmt, movement, delta, quoteValue } from './markets.js';
 import { renderTerminal } from './page.js';
@@ -47,10 +48,7 @@ function makeFormatTime(interval) {
   if (isIntraday) {
     return value => new Date(value * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
   }
-  if (interval === '1W') {
-    return value => new Date(value * 1000).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric' });
-  }
-  return value => new Date(value * 1000).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric' });
+  return value => new Date(value * 1000).toLocaleString([], { timeZone:'UTC', year: 'numeric', month: 'short', day: 'numeric' });
 }
 const formatTime = makeFormatTime(state.interval);
 const chart = new TerminalChart($('#price-chart'), $('#data-window'), {
@@ -99,6 +97,7 @@ let watchlistTimer;
 function status(message) { $('#status').textContent = message; }
 function drawingKey() { return `${state.symbol}:${state.interval}`; }
 function syncDrawings() {
+  chart.drawingKey = drawingKey();
   chart.drawings = state.drawings.filter(item => item.key === drawingKey());
   chart.render();
 }
@@ -120,10 +119,11 @@ function chartError(message, kind = 'provider') {
   $('#chart-error-message').textContent = message;
   $('#chart-error').hidden = false;
   status(message);
-  // An unknown ticker is a user error, not a dead feed: keep the badge of the
-  // last good load. Anything else means no data is flowing right now.
-  if (kind !== 'not_found' && kind !== 'unsupported' && !state.fullCandles.length) {
-    setDataBadge({ offline: true, provider: kind === 'backend' ? 'backend' : 'providers' });
+  if (!state.fullCandles.length) {
+    const source = {backend:'backend',not_found:'symbol',unsupported:'interval'}[kind] || 'providers';
+    setDataBadge({ offline: true, provider: source });
+    $('#market-state').textContent='Session unknown';
+    $('#price-chart').removeAttribute('aria-description');
   }
 }
 function clearError() { $('#chart-error').hidden = true; }
@@ -153,16 +153,17 @@ function renderSummary(summary, meta = {}) {
   $('#data-provider').dataset.asOf = asOf.getTime() ? asOf.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
   const last = state.fullCandles.at(-1);
   const current = summaryPrice(summary);
-  const previous = Number(summary.regular_market_previous_close ?? summary.previous_close ?? state.fullCandles.at(-2)?.close ?? current);
+  const previous = Number(summary.regular_market_previous_close ?? summary.previous_close);
   const change = current - previous;
-  const percentage = previous ? change / previous * 100 : 0;
+  const comparable = Number.isFinite(current) && Number.isFinite(previous) && previous > 0;
+  const percentage = change / previous * 100;
   $('#quote-symbol').textContent = state.symbol;
   $('#quote-name').textContent = summary.display_name || summary.short_name || summary.long_name || state.symbol;
   $('#exchange').textContent = summary.full_exchange_name || summary.exchange || 'US';
   $('#quote-price').textContent = price(current);
-  $('#ohlc-change').textContent = `${change >= 0 ? '+' : ''}${change.toFixed(2)} (${percentage >= 0 ? '+' : ''}${percentage.toFixed(2)}%)`;
-  $('#ohlc-change').className = change >= 0 ? 'positive' : 'negative';
-  $('#quote-price').className = change >= 0 ? 'positive' : 'negative';
+  $('#ohlc-change').textContent = !comparable ? '—' : `${change >= 0 ? '+' : ''}${change.toFixed(2)} (${percentage >= 0 ? '+' : ''}${percentage.toFixed(2)}%)`;
+  $('#ohlc-change').className = !comparable || change === 0 ? '' : change > 0 ? 'positive' : 'negative';
+  $('#quote-price').className = !comparable || change === 0 ? '' : change > 0 ? 'positive' : 'negative';
   $('#ohlc-open').textContent = price(summary.regular_market_open ?? summary.open ?? last?.open);
   $('#ohlc-high').textContent = price(summary.regular_market_day_high ?? summary.day_high ?? last?.high);
   $('#ohlc-low').textContent = price(summary.regular_market_day_low ?? summary.day_low ?? last?.low);
@@ -172,7 +173,7 @@ function renderSummary(summary, meta = {}) {
   setDataBadge(meta);
   $('#quote-range').textContent = state.interval;
   updateCountdown();
-  renderWatchlistItem(state.symbol, { ...summary, current_price: current, previous_close: previous, display_name: $('#quote-name').textContent });
+  renderWatchlistItem(state.symbol, { ...summary, current_price: current, previous_close: comparable ? previous : null, display_name: $('#quote-name').textContent });
 }
 
 // Feed badge. `LIVE` is only shown for an explicit real-time source
@@ -181,7 +182,7 @@ function setDataBadge(meta = {}) {
   const badge = $('#data-provider');
   if (!badge) return;
   const provider = meta.provider || meta.feed || 'engine';
-  const stale = meta.stale === true || meta.freshness === 'stale';
+  const stale = meta.stale === true || meta.freshness === 'stale' || state.fullCandles.providerMeta?.stale === true;
   const live = !stale && (meta.realtime === true || meta.freshness === 'live') && meta.delayed !== true;
   const delayed = !live;
   badge.classList.remove('feed-live', 'feed-delayed', 'feed-stale', 'feed-offline');
@@ -206,7 +207,7 @@ function summaryFromCandles() {
     symbol: state.symbol,
     display_name: state.symbol,
     current_price: last?.close,
-    previous_close: state.fullCandles.at(-2)?.close || last?.open,
+    regular_market_time: last ? new Date(last.time*1000).toISOString() : null,
     open: last?.open,
     day_high: last?.high,
     day_low: last?.low,
@@ -270,10 +271,11 @@ async function loadSymbol(symbol, { silent = false } = {}) {
 
     try {
       const { summary, meta } = await fetchSummary(normalized, state.request.signal);
-      renderSummary(summary, meta);
+      if (request!==state.request) return;
+      renderSummary(summary, { ...meta, stale: meta.stale || chartMeta.stale, delayed: meta.delayed || chartMeta.delayed });
     } catch (error) {
-      if (error.name === 'AbortError') throw error;
-      renderSummary(summaryFromCandles(), { provider: chartMeta.provider, delayed: true });
+      if (request!==state.request || error.name === 'AbortError') return;
+      renderSummary(summaryFromCandles(), { ...chartMeta, delayed: true });
       status(`${normalized} chart loaded. Quote feed unavailable; header values come from the latest candles.`);
     }
     clearError();
@@ -288,10 +290,10 @@ async function loadSymbol(symbol, { silent = false } = {}) {
     const session = marketSession();
     const provider = chartMeta.provider || 'engine';
     if (chartMeta.stale) status(`${normalized} loaded. All providers are unreachable; showing the last cached real candles (stale).`);
-    else if (session.live) status(`${normalized} loaded via ${provider}. Live quotes stream over WebSocket; candles refresh every 30 seconds.`);
+    else if (session.live) status(`${normalized} loaded via ${provider}. Candles refresh every 30 seconds during the session.`);
     else status(`${normalized} loaded via ${provider}. ${session.label}; showing latest available candles.`);
   } catch (error) {
-    if (error.name === 'AbortError') return;
+    if (request!==state.request || error.name === 'AbortError') return;
     chartError(error.message || `Could not load ${normalized}.`, error.kind);
   } finally {
     if (state.request===request) setLoading(false);
@@ -305,19 +307,23 @@ function startRefresh() {
     try {
       const [candles, summaryResult] = await Promise.all([fetchMarketChart(state.symbol, state.interval), fetchSummary(state.symbol).catch(() => null)]);
       if (request !== state.request || state.replay) return;
+      if (!candles.length) throw Error('History unavailable');
       state.fullCandles = candles;
       state.candles = candles;
       chart.setData(candles);
       const chartMeta = candles.providerMeta || {};
       state.capabilities = chartMeta.capabilities || {};
       onCandlesChanged();
-      if (summaryResult) renderSummary(summaryResult.summary, { ...summaryResult.meta, stale: chartMeta.stale, delayed: summaryResult.meta.delayed || chartMeta.delayed });
+      if (summaryResult) renderSummary(summaryResult.summary, { ...summaryResult.meta, stale: summaryResult.meta.stale || chartMeta.stale, delayed: summaryResult.meta.delayed || chartMeta.delayed });
       else setDataBadge({ provider: chartMeta.provider, delayed: true, stale: chartMeta.stale, freshness: chartMeta.freshness });
       if (!chartMeta.stale && marketSession().live) {
         status(`${state.symbol} candles refreshed ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', second: '2-digit' })}.`);
       }
     } catch {
-      status(`Waiting to reconnect ${state.symbol} market data — live feed keeps streaming.`);
+      if (request !== state.request || state.replay) return;
+      state.fullCandles.providerMeta={...state.fullCandles.providerMeta,stale:true};
+      setDataBadge(state.fullCandles.providerMeta);
+      status(`Refresh failed for ${state.symbol}. Showing the previous chart until the next update.`);
     }
   }, 30000);
 }
@@ -482,9 +488,9 @@ function applyQuote(quote) {
   const quotePrice = Number(quote.price);
   if (!symbol || !Number.isFinite(quotePrice) || quotePrice <= 0) return;
   if (symbol === state.symbol) {
-    if (!state.replay && state.fullCandles.length && quote.time !== null) {
+    if (!state.replay && state.fullCandles.length && Number(quote.time)>0 && Number.isFinite(Number(quote.time))) {
       const size = intervalSeconds[state.interval] || 60;
-      const bucket = Math.floor(Number(quote.time || Date.now() / 1000) / size) * size;
+      const bucket = Math.floor(Number(quote.time) / size) * size;
       const last = state.fullCandles.at(-1);
       let updated;
       if (last && last.time === bucket) {
@@ -501,7 +507,6 @@ function applyQuote(quote) {
       renderSummary(quote.summary, { provider: quote.provider, delayed: quote.delayed, realtime: quote.realtime });
     } else {
       const previous = Number(state.summary?.regular_market_previous_close ?? state.summary?.previous_close);
-      const current = Number.isFinite(previous) && previous > 0 ? quotePrice : summaryPrice(state.summary) || quotePrice;
       const merged = { ...(state.summary || { symbol, display_name: symbol, full_exchange_name: 'US' }), current_price: quotePrice, regular_market_price: quotePrice };
       if (Number.isFinite(previous) && previous > 0) merged.regular_market_previous_close = previous;
       renderSummary(merged, { provider: quote.provider, delayed: quote.delayed, realtime: quote.realtime });
@@ -573,6 +578,7 @@ function renderWatchlistItem(symbol, summary) {
 }
 async function refreshWatchlist() {
   clearTimeout(watchlistTimer);
+  $('#watchlist').ariaBusy = 'true';
   watchlistTimer = setTimeout(async () => {
     const symbols = state.watchlistSymbols.filter(symbol => symbol !== state.symbol || !state.summary);
     for (const symbol of symbols) {
@@ -582,6 +588,7 @@ async function refreshWatchlist() {
         renderWatchlistItem(symbol, summary);
       } catch { renderWatchlistItem(symbol, { display_name: symbol }); }
     }
+    $('#watchlist').ariaBusy = 'false';
     feed.subscribe(state.watchlistSymbols);
   }, 600);
 }
@@ -713,11 +720,12 @@ $$('[data-interval]').forEach(button => {
     loadSymbol(state.symbol);
   });
 });
-$$('[data-tool]').forEach(button => button.addEventListener('click', () => {
-  chart.tool = button.dataset.tool;
-  $$('[data-tool]').forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
-  $('#price-chart').style.cursor = chart.tool === 'cursor' ? 'crosshair' : 'copy';
-}));
+
+chart.onDrawingsChange = items => {
+  const key = drawingKey();
+  state.drawings = [...state.drawings.filter(item=>item.key!==key), ...items.map(item=>({...item,key}))];
+  saveDrawings(state.drawings);
+};
 chart.onDrawing = drawing => {
   state.drawings.push({ ...drawing, key: drawingKey(), id: crypto.randomUUID() });
   saveDrawings(state.drawings);
@@ -732,9 +740,8 @@ $('#clear-drawings').addEventListener('click', () => {
   const count = chart.drawings.length;
   if (!count) { status('No drawings to clear for this symbol and timeframe.'); return; }
   if (!window.confirm(`Clear ${count} drawing${count === 1 ? '' : 's'} for ${state.symbol} ${state.interval}?`)) return;
-  state.drawings = state.drawings.filter(item => item.key !== drawingKey());
-  saveDrawings(state.drawings);
-  syncDrawings();
+  chart.editor.record(chart.drawings.slice());
+  chart.editor.apply([]);
   status('Drawings cleared for this symbol and timeframe.');
 });
 $('#reset-view').addEventListener('click', () => chart.reset());
@@ -1059,7 +1066,7 @@ const KEYBOARD_SHORTCUTS = {
   '3': () => { chart.setChartType('area'); activateButton('[data-chart-type="area"]'); },
   '4': () => { chart.setChartType('bars'); activateButton('[data-chart-type="bars"]'); },
   'l': () => { chart.setScaleMode('linear'); activateButton('[data-scale-mode="linear"]'); },
-  'g': () => { chart.setScaleMode('log'); activateButton('[data-scale-mode="log"]'); },
+  'o': () => { chart.setScaleMode('log'); activateButton('[data-scale-mode="log"]'); },
   'p': () => { chart.setScaleMode('percentage'); activateButton('[data-scale-mode="percentage"]'); },
   '0': () => { chart.zoomToFit(); },
   '-': () => { chart.zoom(0.87); },
@@ -1072,7 +1079,7 @@ function activateButton(selector) {
   $$(group).forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
 }
 window.addEventListener('keydown', event => {
-  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.target.closest('dialog')) return;
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.target.closest?.('dialog')) return;
   if (event.target.tagName === 'INPUT' || event.target.tagName === 'SELECT' || event.target.tagName === 'TEXTAREA') return;
   const key = event.key.toLowerCase();
   if (KEYBOARD_SHORTCUTS[key]) { event.preventDefault(); KEYBOARD_SHORTCUTS[key](); }
@@ -1132,6 +1139,7 @@ for (const symbol of state.watchlistSymbols) renderWatchlistItem(symbol,{display
 renderAlerts();
 syncDrawings();
 syncIndicators();
+mountChartTools(chart,workstation.tools);
 syncReplayControls();
 onCandlesChanged();
 countdownTimer = setInterval(updateCountdown, 1000);

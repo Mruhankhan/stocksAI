@@ -42,11 +42,11 @@ export function mountResearch(root, history) {
         <dt>Spread</dt><dd>${strategy.costs.spreadBps} bps</dd></dl>
         <button type="button">${icon('play',15)} Run backtest</button></div>
         <section><div class="au-stats">${rows.map(([key,value,sign,hint])=>`<div title="${hint}"><span>${key}</span><b class="${sign<0?'negative':sign>0?'positive':''}">${value}</b></div>`).join('')}</div>
-        <div class="au-key"><b>Strategy ${fmt(m.totalReturn,true)}</b><b>Buy &amp; hold ${fmt(benchmark?.totalReturn,true)}</b><span>Historical simulation</span></div>
+        <div class="au-curve-key"><b>Strategy ${fmt(m.totalReturn,true)}</b><b>Buy &amp; hold ${fmt(benchmark?.totalReturn,true)}</b><span>Historical simulation</span></div>
         <div class="au-curve" aria-label="Cumulative historical returns in percent"></div></section>`;
       root.querySelector('dd').textContent = ticker+' / 1D';
       root.querySelector('button').onclick=()=>run(ticker,true);
-      root.querySelector('.au-key').title = 'Daily data from '+(bars.providerMeta?.provider || 'provider')+(bars.providerMeta?.stale?' (stale)':'')+'. Next-open fills. Historical results do not predict future performance.';
+      root.querySelector('.au-curve-key').title = 'Daily data from '+(bars.providerMeta?.provider || 'provider')+(bars.providerMeta?.stale?' (stale)':'')+'. Next-open fills. Historical results do not predict future performance.';
       curve = createChart(root.querySelector('.au-curve'),{
         autoSize:true, layout:{background:{type:ColorType.Solid,color:css('--color-chart')},textColor:css('--color-ink-2'),fontSize:11},
         grid:{vertLines:{visible:false}, horzLines:{color:css('--grid-line')}},
