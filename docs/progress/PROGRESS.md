@@ -1,5 +1,16 @@
 # stocksAI AUREON implementation log
 
+## Gold and silver news fallback
+
+When primary news is unavailable, GC=F and SI=F try the [GDELT Project](https://www.gdeltproject.org/)
+with explicit indexing timestamps. If that feed is also unavailable, show
+dated CFTC reports and separately labeled Federal Reserve releases alongside
+a link to the instrument's Yahoo news page. Display permissions stay intact.
+Chrome with Vercel restrictions enabled showed six official updates for GC=F.
+GDELT returned HTTP 429 in live testing, so its success path was checked
+with a fixture. Build, structure, 117 JS and 28 instrument Python tests passed.
+Live headline availability on the deployment still needs verification.
+
 ## Instrument intelligence
 
 Implemented the four asset-aware Instrument tabs and the independent News

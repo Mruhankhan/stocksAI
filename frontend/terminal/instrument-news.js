@@ -51,7 +51,10 @@ function renderStory(parent,{primary,related}) {
   if(related.length) add(meta,'span','+'+related.length+' related');
   image(header,primary.image);
   add(header,'strong',primary.title);
-  add(header,'small',primary.publisher+' · '+localTime(primary.published));
+  const timing=primary.indexed?'Indexed ':primary.report?'Report date ':'';
+  add(header,'small',primary.publisher+' · '+timing+localTime(primary.published));
+  if(primary.report && Number.isFinite(primary.openInterest))
+    add(header,'small','Weekly open interest · '+primary.openInterest.toLocaleString('en-US')+' contracts');
   if(primary.summary) add(card,'p',primary.summary);
   link(card,'Read at '+primary.publisher+' ↗',primary.url);
   for(const item of related) link(card,item.publisher+' · '+item.title+' ↗',item.url);
@@ -93,7 +96,11 @@ export function mountNews(host,{symbol='',asset='',market=false}={}) {
     if(id!==revision) return;
     refresh.disabled=false;
     data=current;
-    evidence(meta,data,(symbol || 'Market')+' · '+(data.status==='ok'?data.rows.length+' headlines':'Source details'));
+    evidence(meta,data,(symbol || 'Market')+' · '+(data.status==='ok'?data.rows.length+(data.contextOnly?' updates':' headlines'):'Source details'));
+    if(data.contextOnly){
+      add(meta,'p','Direct '+data.metal+' headlines are unavailable.'+(data.rows.length?' Showing official market reports and monetary policy releases.':''));
+      link(meta,'Open '+data.metal+' futures news on Yahoo Finance ↗','https://finance.yahoo.com/quote/'+encodeURIComponent(symbol)+'/news/');
+    } else if(data.metal) link(meta,'Article discovery by the GDELT Project ↗','https://www.gdeltproject.org/');
     reset();
   }
   load(false);
