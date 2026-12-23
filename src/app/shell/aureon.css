@@ -1,21 +1,20 @@
 /* Hallmark · shape: app screen · theme: stocksAI AUREON (by request) · scope: app · redesign: full · signature: linked gold and copper chart · v2.0.0 */
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R3 V4 · weakest: restraint, light only the current workspace and action */
 :root:has(body.terminal-page) {
-  --color-rail: #060A12;
   --shell-rail-width: 68px;
   --shell-status-height: 28px;
   --aureon-top: 52px;
-  --au-surface: linear-gradient(140deg, #0B1421, #060D17 72%);
   --au-edge: inset 0 -2px var(--color-accent), inset 0 -5px 12px -6px var(--color-accent);
 }
-html, body { overflow-x: clip; }
+body.shell-mounted :is(button,a,select) { touch-action:manipulation; }
+body.shell-mounted button svg { pointer-events:none; }
 body.shell-mounted.terminal-page #app .terminal-app.shell-ready {
   background: radial-gradient(ellipse at center top, var(--color-paper-2),transparent 67%), var(--color-rail);
   padding: var(--aureon-top) 0 var(--shell-status-height) var(--shell-rail-width);
   height: 100dvh;
 }
 body.shell-mounted.terminal-page #shell-rail {
-  top: var(--aureon-top); bottom: var(--shell-status-height); width: var(--shell-rail-width);
+  display:flex; max-width:none; top: var(--aureon-top); bottom: var(--shell-status-height); width: var(--shell-rail-width);
   border-color: var(--color-rule); background: var(--color-rail); transform: none;
   visibility: visible; overflow: auto; scrollbar-width: none; pointer-events: auto;
 }
@@ -35,6 +34,7 @@ body.shell-mounted.terminal-page #shell-rail {
 .au-header nav > :is(a,button) { font-size: clamp(13px,.96vw,16px); font-weight: 540; padding-inline: clamp(10px,1.3vw,28px); color: var(--color-ink); }
 .au-header .au-brand { gap: 13px; font: 700 24px/.94 var(--font-display); color: var(--color-ink); letter-spacing: -.05em; margin-right: clamp(12px,4vw,95px); }
 .au-brand svg { filter: drop-shadow(0 0 7px var(--color-glow)); }
+.au-header button:active, .au-nav button:active { background:var(--color-hover); }
 .au-brand b, .au-brand small { color: var(--color-accent); }
 .au-brand small { display: block; text-align: center; font: 600 11px/1.2 var(--font-body); letter-spacing: normal; }
 .au-header .au-find { margin-left: auto; margin-right: 10px; gap: 10px; padding-inline: 10px; background: var(--color-chart); border-color: var(--color-rule); width: min(25%,420px); font-size: 13px; font-weight: 400; }

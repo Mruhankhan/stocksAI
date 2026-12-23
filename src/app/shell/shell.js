@@ -171,7 +171,7 @@ function helpMarkup() {
         <div><dt><kbd>Esc</kbd></dt><dd>Close the active overlay or navigation</dd></div>
       </dl>
       <div class="shell-help-note">Panel widths can be adjusted with the separator beside the watchlist, or with the arrow keys while it is focused.</div>
-      <footer class="shell-command-foot"><span>StocksAI T1</span><span>US equities · real provider data</span></footer>
+      <footer class="shell-command-foot"><span>stocksAI AUREON</span><span>US equities · real provider data</span></footer>
     </section>`;
 }
 
@@ -311,7 +311,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   if (canRunAction('ai')) commands.push({ group: 'Terminal', label: 'Toggle market intelligence', detail: 'Local technical engine or configured model', icon: 'spark', run: () => runAction('ai') });
   if (canRunAction('orderflow')) commands.push({ group: 'Terminal', label: 'Toggle order flow', detail: 'Estimated buy/sell balance from OHLCV', icon: 'chart', run: () => runAction('orderflow') });
   if (canRunAction('levels')) commands.push({ group: 'Terminal', label: 'Toggle levels & timeframes', detail: 'Swings, pivots and multi-timeframe alignment', icon: 'layers', run: () => runAction('levels') });
-  if ($('#symbol-input')) commands.push({ group: 'Terminal', label: 'Focus symbol search', detail: 'Jump to the ticker field', icon: 'search', hint: '/', run: () => { closeCommand(); $('#symbol-input')?.focus(); $('#symbol-input')?.select(); } });
+  if ($('#symbol-input')) commands.push({ group: 'Terminal', label: 'Focus symbol search', detail: 'Jump to the ticker field', icon: 'search', hint: '/', run: () => openCommand() });
 
   function navigate(href) {
     if (href === location.pathname + location.search) return;
@@ -794,6 +794,8 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
     const badge = $('#data-provider');
     const text = badge?.textContent?.trim() || '';
     const exchange = $('#exchange')?.textContent || '';
+    if (badge?.dataset.kind === 'historical') return 'historical';
+    if (['cached','stale'].includes(badge?.dataset.kind)) return 'cached';
     if (/illustrative/i.test(exchange) || /illustrative/i.test(text)) return 'simulated';
     if (badge?.classList.contains('feed-live') || /^LIVE\b/i.test(text)) return 'live';
     if (badge?.classList.contains('feed-delayed') || /DELAYED/i.test(text)) return 'delayed';
@@ -809,6 +811,15 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   }
 
   function updateFeedStatus() {
+    if (localStatus) {
+      const ais = localStatus.id === 'ais-state';
+      const message = localStatus.textContent.trim();
+      connectionEl.dataset.state = ais ? (localStatus.classList.contains('connected') ? 'connected' : 'degraded') : 'local';
+      connectionEl.querySelector('span').textContent = ais ? message : 'Portfolio research';
+      connectionEl.title = message;
+      feedEl.textContent = ais ? 'Maritime' : localStatus.classList.contains('busy') ? 'Loading history' : 'Historical data';
+      return;
+    }
     const state = feedState();
     const provider = providerName();
     const feedLabels = {
@@ -816,6 +827,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
       delayed: 'Delayed',
       cached: 'Cached',
       simulated: 'Simulated',
+      historical: 'Historical',
       offline: 'Unavailable',
       connecting: 'Connecting',
     };
@@ -879,11 +891,19 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   }
 
   const feedBadge = $('#data-provider');
+  const localStatus = !feedBadge && ($('#portfolio-status') || $('#ais-state'));
+  for (const field of [!$('#market-state') && marketEl, localStatus && freshnessEl]) {
+    if (!field) continue;
+    const separator = field.previousElementSibling || field.nextElementSibling;
+    if (separator?.classList.contains('shell-status-sep')) separator.remove();
+    field.remove();
+  }
   const marketBadge = $('#market-state');
   const quotePrice = $('#quote-price');
   const exchange = $('#exchange');
   const feedObserver = new MutationObserver(updateFeedStatus);
-  if (feedBadge) feedObserver.observe(feedBadge, { attributes: true, attributeFilter: ['class'], childList: true, characterData: true, subtree: true });
+  if (localStatus) feedObserver.observe(localStatus,{attributes:true,childList:true,subtree:true});
+  if (feedBadge) feedObserver.observe(feedBadge, { attributes: true, attributeFilter: ['class','data-as-of','data-kind'], childList: true, characterData: true, subtree: true });
   if (exchange) feedObserver.observe(exchange, { childList: true, characterData: true, subtree: true });
   const marketObserver = new MutationObserver(() => { updateMarketStatus(); syncPanelState(); });
   if (marketBadge) marketObserver.observe(marketBadge, { childList: true, characterData: true, subtree: true });
@@ -917,9 +937,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
     if (event.key === '?') { event.preventDefault(); openHelp(); return; }
     if (event.key === '/') {
       event.preventDefault();
-      const input = $('#symbol-input');
-      input?.focus();
-      input?.select();
+      openCommand();
       return;
     }
     if (event.key.toLowerCase() === 'g') {

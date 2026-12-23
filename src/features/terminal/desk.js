@@ -25,7 +25,7 @@ export function mountDesk(state, chart, load) {
   const tools=part('au-chart-tools');
   tools.id='au-chart-tools';
   toolbar.querySelectorAll('.toolbar-separator,.toolbar-spacer').forEach(el=>el.remove());
-  toolbar.querySelectorAll('button').forEach(b=>{b.title=b.getAttribute('aria-label') || b.textContent.trim();});
+  document.querySelectorAll('.drawing-rail button, .chart-toolbar button').forEach(b=>{b.title=b.dataset.tooltip || b.getAttribute('aria-label') || b.textContent.trim();});
   const ranges=part('au-ranges');
   for(const [label,count] of [['1D',1],['5D',5],['1M',30],['3M',90],['6M',180],['1Y',365],['All',Infinity]]) {
     const button=document.createElement('button');
@@ -48,17 +48,39 @@ export function mountDesk(state, chart, load) {
   const extras=overflow.lastChild;
   extras.append($('#compare-form'),$('#layout-toggle'),$('#orderflow-panel-toggle'),$('#levels-panel-toggle'),$('#ai-panel-toggle'),$('.workspace-status'));
   toolbar.append(tools,overflow);
+  const interval = document.createElement('select');
+  interval.setAttribute('aria-label','Candle interval');
+  const tabs = [...toolbar.querySelectorAll('[data-interval]')];
+  for (const tab of tabs) {
+    interval.add(new Option(tab.textContent, tab.dataset.interval));
+    tab.addEventListener('click',()=>{interval.value=tab.dataset.interval;});
+  }
+  interval.value=state.interval;
+  interval.onchange=()=>tabs.find(tab=>tab.dataset.interval===interval.value)?.click();
+  toolbar.prepend(interval);
+  extras.addEventListener('click',e=>{
+    if(e.target.closest('#ai-panel-toggle,#levels-panel-toggle,#orderflow-panel-toggle,#layout-toggle')) extras.hidePopover();
+  });
+  extras.querySelector('form').addEventListener('submit',()=>extras.hidePopover());
   const price=part('au-price');
   price.append($('.drawing-rail'),main);
   main.append(bottom);
   const center=part('au-chart');
   center.append($('.quote-header'),price);
-  const quote=$('.quote-header');
-  quote.append($('#market-state'),$('#backtest-toggle'));
+  const quote=center.querySelector('.quote-header');
+  const source = part('au-compact-source');
+  const badge = center.querySelector('#data-provider');
+  const syncSource = () => {
+    source.textContent = badge.textContent.toLowerCase().replace(' · ', ' / ');
+    source.title = [badge.textContent,badge.dataset.asOf].filter(Boolean).join(' · ');
+  };
+  new MutationObserver(syncSource).observe(badge,{childList:true,attributes:true});
+  syncSource();
+  quote.append($('#market-state'),source,quote.querySelector('#backtest-toggle'));
   const side=part('au-watch');
   side.append(watch);
   const alert=part('au-alert');
-  alert.append($('#alert-form'));
+  alert.append(watch.querySelector('#alert-form'));
   const root=part('au-dock');
   app.append(root);
   const panels = {};
@@ -70,7 +92,7 @@ export function mountDesk(state, chart, load) {
   const tiles=panel('sectors','Sector heatmap',undefined,true);
   const instrument=mountInstrument(panel('instrument','Instrument',undefined,true));
   const research=mountResearch(panel('results','Backtest results',undefined,true),historyFor);
-  const allocation=panel('allocation','Allocation');
+  const allocation=panel('allocation','Allocation',part('au-weights'));
   const matrix=panel('correlation','Correlation matrix');
   const comparison=panel('compare','Second chart',part('au-secondary','<form><input aria-label="Second chart symbol" value="SPY" maxlength="12"><button>Load daily</button><span></span></form><div><canvas></canvas><div class="data-window"></div></div>'),true);
   const aux=new TerminalChart(comparison.querySelector('canvas'),comparison.querySelector('.data-window'),{spacing:7});
@@ -140,10 +162,7 @@ export function mountDesk(state, chart, load) {
     if(key==='chart') return desk.maximize('chart');
     if(key==='settings') {
       desk.reveal('chart');
-      const toggle=$('#indicator-menu-toggle');
-      if($('#indicator-panel').hidden) toggle.click();
-      $('#chart-settings-toggle').checked=true;
-      $('#chart-settings-panel').hidden=false;
+      queueMicrotask(()=>tools.querySelector('[aria-haspopup="dialog"]')?.click());
       return;
     }
     if(key==='news'||key==='events') {

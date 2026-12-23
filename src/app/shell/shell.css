@@ -6,6 +6,7 @@
  * The shell only frames existing components; it does not own chart or research logic. */
 
 /* ---------------------------------------------------------------- shell frame */
+html, body { overflow-x: clip; }
 body.terminal-page { font-size: var(--text-sm); background: var(--color-paper); }
 body.terminal-page :where(strong, b) { font-weight: 600; }
 body.shell-mounted { overflow: clip; }

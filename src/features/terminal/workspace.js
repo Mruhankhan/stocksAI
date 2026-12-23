@@ -16,7 +16,7 @@ const presets = {
 const first = Object.keys(presets)[0];
 const colors = ['Gold','Cyan','Violet','Emerald','Independent'];
 const key = 'stocksai.aureon.workspace.v1';
-const mode = () => innerWidth <= 640 ? 'phone' : innerWidth <= 1100 ? 'tablet' : 'desktop';
+const mode = () => innerWidth <= 640 || (innerWidth <= 960 && innerHeight <= 500) ? 'phone' : innerWidth <= 1100 ? 'tablet' : 'desktop';
 const read = () => {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
@@ -47,7 +47,21 @@ export function mountWorkspace(root, panels, onLink) {
       element.className = 'desk-panel';
       element.dataset.panel = id;
       const node = panels[id].node;
-      return {element, init() { element.append(node); }, dispose() { if (element.contains(node)) parked.append(node); }};
+      // Keep hidden controls addressable without placing visible content on a
+      // separate overlay that can retain a stale size after maximize/restore.
+      let visibility;
+      return {
+        element,
+        init({api}) {
+          const sync = () => (api.isVisible ? element : parked).append(node);
+          visibility = api.onDidVisibilityChange(sync);
+          sync();
+        },
+        dispose() {
+          visibility?.dispose();
+          if (element.contains(node)) parked.append(node);
+        }
+      };
     },
     createRightHeaderActionComponent(group) {
       const element = document.createElement('div');
@@ -56,16 +70,38 @@ export function mountWorkspace(root, panels, onLink) {
       const [more, zoom] = element.children;
       more.onclick = () => panelOptions(group.activePanel);
       zoom.onclick = () => maximize(group.activePanel);
+      // Mobile Chrome may suppress the compatibility click after a pinch.
+      let touch;
+      zoom.addEventListener('touchstart',event=>{
+        touch=event.touches.length===1 ? event.touches[0] : null;
+      },{passive:true});
+      zoom.addEventListener('touchend',event=>{
+        const end=event.changedTouches[0];
+        if (!touch || !event.cancelable || event.touches.length ||
+            Math.hypot(touch.clientX-end.clientX,touch.clientY-end.clientY)>10) return;
+        event.preventDefault();
+        zoom.click();
+      },{passive:false});
       return {element,init(){},dispose(){}};
     }
   });
+  const focus = enabled => app.classList.toggle('desk-focus',enabled);
+  const focused = () => app.classList.contains('desk-focus');
+  window.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && focused() && !document.querySelector('dialog[open]')) focus(false);
+  });
   const maximize = panel => {
     if (!panel) return;
+    if (size === 'phone') {
+      panel.api.setActive();
+      focus(!focused());
+      return;
+    }
     if (panel.api.isMaximized()) dock.exitMaximizedGroup();
     else panel.api.maximize();
   };
   function add(id, referencePanel, direction, dimensions = {}) {
-    return dock.addPanel({id,component:id,title:panels[id].title,renderer:'always',
+    return dock.addPanel({id,component:id,title:panels[id].title,renderer:'onlyWhenVisible',
       minimumWidth: size === 'phone' ? 130 : 175, minimumHeight: 68,
       ...(referencePanel ? {position:{referencePanel,direction}} : {}), ...dimensions});
   }
@@ -86,8 +122,15 @@ export function mountWorkspace(root, panels, onLink) {
         side = all.includes('watchlist') ? 'watchlist' : all.find(id=>id!=='chart');
         add(side,'chart','left',{initialWidth:Math.round(width*.34)});
       }
-      for (const id of all.filter(id=>id!=='chart' && id!==side)) {
-        add(id, (side && !['results','compare'].includes(id)) ? side : 'chart','within',{inactive:true});
+      const lower = side && height>640 && side!=='sectors' && all.includes('sectors');
+      const report = side && height>790 && side!=='results' && all.includes('results');
+      if (lower) add('sectors',side,'below',{initialHeight:Math.round(height*.43)});
+      if (report) add('results','chart','below',{initialHeight:Math.round(height*.36)});
+      for (const id of all) {
+        if (dock.getPanel(id)) continue;
+        const target = lower && ['overview','correlation'].includes(id) ? 'sectors'
+          : side && !['results','compare'].includes(id) ? side : 'chart';
+        add(id,target,'within',{inactive:true});
       }
     } else {
       const center = cols.find(col=>col.includes('chart') && col.includes('results')) || cols.find(col=>col.includes('allocation') && col.includes('correlation') && name==='Portfolio Intelligence') || cols.find(col=>col.includes('chart'));
@@ -120,19 +163,21 @@ export function mountWorkspace(root, panels, onLink) {
     return entry;
   }
   function restore(name, reset = false) {
+    focus(false);
     loading = true;
     clearTimeout(timer);
     const item = !reset && saved(name);
     current = item || Object.hasOwn(presets,name) ? name : first;
     links = {};
     dock.clear();
+    dock.layout(root.clientWidth,root.clientHeight);
     try {
       if (item) {
         const ids = Object.keys(item.layout.panels);
         if (!ids.length || ids.some(id=>!Object.hasOwn(panels,id)) || item.layout.popoutGroups?.length) throw Error();
         for (const id of ids) {
           if (colors.includes(item.links?.[id])) links[id] = item.links[id];
-          Object.assign(item.layout.panels[id],{id,component:id,title:panels[id].title,renderer:'always'});
+          Object.assign(item.layout.panels[id],{id,component:id,title:panels[id].title,renderer:'onlyWhenVisible'});
         }
         dock.fromJSON(item.layout);
       } else initial(current);
@@ -165,7 +210,7 @@ export function mountWorkspace(root, panels, onLink) {
     if (!panel) return;
     const id = panel.id, api = panel.api, group = api.group;
     const button = list(panels[id].title);
-    button(api.isMaximized()?'Restore':'Maximize',()=>maximize(panel));
+    button(focused() || api.isMaximized()?'Restore':'Maximize',()=>maximize(panel));
     if (size==='desktop' && api.location.type==='grid') {
       button('Float panel',()=>dock.addFloatingGroup(panel,{width:Math.min(680,root.clientWidth*.7),height:Math.min(500,root.clientHeight*.7)}));
       button(collapsed.has(group)?'Expand':'Collapse',()=>{
@@ -173,7 +218,7 @@ export function mountWorkspace(root, panels, onLink) {
         else { collapsed.set(group,group.api.height); api.setSize({height:68}); }
       });
     }
-    button('Close panel',()=>api.close());
+    button('Close panel',()=>{focus(false);api.close();});
     button('Manage workspace',menu);
     if (panels[id].link) {
       button('Symbol link');
@@ -233,6 +278,7 @@ export function mountWorkspace(root, panels, onLink) {
     });
   }
   restore(current);
+  dock.onDidRemovePanel(()=>focus(false));
   dock.onDidLayoutChange(()=>{
     if (loading) return;
     clearTimeout(timer);
