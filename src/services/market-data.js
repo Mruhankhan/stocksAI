@@ -45,7 +45,10 @@ export async function fetchMarketChart(symbol, interval, signal) {
     close: quote.close?.[index],
     volume: quote.volume?.[index] || 0,
   })).filter(candle => ['time', 'open', 'high', 'low', 'close'].every(key => Number.isFinite(candle[key])));
-  return Object.assign(aggregateCandles(candles, interval), { providerMeta: data.providerMeta || null });
+  // Last provider update wins. Never sum the same bar's volume twice.
+  const ordered = [...new Map(candles.filter(c=>c.high>=Math.max(c.open,c.close) &&
+    c.low<=Math.min(c.open,c.close)).map(c=>[c.time,c])).values()].sort((a,b)=>a.time-b.time);
+  return Object.assign(aggregateCandles(ordered, interval), { providerMeta: data.providerMeta || null });
 }
 
 // Latest quote summary for a symbol. Returns { summary, meta } where meta is the

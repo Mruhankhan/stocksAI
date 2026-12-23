@@ -1,10 +1,12 @@
-/* Hallmark · shape: app screen · genre: atmospheric · theme: Solarized Dark (amber/gold institutional terminal) · density: professional chart workstation
+/* Hallmark · shape: app screen · genre: atmospheric · theme: stocksAI AUREON · density: professional chart workstation
  * surface: precision, near-black chart, selective glass controls · signature: the live chart, not the shell
  * scope: app · color: shared StocksAI tokens · motion: state only · v2.0.0 */
 /* Hallmark · answered F24 · small functional surfaces use fine edges, with soft depth only on floating controls */
 @import url("./tokens.css");
 @import url("./base.css");
-@import url("@fontsource-variable/space-grotesk");
+@import url("@fontsource-variable/space-grotesk/latin.css");
+@import url("@fontsource-variable/geist/latin.css");
+@import url("@fontsource-variable/jetbrains-mono/latin.css");
 @import url("@fontsource/barlow-condensed/500.css");
 @import url("@fontsource/ibm-plex-mono/latin-400.css");
 @import url("@fontsource/ibm-plex-mono/latin-500.css");
