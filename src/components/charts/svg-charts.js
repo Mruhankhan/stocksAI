@@ -12,11 +12,11 @@
 import { LineChart } from './LineChart.js';
 import { escapeHtml, numberOrNull } from '#lib/format.js';
 
-const POSITIVE = '56, 192, 138';
-const NEGATIVE = '224, 93, 107';
-const NEUTRAL = '135, 148, 163';
-const ACCENT = '216, 165, 72';
-const ACCENT_2 = '111, 182, 201';
+const POSITIVE = '103, 183, 194';
+const NEGATIVE = '217, 119, 112';
+const NEUTRAL = '149, 145, 131';
+const ACCENT = '214, 166, 74';
+const ACCENT_2 = '191, 175, 140';
 
 export class ResearchLineChart extends LineChart {
   constructor(canvas, { format } = {}) {
@@ -249,7 +249,7 @@ export function gaugeSvg({ value, format = number => `${(number * 100).toFixed(1
   const numeric = numberOrNull(value);
   const height = 30;
   const filled = numeric === null ? 0 : Math.max(0, Math.min(1, numeric));
-  const tone = numeric === null ? 'rgba(135,148,163,0.25)' : filled >= 0.95 ? `rgba(${POSITIVE}, 0.7)` : filled >= 0.5 ? `rgba(${ACCENT}, 0.7)` : `rgba(${NEGATIVE}, 0.65)`;
+  const tone = numeric === null ? 'rgba(149,145,131,0.25)' : filled >= 0.95 ? `rgba(${POSITIVE}, 0.7)` : filled >= 0.5 ? `rgba(${ACCENT}, 0.7)` : `rgba(${NEGATIVE}, 0.65)`;
   return `<svg class="research-gauge" viewBox="0 0 ${width} ${height}" role="img" aria-label="Proportion meter">`
     + `<rect class="research-gauge-track" x="0" y="8" width="${width}" height="8" rx="4"></rect>`
     + `<rect x="0" y="8" width="${(width * filled).toFixed(1)}" height="8" rx="4" fill="${tone}"></rect>`

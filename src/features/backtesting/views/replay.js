@@ -119,15 +119,15 @@ export function mountReplay(panel, app) {
     chart.trades = chartTrades(snapshot);
     const position = snapshot.position;
     chart.levels = [
-      ...(position ? [{ price: position.avgPrice, color: '#9C8CF2', label: 'Avg' }] : []),
-      ...(position?.stopLoss ? [{ price: position.stopLoss, color: '#E2584F', label: 'SL' }] : []),
-      ...(position?.takeProfit ? [{ price: position.takeProfit, color: '#3DB27E', label: 'TP' }] : []),
-      ...snapshot.orders.filter(order => order.status === 'working').flatMap(order => [order.limitPrice && { price: order.limitPrice, color: '#D6A03F', label: `#${order.id} limit` }, order.stopPrice && { price: order.stopPrice, color: '#D6A03F', label: `#${order.id} stop` }].filter(Boolean)),
+      ...(position ? [{ price: position.avgPrice, color: '#D6A64A', label: 'Avg' }] : []),
+      ...(position?.stopLoss ? [{ price: position.stopLoss, color: '#D97770', label: 'SL' }] : []),
+      ...(position?.takeProfit ? [{ price: position.takeProfit, color: '#67B7C2', label: 'TP' }] : []),
+      ...snapshot.orders.filter(order => order.status === 'working').flatMap(order => [order.limitPrice && { price: order.limitPrice, color: '#BFA871', label: `#${order.id} limit` }, order.stopPrice && { price: order.stopPrice, color: '#BFA871', label: `#${order.id} stop` }].filter(Boolean)),
     ];
     if (follow) chart.followLive = true;
     chart.setDaily(!app.intraday());
     chart.setData(visible);
-    equityChart.setData([{ label: 'Equity', color: '#9C8CF2', fill: true, points: session.equityCurve }], { currency: true });
+    equityChart.setData([{ label: 'Equity', color: '#D6A64A', fill: true, points: session.equityCurve }], { currency: true });
     const intraday = app.intraday();
     $('#rp-pos', panel).textContent = `${dateOf(snapshot.time, intraday)}, candle ${snapshot.cursor + 1} of ${snapshot.total}`;
     $('[data-act="back"]', panel).disabled = !session.canStepBack();

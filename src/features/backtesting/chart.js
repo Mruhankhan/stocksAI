@@ -14,7 +14,7 @@ export class SeriesChart extends LineChart {
   format(value) { return this.formatter ? this.formatter(value) : super.format(value); }
 }
 
-export const OVERLAY_COLORS = ['#c5ee62', '#aab3a2', '#e0e3d8', '#87927e', '#c6ccb9', '#697464'];
+export const OVERLAY_COLORS = ['#D6A64A', '#67B7C2', '#D97770', '#BFAF8C', '#BFA871', '#E7E2D5'];
 
 export class ResearchChart extends TerminalChart {
   constructor(canvas, dataWindow) {

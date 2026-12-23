@@ -94,15 +94,15 @@ export function mountExplorer(panel, app) {
       const values = rsi(closes, 14);
       const points = slice(values);
       osc.setData([
-        { label: 'RSI 14', color: '#9C8CF2', points },
-        { label: '70', color: 'rgba(226,88,79,.6)', dashed: true, points: points.map(point => ({ time: point.time, value: 70 })) },
-        { label: '30', color: 'rgba(61,178,126,.6)', dashed: true, points: points.map(point => ({ time: point.time, value: 30 })) },
+        { label: 'RSI 14', color: '#D6A64A', points },
+        { label: '70', color: 'rgba(217,119,112,.6)', dashed: true, points: points.map(point => ({ time: point.time, value: 70 })) },
+        { label: '30', color: 'rgba(103,183,194,.6)', dashed: true, points: points.map(point => ({ time: point.time, value: 30 })) },
       ]);
     } else {
       const m = macd(closes);
       osc.setData([
-        { label: 'MACD', color: '#9C8CF2', points: slice(m.macd) },
-        { label: 'Signal', color: '#D6A03F', points: slice(m.signal) },
+        { label: 'MACD', color: '#D6A64A', points: slice(m.macd) },
+        { label: 'Signal', color: '#BFAF8C', points: slice(m.signal) },
       ]);
     }
   }
