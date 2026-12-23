@@ -7,3 +7,7 @@
 - Do not add loose application files, temporary scripts, logs, test outputs, or cache files to the repository root.
 - Preserve the existing root HTML entry points while Vite and Vercel continue to use them for stable public URLs.
 - Run `npm run validate:structure` before committing structural changes.
+- Treat `frontend/` and `backend/` as the only authoritative application source trees; never recreate `src/`, root `providers/`, root `research/`, or root `styles/`.
+- Before deleting code, trace static and dynamic imports, HTML entry points, runtime routes, tests, scripts, and deployment configuration; retain uncertain files and document them.
+- Do not commit build output, caches, logs, bytecode, temporary QA artifacts, or generated screenshots.
+- Keep dependency changes narrowly scoped: remove only packages with verified zero consumers and regenerate the lockfile with npm rather than editing it manually.
