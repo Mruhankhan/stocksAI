@@ -80,26 +80,26 @@ export function mountAnalytics(panel, app) {
     </tbody></table></div>` : '<p class="bt-empty-inline">Not enough history for monthly returns.</p>', { note: 'Month-end equity, New York dates. Partial first and last months.' });
 
     const dist = analytics.distributions;
-    const columns = (bins, format) => bins.map(bin => ({ label: format((bin.from + bin.to) / 2), value: bin.count, color: (bin.from + bin.to) / 2 >= 0 ? 'rgba(61,178,126,.6)' : 'rgba(226,88,79,.6)' }));
+    const columns = (bins, format) => bins.map(bin => ({ label: format((bin.from + bin.to) / 2), value: bin.count, color: (bin.from + bin.to) / 2 >= 0 ? 'rgba(103,183,194,.6)' : 'rgba(217,119,112,.6)' }));
     $('#an-dist', panel).innerHTML = section('Trade return distribution', dist.tradeReturns.length ? columnChartSvg({ items: columns(dist.tradeReturns, value => `${(value * 100).toFixed(1)}%`), format: value => `${value} trades`, labelEvery: 4 }) : '<p class="bt-empty-inline">No closed trades.</p>')
       + section('Daily return distribution', dist.dailyReturns.length ? columnChartSvg({ items: columns(dist.dailyReturns, value => `${(value * 100).toFixed(1)}%`), format: value => `${value} days`, labelEvery: 5 }) : '<p class="bt-empty-inline">No daily returns.</p>')
-      + section('Holding period', dist.holdingBars.length ? columnChartSvg({ items: dist.holdingBars.map(bin => ({ label: `${Math.round((bin.from + bin.to) / 2)}`, value: bin.count, color: 'rgba(156,140,242,.6)' })), format: value => `${value} trades`, labelEvery: 2 }) : '<p class="bt-empty-inline">No closed trades.</p>', { note: 'Bars held' })
+      + section('Holding period', dist.holdingBars.length ? columnChartSvg({ items: dist.holdingBars.map(bin => ({ label: `${Math.round((bin.from + bin.to) / 2)}`, value: bin.count, color: 'rgba(214,166,74,.6)' })), format: value => `${value} trades`, labelEvery: 2 }) : '<p class="bt-empty-inline">No closed trades.</p>', { note: 'Bars held' })
       + section('Trade P&L distribution', dist.tradePnl.length ? columnChartSvg({ items: columns(dist.tradePnl, value => money(value)), format: value => `${value} trades`, labelEvery: 4 }) : '<p class="bt-empty-inline">No closed trades.</p>');
 
     $('#an-breakdown', panel).innerHTML = section('Long vs short', table(['Side', 'Trades', 'Win rate', 'Net P&L', 'Avg return', 'PF'], analytics.bySide.map(row => `<tr><td>${row.side}</td><td class="num">${row.trades}</td><td class="num">${plain(row.winRate)}</td><td class="num ${toneOf(row.netPnl)}">${money(row.netPnl)}</td><td class="num">${pct(row.averageReturn)}</td><td class="num">${ratio(row.profitFactor)}</td></tr>`)))
       + section('By entry weekday', analytics.byWeekday.length ? barChartSvg({ items: analytics.byWeekday.map(row => ({ label: `${row.name} (${row.trades})`, value: row.netPnl, note: `win rate ${plain(row.winRate)}` })), format: value => money(value), labelWidth: 80 }) : '<p class="bt-empty-inline">No trades.</p>', { note: 'Net P&L, New York weekday' })
-      + section('Exit reasons', analytics.byExitReason.length ? barChartSvg({ items: analytics.byExitReason.map(row => ({ label: exitLabel(row.reason), value: row.count, color: 'rgba(156,140,242,.55)' })), format: value => `${value}`, labelWidth: 120 }) : '<p class="bt-empty-inline">No trades.</p>');
+      + section('Exit reasons', analytics.byExitReason.length ? barChartSvg({ items: analytics.byExitReason.map(row => ({ label: exitLabel(row.reason), value: row.count, color: 'rgba(191,175,140,.55)' })), format: value => `${value}`, labelWidth: 120 }) : '<p class="bt-empty-inline">No trades.</p>');
 
     const rolling = analytics.rolling;
     $('#an-rolling-note', panel).textContent = rolling ? `${rolling.window}-day windows` : `Needs at least ${2 * 63} daily observations; this run has ${s.dailyObservations}.`;
     rollReturn.setData(rolling ? [
-      { label: 'Return', color: '#9C8CF2', points: rolling.returns },
-      { label: 'Volatility', color: '#6F9BD2', points: rolling.volatility },
-      { label: 'Drawdown', color: '#E2584F', points: rolling.drawdown },
+      { label: 'Return', color: '#D6A64A', points: rolling.returns },
+      { label: 'Volatility', color: '#BFAF8C', points: rolling.volatility },
+      { label: 'Drawdown', color: '#D97770', points: rolling.drawdown },
     ] : []);
     rollSharpe.setData(rolling ? [
-      { label: 'Sharpe', color: '#D6A03F', points: rolling.sharpe.filter(point => point.value !== null) },
-      { label: 'Zero', color: '#323840', dashed: true, points: rolling.sharpe.map(point => ({ time: point.time, value: 0 })) },
+      { label: 'Sharpe', color: '#D6A64A', points: rolling.sharpe.filter(point => point.value !== null) },
+      { label: 'Zero', color: '#76725F', dashed: true, points: rolling.sharpe.map(point => ({ time: point.time, value: 0 })) },
     ] : []);
     const win = analytics.rollingWinRate;
     $('#an-roll-win', panel).innerHTML = win ? `<p class="bt-note">Rolling ${win.window}-trade win rate ranged from ${plain(Math.min(...win.series.map(point => point.value)))} to ${plain(Math.max(...win.series.map(point => point.value)))}; latest ${plain(win.series.at(-1).value)}.</p>` : `<p class="bt-note">Rolling win rate needs at least 20 closed trades.</p>`;

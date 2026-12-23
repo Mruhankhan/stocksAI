@@ -65,7 +65,7 @@ export function mountPaper(panel, app) {
     ], 'bt-headline');
     const quotes = Object.values(account.quotes);
     $('#pp-feed', panel).textContent = quoteError ? `Quotes unavailable: ${quoteError}` : quotes.length ? `Marked with ${[...new Set(quotes.map(quote => `${quote.freshness} ${quote.provider || ''}`.trim()))].join(', ')} quotes` : 'No quotes yet';
-    equityChart.setData([{ label: 'Equity', color: '#9C8CF2', fill: true, points: account.history.map(point => ({ time: point.time, value: point.equity })) }], { currency: true });
+    equityChart.setData([{ label: 'Equity', color: '#D6A64A', fill: true, points: account.history.map(point => ({ time: point.time, value: point.equity })) }], { currency: true });
     $('#pp-outside', panel).checked = account.settings.allowOutsideHours;
 
     const positions = Object.entries(account.book.positions);
