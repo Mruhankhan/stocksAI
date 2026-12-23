@@ -151,12 +151,12 @@ export function mountBacktest(panel, app) {
     if (result.window.tradeStart > 0) chart.goToTime(result.candles[result.window.tradeStart].time);
     const benchmark = result.benchmark.external || result.benchmark.sameAsset || [];
     equityChart.setData([
-      { label: 'Strategy', color: '#9C8CF2', fill: true, points: result.equity.map(point => ({ time: point.time, value: point.equity })) },
-      { label: analytics.benchmark?.label || 'Benchmark', color: '#6F9BD2', dashed: true, points: benchmark.filter(point => point.value !== null) },
+      { label: 'Strategy', color: '#D6A64A', fill: true, points: result.equity.map(point => ({ time: point.time, value: point.equity })) },
+      { label: analytics.benchmark?.label || 'Benchmark', color: '#BFAF8C', dashed: true, points: benchmark.filter(point => point.value !== null) },
     ], { currency: true });
     ddChart.setData([
-      { label: 'Strategy', color: '#E2584F', points: analytics.drawdown.map(point => ({ time: point.time, value: point.value })) },
-      ...(analytics.benchmarkDrawdown.length ? [{ label: analytics.benchmark?.label || 'Benchmark', color: '#6F9BD2', dashed: true, points: analytics.benchmarkDrawdown }] : []),
+      { label: 'Strategy', color: '#D97770', points: analytics.drawdown.map(point => ({ time: point.time, value: point.value })) },
+      ...(analytics.benchmarkDrawdown.length ? [{ label: analytics.benchmark?.label || 'Benchmark', color: '#BFAF8C', dashed: true, points: analytics.benchmarkDrawdown }] : []),
     ]);
     page = 0;
     renderTrades();
@@ -206,7 +206,7 @@ export function mountBacktest(panel, app) {
       const values = run.equity.map(point => point.value);
       const min = Math.min(...values); const max = Math.max(...values);
       const d = values.map((value, index) => `${index ? 'L' : 'M'}${(index / Math.max(1, values.length - 1) * 240).toFixed(1)},${(46 - (value - min) / Math.max(1e-9, max - min) * 42).toFixed(1)}`).join('');
-      return `<svg viewBox="0 0 240 48" class="bt-spark" role="img" aria-label="Equity curve"><path d="${d}" fill="none" stroke="#9C8CF2" stroke-width="1.5"/></svg>`;
+      return `<svg viewBox="0 0 240 48" class="bt-spark" role="img" aria-label="Equity curve"><path d="${d}" fill="none" stroke="#D6A64A" stroke-width="1.5"/></svg>`;
     };
     return `<div class="bt-compare"><table class="bt-table"><thead><tr><th scope="col">Metric</th><th scope="col">${escapeHtml(a.runId)}</th><th scope="col">${escapeHtml(b.runId)}</th></tr></thead><tbody>
       <tr><th scope="row">Equity</th><td>${spark(a)}</td><td>${spark(b)}</td></tr>

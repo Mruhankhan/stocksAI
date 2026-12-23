@@ -107,11 +107,11 @@ function drawBase() {
   const width = parseFloat(canvas.style.width);
   const height = parseFloat(canvas.style.height);
   const projection = createProjection(undefined, width, height);
-  context.fillStyle = css('--color-chart') || '#0d1728';
+  context.fillStyle = css('--color-chart') || '#12130F';
   context.fillRect(0, 0, width, height);
   // Land polygons (Natural Earth 110m, public domain).
-  context.fillStyle = 'rgba(121, 213, 232, 0.10)';
-  context.strokeStyle = 'rgba(121, 213, 232, 0.32)';
+  context.fillStyle = 'rgba(231, 226, 213, 0.05)';
+  context.strokeStyle = 'rgba(231, 226, 213, 0.16)';
   context.lineWidth = 1;
   for (const ring of LAND_RINGS) {
     context.beginPath();
@@ -126,7 +126,7 @@ function drawBase() {
     context.stroke();
   }
   // Graticule.
-  context.strokeStyle = 'rgba(121, 213, 232, 0.10)';
+  context.strokeStyle = 'rgba(231, 226, 213, 0.06)';
   for (let longitude = -150; longitude <= 150; longitude += 30) {
     context.beginPath();
     context.moveTo(projection.x(longitude), 0);
@@ -140,12 +140,12 @@ function drawBase() {
     context.stroke();
   }
   // Ports and chokepoints.
-  context.font = '500 9px ' + (css('--font-body') || 'system-ui');
+  context.font = '500 9px ' + (css('--font-body') || 'sans-serif');
   for (const port of PORTS) {
     const x = projection.x(port.longitude);
     const y = projection.y(port.latitude);
     const isChoke = port.country === 'Chokepoint';
-    context.fillStyle = isChoke ? css('--color-amber') || '#f59e0b' : 'rgba(121, 213, 232, 0.9)';
+    context.fillStyle = isChoke ? css('--color-amber') || '#D6A64A' : 'rgba(103, 183, 194, 0.9)';
     if (isChoke) {
       context.beginPath();
       context.arc(x, y, 3.4, 0, Math.PI * 2);
@@ -161,11 +161,11 @@ function drawBase() {
 }
 
 const freshnessColor = label => ({
-  live: css('--color-positive') || '#4ade80',
-  delayed: css('--color-amber') || '#f59e0b',
-  cached: '#a78bfa',
-  stale: css('--color-negative') || '#f87171',
-  unknown: css('--color-muted') || '#8b98ad',
+  live: css('--color-positive') || '#67B7C2',
+  delayed: css('--color-amber') || '#D6A64A',
+  cached: '#BFAF8C',
+  stale: css('--color-negative') || '#D97770',
+  unknown: css('--color-muted') || '#959183',
 }[label] || css('--color-muted'));
 
 function drawVessels(projection) {
@@ -173,7 +173,7 @@ function drawVessels(projection) {
   for (const vessel of source) {
     const track = buildTrack(demoMode ? vessel.positions : vessel.positions);
     if (track.length > 1) {
-      context.strokeStyle = demoMode ? 'rgba(248, 113, 113, 0.5)' : 'rgba(193, 160, 255, 0.55)';
+      context.strokeStyle = demoMode ? 'rgba(217, 119, 112, 0.5)' : 'rgba(214, 166, 74, 0.45)';
       context.lineWidth = 1.2;
       context.beginPath();
       track.forEach((point, index) => {
@@ -189,7 +189,7 @@ function drawVessels(projection) {
     const x = projection.x(latest.longitude);
     const y = projection.y(latest.latitude);
     const freshness = demoMode ? { label: 'simulated' } : positionFreshness(latest.timestamp);
-    const color = demoMode ? 'rgba(248, 113, 113, 0.95)' : freshnessColor(freshness.label);
+    const color = demoMode ? 'rgba(217, 119, 112, 0.95)' : freshnessColor(freshness.label);
     context.fillStyle = color;
     context.strokeStyle = color;
     if (vessel.mmsi === selectedMmsi) {

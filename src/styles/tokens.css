@@ -1,11 +1,16 @@
 :root {
   color-scheme: dark;
 
+  /* Solarized Dark — Amber / Gold Institutional Terminal.
+   * Canonical token block for every StocksAI workspace surface.
+   * Amber/gold is brand and interaction; cyan is bullish; coral is bearish;
+   * ivory is primary text; stone grey is secondary/labels; graphite is structure. */
+
   /* Space ------------------------------------------------------------------ */
   --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
 
   /* Type scale ------------------------------------------------------------- */
-  --text-3xs: 0.625rem; --text-2xs: 0.6875rem; --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-base: 0.9375rem; --text-md: 0.9375rem; --text-lg: 1.125rem; --text-xl: 1.5rem; --text-2xl: 1.875rem; --text-3xl: 2.25rem;
+  --text-3xs: 0.6875rem; --text-2xs: 0.6875rem; --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-base: 0.9375rem; --text-md: 0.9375rem; --text-lg: 1.125rem; --text-xl: 1.5rem; --text-2xl: 1.875rem; --text-3xl: 2.25rem;
   --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
   --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
 
@@ -14,7 +19,7 @@
   --dur-micro: 100ms; --dur-short: 160ms; --dur-long: 320ms;
 
   /* Semantic colour -------------------------------------------------------- */
-  --color-error: #e05d6b; --color-success: #38c08a;
+  --color-error: #D97770; --color-success: #67B7C2;
   --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
 
   /* Stacking --------------------------------------------------------------- */
@@ -22,53 +27,98 @@
   --z-shell-rail: 300; --z-shell-status: 310; --z-command: 700; --z-shell-scrim: 290;
 
   /* Institutional surfaces ------------------------------------------------ */
-  --color-paper: #0b0f14;
-  --color-paper-2: #0f141b;
-  --color-paper-3: #151c24;
-  --color-chart: #070a0e;
-  --color-rail: #080b10;
-  --color-ink: #e7edf5;
-  --color-ink-2: #b9c4d0;
-  --color-muted: #8794a3;
-  --color-rule: #1d2530;
-  --color-rule-2: #2b3542;
+  --color-paper: #171713;
+  --color-paper-2: #1E1E19;
+  --color-paper-3: #27271F;
+  --color-chart: #12130F;
+  --color-rail: #14140F;
+  --color-ink: #E7E2D5;
+  --color-ink-2: #B9B3A5;
+  --color-muted: #959183;
+  --color-rule: #38372E;
+  --color-rule-2: #76725F;
 
-  /* Accents: restrained amber, muted cyan, market semantics ---------------- */
-  --color-accent: #d8a548;
-  --color-accent-2: #6fb6c9;
-  --color-accent-ink: #0a0e13;
-  --color-focus: #f0c36a;
-  --color-positive: #38c08a;
-  --color-negative: #e05d6b;
-  --color-amber: #d8a548;
-  --color-violet: #9d7be8;
+  /* Accents: amber/gold brand, muted cyan bullish, muted coral bearish ------ */
+  --color-accent: #D6A64A;
+  --color-accent-2: #BFA871;
+  --color-accent-bright: #E8BD68;
+  --color-accent-hover: #E8BD68;
+  --color-accent-ink: #171713;
+  --color-focus: #E8BD68;
+  --color-positive: #67B7C2;
+  --color-positive-ink: #8CCAD3;
+  --color-negative: #D97770;
+  --color-negative-ink: #E7A39D;
+  --color-warning-ink: #E4C68B;
+  --color-amber: #D6A64A;
+  --color-violet: #BFAF8C;
 
   /* Layered surfaces ------------------------------------------------------- */
-  --color-glass: #111821;
-  --color-glass-highlight: rgba(231, 237, 245, 0.06);
-  --color-glow: rgba(111, 182, 201, 0.12);
-  --color-shadow: rgba(0, 0, 0, 0.55);
-  --color-overlay: rgba(2, 4, 7, 0.66);
-  --color-scrim: rgba(2, 4, 7, 0.7);
+  --color-glass: rgba(30, 30, 25, 0.96);
+  --color-glass-highlight: rgba(231, 226, 213, 0.06);
+  --color-glow: rgba(214, 166, 74, 0.10);
+  --color-shadow: rgba(6, 6, 4, 0.55);
+  --color-shadow-soft: rgba(6, 6, 4, 0.32);
+  --color-shadow-mid: rgba(6, 6, 4, 0.42);
+  --color-shadow-strong: rgba(6, 6, 4, 0.62);
+  --color-overlay: rgba(8, 8, 6, 0.95);
+  --color-scrim: rgba(8, 8, 6, 0.72);
+  --color-backdrop: rgba(8, 8, 6, 0.74);
+  --color-mask: #171713;
+  --color-edge-highlight: rgba(231, 226, 213, 0.22);
+
+  /* Translucent state washes ----------------------------------------------- */
+  --color-wash-accent: rgba(214, 166, 74, 0.10);
+  --color-wash-accent-soft: rgba(214, 166, 74, 0.06);
+  --color-wash-warning: rgba(214, 166, 74, 0.08);
+  --color-wash-positive: rgba(103, 183, 194, 0.16);
+  --color-wash-positive-soft: rgba(103, 183, 194, 0.06);
+  --color-wash-negative: rgba(217, 119, 112, 0.16);
+  --color-wash-negative-soft: rgba(217, 119, 112, 0.07);
+  --color-wash-negative-border: rgba(217, 119, 112, 0.55);
 
   /* Type families ---------------------------------------------------------- */
-  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-display: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
   --font-body: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "SFMono-Regular", "Cascadia Mono", "Roboto Mono", "JetBrains Mono", Consolas, "Liberation Mono", monospace;
+  --font-mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
   --font-outlier: var(--font-body);
 
   /* Form ------------------------------------------------------------------- */
   --radius-card: 6px; --radius-pill: 2px; --radius-control: 4px; --rule-hair: 1px;
   --shadow-card: 0 16px 40px -24px var(--color-shadow);
   --shadow-glass: 0 18px 48px var(--color-shadow);
-  --tracking-display: -0.015em; --tracking-label: 0.09em; --display-weight: 500; --display-stretch: 100%;
+  --tracking-display: -0.015em; --tracking-label: 0; --display-weight: 500; --display-stretch: 100%;
 
   /* Terminal geometry ------------------------------------------------------ */
   --terminal-bar: 50px; --control-height: 32px; --hit-target: 40px; --panel-width: 296px; --toolbar-width: 52px;
   --shell-rail-width: 56px; --shell-rail-expanded: 224px; --shell-status-height: 26px;
-  --shell-rail-bg: var(--color-rail); --shell-status-bg: #080b10;
+  --shell-rail-bg: var(--color-rail); --shell-status-bg: var(--color-rail);
+
+  /* Shared workspace aliases ----------------------------------------------- */
+  --ws-black: #12130F;
+  --ws-carbon: #171713;
+  --ws-graphite: #1E1E19;
+  --ws-raised: #27271F;
+  --ws-line: #38372E;
+  --ws-line-strong: #76725F;
+  --ws-ivory: #E7E2D5;
+  --ws-silver: #B9B3A5;
+  --ws-muted: #959183;
+  --ws-accent: #D6A64A;
+  --ws-accent-bright: #E8BD68;
+  --ws-accent-wash: rgba(214, 166, 74, 0.10);
+  --ws-glass: rgba(23, 23, 19, 0.96);
+  --ws-rim: rgba(231, 226, 213, 0.14);
+  --ws-inset: inset 0 1px 0 rgba(231, 226, 213, 0.07);
+  --ws-shadow: 0 12px 32px rgba(6, 6, 4, 0.42);
+  --ws-radius: 6px;
+  --ws-space: 12px;
 
   /* Chart / scene ---------------------------------------------------------- */
-  --scene-line: 0x6fa4c8; --scene-cyan: 0x79d5e8; --scene-green: 0x4bd2b0; --scene-red: 0xf07882; --scene-blue: 0x3569ad;
-  --grid-line: rgba(29, 37, 48, 0.55); --chart-crosshair: #56657a; --chart-axis: #8794a3;
+  --scene-line: 0xD6A64A; --scene-cyan: 0x67B7C2; --scene-green: 0x67B7C2; --scene-red: 0xD97770; --scene-blue: 0x8C7A52;
+  --grid-line: rgba(56, 55, 46, 0.55);
+  --chart-crosshair: #8A8678;
+  --chart-axis: #A5A092;
+  --chart-ema-fast: #D6A64A;
+  --chart-ema-slow: #BFAF8C;
 }

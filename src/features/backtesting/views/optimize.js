@@ -134,7 +134,7 @@ export function mountOptimize(panel, app) {
   }
   function updateProgress(fraction) {
     const percent = Math.round(fraction * 100);
-    $('.bt-progress-bar span', panel).style.width = `${percent}%`;
+    $('.bt-progress-bar span', panel).style.transform = `scaleX(${percent / 100})`;
     $('.bt-progress-bar', panel).setAttribute('aria-valuenow', String(percent));
     $('#op-progress-text', panel).textContent = `${$('#op-progress-text', panel).dataset.label}… ${percent}%`;
   }
