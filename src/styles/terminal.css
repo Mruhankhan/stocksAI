@@ -4,9 +4,9 @@
 /* Hallmark · answered F24 · small functional surfaces use fine edges, with soft depth only on floating controls */
 @import url("./tokens.css");
 @import url("./base.css");
-@import url("@fontsource-variable/space-grotesk/latin.css");
-@import url("@fontsource-variable/geist/latin.css");
-@import url("@fontsource-variable/jetbrains-mono/latin.css");
+@import url("@fontsource-variable/space-grotesk");
+@import url("@fontsource-variable/geist");
+@import url("@fontsource-variable/jetbrains-mono");
 @import url("@fontsource/barlow-condensed/500.css");
 @import url("@fontsource/ibm-plex-mono/latin-400.css");
 @import url("@fontsource/ibm-plex-mono/latin-500.css");
