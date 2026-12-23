@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ReplaySession } from '../../src/lib/quant/replay.js';
-import { emptyBook, placeOrder, processBar, equityOf } from '../../src/lib/quant/simbook.js';
-import { applyQuote, closePosition, createAccount, submitOrder, summary } from '../../src/lib/quant/paper.js';
+import { ReplaySession } from '../../frontend/lib/quant/replay.js';
+import { emptyBook, placeOrder, processBar, equityOf } from '../../frontend/lib/quant/simbook.js';
+import { applyQuote, closePosition, createAccount, submitOrder, summary } from '../../frontend/lib/quant/paper.js';
 
 const DAY = 86400;
 const T0 = Date.UTC(2024, 0, 2, 14, 30) / 1000;

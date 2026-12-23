@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { alignedDailyReturns, correlationMatrix, buildPortfolioReport, benchmarkComparison } from '../../src/lib/portfolio.js';
+import { alignedDailyReturns, correlationMatrix, buildPortfolioReport, benchmarkComparison } from '../../frontend/lib/portfolio.js';
 
 const candle = (day, close) => ({ time: day * 86400, close });
 
