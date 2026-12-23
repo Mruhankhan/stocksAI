@@ -16,7 +16,6 @@ const query = new URLSearchParams(location.search);
 const normalize = value => String(value || '').trim().toUpperCase().replace(/[^A-Z0-9.-]/g, '').slice(0, 12);
 const currency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const compact = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 2 });
-const formatTime = value => new Date(value * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const price = value => Number.isFinite(Number(value)) ? currency.format(Number(value)) : '—';
 
 document.querySelector('#app').innerHTML = renderTerminal();
@@ -41,7 +40,53 @@ const state = {
   watchlistSymbols: loadWatchlistSymbols(),
   mtfCache: null,
 };
-const chart = new TerminalChart($('#price-chart'), $('#data-window'));
+function makeFormatTime(interval) {
+  const isIntraday = interval !== '1D' && interval !== '1W' && interval !== '1M';
+  if (isIntraday) {
+    return value => new Date(value * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  if (interval === '1W') {
+    return value => new Date(value * 1000).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric' });
+  }
+  return value => new Date(value * 1000).toLocaleString([], { year: 'numeric', month: 'short', day: 'numeric' });
+}
+const formatTime = makeFormatTime(state.interval);
+const chart = new TerminalChart($('#price-chart'), $('#data-window'), {
+  formatTime,
+  onChange: state => {
+    $('#chart-type-candle').classList.toggle('active', state.chartType === 'candle');
+    $('#chart-type-line').classList.toggle('active', state.chartType === 'line');
+    $('#chart-type-area').classList.toggle('active', state.chartType === 'area');
+    $('#chart-type-bars').classList.toggle('active', state.chartType === 'bars');
+    $('#scale-mode-linear').classList.toggle('active', state.scaleMode === 'linear');
+    $('#scale-mode-log').classList.toggle('active', state.scaleMode === 'log');
+    $('#scale-mode-percentage').classList.toggle('active', state.scaleMode === 'percentage');
+    syncChart2();
+  },
+});
+// Second chart panel for multi-chart layout (shared data, independent view).
+const chart2 = new TerminalChart($('#price-chart-2'), $('#data-window'), {
+  formatTime,
+  spacing: 7,
+});
+let layoutDual = false;
+function syncChart2() {
+  if (!layoutDual) { $('#price-chart-2').hidden = true; return; }
+  $('#price-chart-2').hidden = false;
+  chart2.candles = chart.candles;
+  chart2.compare = chart.compare;
+  chart2.compareSymbol = chart.compareSymbol;
+  chart2.drawings = chart.drawings;
+  chart2.indicators = chart.indicators;
+  chart2.showLevels = chart.showLevels;
+  chart2.chartType = chart.chartType;
+  chart2.scaleMode = chart.scaleMode;
+  chart2.padding = chart.padding;
+  chart2.spacing = chart.spacing;
+  chart2.firstIndex = chart.firstIndex;
+  chart2.followLive = chart.followLive;
+  chart2.render();
+}
 const ai = new AIAnalysis($('#ai-analysis'), () => ({ symbol: state.symbol, interval: state.interval, candles: state.candles }));
 let refreshTimer;
 let countdownTimer;
@@ -637,6 +682,7 @@ $$('[data-interval]').forEach(button => {
   button.setAttribute('aria-pressed', String(button.dataset.interval === state.interval));
   button.addEventListener('click', () => {
     state.interval = button.dataset.interval;
+    chart.formatTime = makeFormatTime(state.interval);
     $$('[data-interval]').forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
     loadSymbol(state.symbol);
   });
@@ -669,6 +715,32 @@ $('#reset-view').addEventListener('click', () => chart.reset());
 ['ema9', 'ema21', 'vwap', 'volume', 'profile'].forEach(name => $(`#${name}-toggle`).addEventListener('change', syncIndicators));
 $('#levels-toggle').addEventListener('change', event => { chart.showLevels = event.target.checked; chart.render(); });
 $('#scale-input').addEventListener('input', event => { chart.padding = Number(event.target.value); chart.render(); });
+$$('[data-chart-type]').forEach(button => button.addEventListener('click', () => {
+  $$('[data-chart-type]').forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
+  chart.setChartType(button.dataset.chartType);
+}));
+$$('[data-scale-mode]').forEach(button => button.addEventListener('click', () => {
+  $$('[data-scale-mode]').forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
+  chart.setScaleMode(button.dataset.scaleMode);
+}));
+// Chart settings panel (inside the indicator menu).
+$$('.settings-type-btn').forEach(button => button.addEventListener('click', () => {
+  $$('.settings-type-btn').forEach(item => item.classList.toggle('active', item === button));
+  chart.setChartType(button.dataset.chartType);
+}));
+$$('.settings-scale-btn').forEach(button => button.addEventListener('click', () => {
+  $$('.settings-scale-btn').forEach(item => item.classList.toggle('active', item === button));
+  chart.setScaleMode(button.dataset.scaleMode);
+}));
+$('#chart-settings-toggle').addEventListener('change', event => {
+  $('#chart-settings-panel').hidden = !event.target.checked;
+});
+$('#layout-toggle').addEventListener('click', () => {
+  layoutDual = !layoutDual;
+  $('#layout-toggle').setAttribute('aria-expanded', String(layoutDual));
+  $('#chart-stage').classList.toggle('dual', layoutDual);
+  syncChart2();
+});
 $('#indicator-menu-toggle').addEventListener('click', () => {
   const open = $('#indicator-panel').hidden;
   $('#indicator-panel').hidden = !open;
@@ -1018,6 +1090,80 @@ $('#symbol-input').addEventListener('change', () => {
   const symbol = normalize($('#symbol-input').value);
   if ([...$('#symbol-options').options].some(option => option.value === symbol)) loadSymbol(symbol);
 });
+
+// ---------------------------------------------------------------- keyboard shortcuts
+const KEYBOARD_SHORTCUTS = {
+  '1': () => { chart.setChartType('candle'); activateButton('[data-chart-type="candle"]'); },
+  '2': () => { chart.setChartType('line'); activateButton('[data-chart-type="line"]'); },
+  '3': () => { chart.setChartType('area'); activateButton('[data-chart-type="area"]'); },
+  '4': () => { chart.setChartType('bars'); activateButton('[data-chart-type="bars"]'); },
+  'l': () => { chart.setScaleMode('linear'); activateButton('[data-scale-mode="linear"]'); },
+  'g': () => { chart.setScaleMode('log'); activateButton('[data-scale-mode="log"]'); },
+  'p': () => { chart.setScaleMode('percentage'); activateButton('[data-scale-mode="percentage"]'); },
+  '0': () => { chart.zoomToFit(); },
+  '-': () => { chart.zoom(0.87); },
+  '=': () => { chart.zoom(1.15); },
+};
+function activateButton(selector) {
+  const button = $(selector);
+  if (!button) return;
+  const group = button.dataset.chartType ? '[data-chart-type]' : '[data-scale-mode]';
+  $$(group).forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
+}
+window.addEventListener('keydown', event => {
+  if (event.target.tagName === 'INPUT' || event.target.tagName === 'SELECT' || event.target.tagName === 'TEXTAREA') return;
+  const key = event.key.toLowerCase();
+  if (KEYBOARD_SHORTCUTS[key]) { event.preventDefault(); KEYBOARD_SHORTCUTS[key](); }
+});
+
+// ---------------------------------------------------------------- chart context menu
+const contextMenu = document.createElement('div');
+contextMenu.className = 'chart-context-menu';
+contextMenu.hidden = true;
+contextMenu.innerHTML = `
+  <div class="context-menu-item" data-action="zoom-in">Zoom in</div>
+  <div class="context-menu-item" data-action="zoom-out">Zoom out</div>
+  <div class="context-menu-separator"></div>
+  <div class="context-menu-item" data-action="type-candle">Candles</div>
+  <div class="context-menu-item" data-action="type-line">Line</div>
+  <div class="context-menu-item" data-action="type-area">Area</div>
+  <div class="context-menu-item" data-action="type-bars">Bars</div>
+  <div class="context-menu-separator"></div>
+  <div class="context-menu-item" data-action="scale-linear">Linear scale</div>
+  <div class="context-menu-item" data-action="scale-log">Log scale</div>
+  <div class="context-menu-item" data-action="scale-pct">Percentage scale</div>
+  <div class="context-menu-separator"></div>
+  <div class="context-menu-item" data-action="reset">Reset view</div>
+`;
+$('#price-chart').parentElement.appendChild(contextMenu);
+
+function showContextMenu(event) {
+  event.preventDefault();
+  const rect = $('#price-chart').getBoundingClientRect();
+  contextMenu.style.left = `${Math.min(event.clientX - rect.left, rect.width - 160)}px`;
+  contextMenu.style.top = `${Math.min(event.clientY - rect.top, rect.height - 240)}px`;
+  contextMenu.hidden = false;
+}
+function hideContextMenu() { contextMenu.hidden = true; }
+
+$('#price-chart').addEventListener('contextmenu', showContextMenu);
+contextMenu.addEventListener('click', event => {
+  const item = event.target.closest('[data-action]');
+  if (!item) return;
+  hideContextMenu();
+  const action = item.dataset.action;
+  if (action === 'zoom-in') { chart.zoom(1.15); }
+  else if (action === 'zoom-out') { chart.zoom(0.87); }
+  else if (action === 'type-candle') { chart.setChartType('candle'); activateButton('[data-chart-type="candle"]'); }
+  else if (action === 'type-line') { chart.setChartType('line'); activateButton('[data-chart-type="line"]'); }
+  else if (action === 'type-area') { chart.setChartType('area'); activateButton('[data-chart-type="area"]'); }
+  else if (action === 'type-bars') { chart.setChartType('bars'); activateButton('[data-chart-type="bars"]'); }
+  else if (action === 'scale-linear') { chart.setScaleMode('linear'); activateButton('[data-scale-mode="linear"]'); }
+  else if (action === 'scale-log') { chart.setScaleMode('log'); activateButton('[data-scale-mode="log"]'); }
+  else if (action === 'scale-pct') { chart.setScaleMode('percentage'); activateButton('[data-scale-mode="percentage"]'); }
+  else if (action === 'reset') { chart.reset(); }
+});
+document.addEventListener('click', hideContextMenu);
 
 renderAlerts();
 syncDrawings();
