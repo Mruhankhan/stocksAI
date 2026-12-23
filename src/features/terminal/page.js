@@ -45,7 +45,7 @@ export function renderTerminal() {
 
         <main class="chart-workspace">
           <div class="chart-toolbar">
-            <div class="timeframe-tabs" role="group" aria-label="Candle interval">${['1m','5m','10m','15m','30m','1h','1D','1W','1M'].map(interval => `<button data-interval="${interval}" type="button" class="${interval === '1m' ? 'active' : ''}" aria-pressed="${interval === '1m'}">${interval === '1h' ? '1H' : interval === '1D' ? '1D' : interval === '1W' ? '1W' : interval === '1M' ? '1M' : interval}</button>`).join('')}</div>
+            <div class="timeframe-tabs" role="group" aria-label="Candle interval">${['1m','5m','10m','15m','30m','1h','4h','1D','1W','1M'].map(interval => `<button data-interval="${interval}" type="button" class="${interval === '1m' ? 'active' : ''}" aria-pressed="${interval === '1m'}">${interval === '1h' ? '1H' : interval === '1D' ? '1D' : interval === '1W' ? '1W' : interval === '1M' ? '1M' : interval}</button>`).join('')}</div>
             <span class="toolbar-separator"></span>
             <div class="chart-type-menu" role="group" aria-label="Chart style"><button id="chart-type-candle" class="toolbar-button chart-type-button active" data-chart-type="candle" type="button" aria-pressed="true">${icon('candle', 14)}<span>Candles</span></button><button id="chart-type-line" class="toolbar-button chart-type-button" data-chart-type="line" type="button" aria-pressed="false">${icon('line', 14)}<span>Line</span></button><button id="chart-type-area" class="toolbar-button chart-type-button" data-chart-type="area" type="button" aria-pressed="false">${icon('area', 14)}<span>Area</span></button><button id="chart-type-bars" class="toolbar-button chart-type-button" data-chart-type="bars" type="button" aria-pressed="false">${icon('bars', 14)}<span>Bars</span></button></div>
             <span class="toolbar-separator"></span>
@@ -86,7 +86,7 @@ export function renderTerminal() {
         <aside class="watchlist-panel" id="watchlist-panel" aria-label="Watchlist">
           <div class="panel-heading"><h2>Watchlist</h2><button id="watchlist-toggle" class="panel-collapse" type="button" aria-label="Collapse watchlist">${icon('panel', 17)}</button></div>
           <form id="watchlist-add-form" data-tour="watchlist-add-form" class="watchlist-add" autocomplete="off"><label class="visually-hidden" for="watchlist-add-input">Add symbol to watchlist</label><input id="watchlist-add-input" placeholder="Add ticker" list="symbol-options" spellcheck="false"><button type="submit" aria-label="Add symbol to watchlist">${icon('plus', 15)}</button></form>
-          <div class="watchlist-columns"><span>Symbol</span><span>Last / day</span></div>
+          <div class="watchlist-columns"><span>Symbol</span><span>Last</span><span>Chg</span><span>Chg%</span></div>
           <div id="watchlist" class="watchlist"></div>
           <div class="watchlist-note">Saved locally. Select a symbol to open its chart.</div>
           <form id="alert-form" data-tour="alert-form" class="alert-form" autocomplete="off"><h3>Price alert</h3><div class="alert-inputs"><label><span>Condition</span><select id="alert-condition"><option value="above">Above</option><option value="below">Below</option></select></label><label><span>Price</span><input id="alert-price" inputmode="decimal" placeholder="0.00" required></label><button type="submit" aria-label="Save price alert">${icon('bell', 16)}</button></div><div id="alert-list" class="alert-list"></div></form>

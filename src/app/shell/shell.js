@@ -2,6 +2,7 @@
 // Owns: navigation rail, command palette, keyboard map, status bar, panel state and
 // the resizable watchlist column. It does not own charting, data, analytics or
 // backtesting logic; it only frames the existing workspace.
+import { actions, mountNavigation } from './aureon.js';
 import { brandMark, icon } from '#components/icons.js';
 import { searchSymbols } from '#services/market-data.js';
 
@@ -126,9 +127,9 @@ function statusMarkup() {
       <span class="shell-status-item" id="shell-clock" title="Market time, America/New_York">— ET</span>
     </div>
     <div class="shell-status-group shell-status-right">
-      <span class="shell-status-item">US equities</span>
+      <button type="button" data-desk="workspace" id="desk-layout">Workspaces</button>
       <span class="shell-status-sep" aria-hidden="true"></span>
-      <span class="shell-status-item">T1</span>
+      <span class="shell-status-item" id="desk-link">${navigator.hardwareConcurrency ? navigator.hardwareConcurrency+' logical cores' : ''}</span>
       <span class="shell-status-sep" aria-hidden="true"></span>
       <span class="shell-status-item" id="shell-version">v1.0.0</span>
     </div>`;
@@ -281,7 +282,19 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   let chordTimer;
 
   // Commands ------------------------------------------------------------------
-  const commands = [];
+  const act = mountNavigation(app, workspace, WORKSPACES, rail, openCommand, openHelp);
+  const commands = actions.map(([key,label,glyph]) => ({group:'Workspace actions',label,icon:glyph,run:()=>act(key)}));
+  app.addEventListener('desk-commands', event => commands.push(...event.detail));
+  const historyKey = 'stocksai.commands.v1';
+  let recent = [], favorites = [];
+  try {
+    const saved = JSON.parse(localStorage.getItem(historyKey));
+    if (Array.isArray(saved?.recent)) recent = saved.recent;
+    if (Array.isArray(saved?.favorites)) favorites = saved.favorites;
+  } catch { /* No command history */ }
+  function saveHistory() {
+    try { localStorage.setItem(historyKey, JSON.stringify({recent, favorites})); } catch { /* session only */ }
+  }
   for (const route of WORKSPACES) {
     commands.push({
       group: 'Workspaces',
@@ -312,6 +325,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   }
 
   function toggleWatchlist() {
+    if (workspace === 'terminal') return act('watchlist');
     const panel = $('#watchlist-panel');
     if (!panel) return;
     if (panel.hidden) {
@@ -331,6 +345,10 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   function runCommand(item) {
     closeCommand();
     if (!item) return;
+    if (commands.includes(item)) {
+      recent = [item.label, ...recent.filter(label=>label!==item.label)].slice(0,5);
+      saveHistory();
+    }
     // Let the overlay release focus before the action opens a panel, modal or route.
     window.setTimeout(() => { try { item.run(); } catch { /* action is best-effort */ } }, 0);
   }
@@ -420,11 +438,18 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   function renderCommandList(query = '') {
     const groups = new Map();
     const matches = commands.filter(command => commandMatches(command, query));
+    if (!query) {
+      for (const [name,labels] of [['Favorites',favorites],['Recent',recent]]) {
+        const entries = labels.map(label=>matches.find(command=>command.label===label)).filter(Boolean);
+        if (entries.length) groups.set(name,entries);
+      }
+    }
     if (shouldSearchSymbols(query)) {
       const symbols = symbolItems(query);
       if (symbols.length) groups.set('Symbols', symbols);
     }
     for (const command of matches) {
+      if (!query && (favorites.includes(command.label) || recent.includes(command.label))) continue;
       if (!groups.has(command.group)) groups.set(command.group, []);
       groups.get(command.group).push(command);
     }
@@ -441,7 +466,24 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
       section.append(heading);
       for (const item of items) {
         commandItems.push(item);
-        section.append(createCommandItem(item));
+        const row = document.createElement('div');
+        row.className = 'au-command-row';
+        row.append(createCommandItem(item));
+        if (commands.includes(item)) {
+          const pin = document.createElement('button');
+          pin.type = 'button';
+          pin.innerHTML = icon('star',15);
+          pin.setAttribute('aria-label','Favorite ' + item.label);
+          pin.setAttribute('aria-pressed',String(favorites.includes(item.label)));
+          pin.onclick = () => {
+            favorites = favorites.includes(item.label) ? favorites.filter(l=>l!==item.label) : [...favorites,item.label];
+            saveHistory();
+            renderCommandList(commandInput.value);
+            commandInput.focus();
+          };
+          row.append(pin);
+        }
+        section.append(row);
       }
       commandList.append(section);
     }
@@ -589,8 +631,8 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   function shouldExpandRail() {
     try {
       const preference = localStorage.getItem(RAIL_STORAGE);
-      return preference === null ? window.innerWidth >= 1350 : preference === '1';
-    } catch { return window.innerWidth >= 1350; }
+      return preference === '1';
+    } catch { return false; }
   }
   if (!mobileQuery.matches) {
     if (shouldExpandRail()) {
@@ -671,7 +713,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   // Resizable watchlist -------------------------------------------------------
   const chartWorkspace = $('.chart-workspace', app);
   const watchlistPanel = $('#watchlist-panel', app);
-  if (chartWorkspace && watchlistPanel) {
+  if (workspace !== 'terminal' && chartWorkspace && watchlistPanel) {
     const resizer = document.createElement('div');
     resizer.className = 'shell-resizer';
     resizer.id = 'shell-resizer';
@@ -793,7 +835,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
         ? 'Showing cached market data'
         : 'Market data feed connected';
     if (state !== 'connecting') {
-      lastTick = Date.now();
+      if (state === 'offline') lastTick = null;
       updateFreshness();
     }
   }
@@ -810,14 +852,16 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
   }
 
   function updateFreshness() {
-    if (!lastTick) { freshnessEl.textContent = 'Updated —'; return; }
+    const asOf = $('#data-provider')?.dataset.asOf;
+    if (asOf && feedState() !== 'offline') { freshnessEl.textContent = 'As of ' + asOf; return; }
+    if (!lastTick || feedState() === 'offline') { freshnessEl.textContent = 'Time unavailable'; return; }
     const seconds = Math.max(0, Math.round((Date.now() - lastTick) / 1000));
     let label;
     if (seconds < 5) label = 'Just now';
     else if (seconds < 60) label = `${seconds}s ago`;
     else if (seconds < 3600) label = `${Math.floor(seconds / 60)}m ago`;
     else label = `${Math.floor(seconds / 3600)}h ago`;
-    freshnessEl.textContent = feedState() === 'cached' ? `Cached · ${label}` : `Updated · ${label}`;
+    freshnessEl.textContent = feedState() === 'cached' ? `Cached · ${label}` : `Received ${label}`;
     freshnessEl.title = `Last observed quote update: ${new Date(lastTick).toLocaleString()}`;
   }
 
@@ -868,6 +912,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
       if (isRailOpen()) { setRailOpen(false); return; }
       if (rail.classList.contains('is-expanded')) { setRailExpanded(false); return; }
     }
+    if (event.target.closest('dialog')) return;
     if (isTyping(event.target) || !commandOverlay.hidden || !helpOverlay.hidden) return;
     if (event.key === '?') { event.preventDefault(); openHelp(); return; }
     if (event.key === '/') {

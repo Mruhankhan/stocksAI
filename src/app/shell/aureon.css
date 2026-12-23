@@ -1,0 +1,74 @@
+/* Hallmark · shape: app screen · theme: stocksAI AUREON (by request) · scope: app · redesign: full · signature: linked gold and copper chart · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E4 S5 R3 V4 · weakest: restraint, light only the current workspace and action */
+:root:has(body.terminal-page) {
+  --color-rail: #060A12;
+  --shell-rail-width: 68px;
+  --shell-status-height: 28px;
+  --aureon-top: 52px;
+  --au-surface: linear-gradient(140deg, #0B1421, #060D17 72%);
+  --au-edge: inset 0 -2px var(--color-accent), inset 0 -5px 12px -6px var(--color-accent);
+}
+html, body { overflow-x: clip; }
+body.shell-mounted.terminal-page #app .terminal-app.shell-ready {
+  background: radial-gradient(ellipse at center top, var(--color-paper-2),transparent 67%), var(--color-rail);
+  padding: var(--aureon-top) 0 var(--shell-status-height) var(--shell-rail-width);
+  height: 100dvh;
+}
+body.shell-mounted.terminal-page #shell-rail {
+  top: var(--aureon-top); bottom: var(--shell-status-height); width: var(--shell-rail-width);
+  border-color: var(--color-rule); background: var(--color-rail); transform: none;
+  visibility: visible; overflow: auto; scrollbar-width: none; pointer-events: auto;
+}
+#shell-rail > :not(.au-nav), body.shell-mounted .app-bar :is(.shell-command-trigger,.shell-mobile-title,.shell-menu-button,.brand) { display: none !important; }
+.au-header, .au-header nav, .au-header :is(a,button), .au-nav :is(a,button), .au-command-row { display: flex; align-items: center; }
+.au-header {
+  position: fixed; inset: 0 0 auto; z-index: var(--z-shell-rail); height: var(--aureon-top);
+  background: var(--au-surface); padding: 0 60px 0 15px; gap: 8px; border-bottom: 1px solid var(--color-rule);
+}
+.au-header nav { gap: clamp(3px,.6vw,14px); }
+.au-header :is(a,button), .au-nav :is(a,button), #desk-layout, .au-command-row > button:last-child:not(:first-child) {
+  border: 1px solid transparent; background: transparent; text-decoration: none; color: var(--color-ink-2);
+  justify-content: center; border-radius: 6px; white-space: nowrap; cursor: pointer;
+  transition: color .12s, background-color .12s, box-shadow .14s;
+}
+.au-header :is(a,button) { height: 36px; min-width: 32px; padding: 0 6px; }
+.au-header nav > :is(a,button) { font-size: clamp(13px,.96vw,16px); font-weight: 540; padding-inline: clamp(10px,1.3vw,28px); color: var(--color-ink); }
+.au-header .au-brand { gap: 13px; font: 700 24px/.94 var(--font-display); color: var(--color-ink); letter-spacing: -.05em; margin-right: clamp(12px,4vw,95px); }
+.au-brand svg { filter: drop-shadow(0 0 7px var(--color-glow)); }
+.au-brand b, .au-brand small { color: var(--color-accent); }
+.au-brand small { display: block; text-align: center; font: 600 11px/1.2 var(--font-body); letter-spacing: normal; }
+.au-header .au-find { margin-left: auto; margin-right: 10px; gap: 10px; padding-inline: 10px; background: var(--color-chart); border-color: var(--color-rule); width: min(25%,420px); font-size: 13px; font-weight: 400; }
+.au-find span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.au-find kbd { margin-left: auto; background: var(--color-paper-3); border-radius: 4px; padding: 2px 5px; font: 500 11px var(--font-body); color: var(--color-ink); }
+.au-nav { display: grid; gap: 4px; padding: 12px 2px; }
+.au-nav :is(a,button) { width: 100%; padding: 0; flex-direction: column; gap: 5px; height: clamp(52px,7.15dvh,78px); font: 500 11px/1.15 var(--font-body); }
+:is(.au-header,.au-nav) :is(a,button):hover, #desk-layout:hover { background-color: var(--color-paper-3); color: var(--color-accent-bright); }
+:is(.au-header,.au-nav) [aria-current="page"] { background: var(--active-tab); border-color: var(--color-rule-2); box-shadow: var(--au-edge),var(--gold-glow); color: var(--color-accent-bright); }
+.au-nav [aria-current="page"] { box-shadow: inset 2px 0 var(--color-accent),var(--gold-glow); color: var(--color-accent); }
+body.shell-mounted .tour-launcher { position: fixed; top: 8px; right: 13px; width: 36px; height: 36px; min-width: 0; padding: 0; justify-content: center; background: var(--color-rail); border: 1px solid var(--color-rule-2); border-radius: 50%; color: var(--color-accent); z-index: calc(var(--z-shell-rail) + 1); }
+body.shell-mounted .tour-launcher span { display: none; }
+.au-command-row .shell-command-item { flex: 1; min-width: 0; }
+.au-command-row button[aria-pressed] { padding: 9px; }
+.au-command-row button[aria-pressed=true] svg { color: var(--color-accent); fill: currentColor; }
+body.shell-mounted .shell-status { background: var(--color-rail); font: 450 12px var(--font-body); color: var(--color-ink-2); }
+#desk-layout { font: inherit; padding: 1px 6px; color: var(--color-accent); }
+body.shell-mounted :is(button,input,a,select,[tabindex]):focus-visible { outline: 2px solid var(--color-ice); outline-offset: -2px; }
+@media(max-width: 75rem) {
+  .au-header .au-brand { margin-right: 3px; gap: 5px; font-size: 20px; }
+  .au-header nav > :is(a,button) { padding-inline: 7px; }
+  .au-header .au-find { width: auto; }
+  .au-find span { display: none; }
+}
+@media(max-width: 60rem) {
+  :root:has(body.terminal-page) { --shell-rail-width: 0px; --shell-status-height: calc(55px + env(safe-area-inset-bottom)); --aureon-top: 49px; }
+  body.shell-mounted.terminal-page #shell-rail { inset: auto 0 0; height: var(--shell-status-height); width: 100%; border-top: 1px solid var(--color-rule); z-index: var(--z-shell-rail); }
+  body.shell-mounted .shell-status, .au-header nav, .au-find kbd, .au-header [data-desk=workspace] { display: none; }
+  .au-header { gap: 2px; padding: 0 46px 0 6px; }
+  .au-header .au-find { margin-right: 0; border: 0; background: transparent; }
+  .au-header button { width: 40px; height: 44px; }
+  body.shell-mounted .tour-launcher { right: 7px; top: 7px; }
+  .au-nav { padding: 1px 3px; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
+  .au-nav > :is(:nth-child(2),:nth-child(3),:nth-child(7),:nth-child(8)) { display: none; }
+  .au-nav :is(a,button) { height: 50px; font-size: 11px; }
+}
+@media(max-width: 23rem) { .au-header .au-brand { font-size: 18px; } .au-header button { width: 35px; } }

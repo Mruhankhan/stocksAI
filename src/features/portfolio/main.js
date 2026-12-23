@@ -5,10 +5,16 @@
 // historicalTailRisk). No synthetic prices anywhere: if a symbol's candles
 // fail to load the report says so per-symbol and the metrics only use
 // symbols that actually loaded.
-import { BACKEND_UNREACHABLE, fetchMarketChart, searchSymbols } from '#services/market-data.js';
-import '#styles/terminal.css';
+import { BACKEND_UNREACHABLE, fetchMarketChart, fetchSummary, searchSymbols } from '#services/market-data.js';
+import '#styles/tokens.css';
+import '#styles/base.css';
+import '@fontsource-variable/geist';
+import '@fontsource-variable/space-grotesk';
+import '@fontsource-variable/jetbrains-mono';
 import { mountShell } from '#app/shell/shell.js';
-import { renderPortfolio } from './page.js';
+import { mountAllocation, mountCorrelation, allocationGroups, loadAllocations, DEFAULT_ALLOCATIONS } from '#components/allocation.js';
+import './portfolio.css';
+import { renderPortfolio, setupPanels } from './page.js';
 import { LineChart } from '#components/charts/LineChart.js';
 import { buildPortfolioReport, diversificationStats } from '#lib/portfolio.js';
 
@@ -20,11 +26,7 @@ const ratioOr = value => Number.isFinite(value) ? Number(value).toFixed(2) : '�
 document.querySelector('#app').innerHTML = renderPortfolio();
 mountShell({ workspace: 'portfolio' });
 
-const DEFAULT_ALLOCATIONS = [
-  { symbol: 'SPY', weight: 60 },
-  { symbol: 'QQQ', weight: 25 },
-  { symbol: 'GLD', weight: 15 },
-];
+setupPanels($('.pf-work'));
 const state = {
   allocations: loadAllocations(),
   candles: new Map(),      // symbol -> daily candles
@@ -35,12 +37,77 @@ const equityChart = new LineChart($('#equity-chart'));
 const drawdownChart = new LineChart($('#drawdown-chart'));
 let runToken = 0;
 
-function loadAllocations() {
-  try {
-    const saved = JSON.parse(localStorage.getItem('stocksai.portfolio'));
-    if (Array.isArray(saved) && saved.length && saved.every(item => item?.symbol && Number.isFinite(Number(item.weight)))) return saved;
-  } catch { /* fall through to defaults */ }
-  return DEFAULT_ALLOCATIONS.map(item => ({ ...item }));
+
+let clearAllocation;
+let clearMatrix;
+const classifications = new Map();
+
+function renderExposure() {
+  const items = state.allocations.map(({ symbol, weight }) => ({
+    symbol, weight, ...classifications.get(symbol),
+  }));
+  clearAllocation?.();
+  const capital = $('#portfolio-capital');
+  clearAllocation = mountAllocation($('#pf-ring'), items, capital.validity.valid ? capital.valueAsNumber : null);
+  const sectors = $('#pf-sectors');
+  sectors.replaceChildren();
+  const groups = allocationGroups(items, 'sector');
+  if (!items.some(item => item.weight > 0 && item.sector)) {
+    sectors.textContent = 'No provider sector classifications available. Fund holdings are not inferred.';
+    return;
+  }
+  const tree = document.createElement('div');
+  tree.className = 'pf-tree';
+  // Binary partition along the longest axis. Every area is a normalized weight.
+  function place(rows, x, y, w, h) {
+    if (rows.length === 1) {
+      const [row] = rows;
+      const tile = document.createElement('span');
+      Object.assign(tile.style, { left: x + '%', top: y + '%', width: w + '%', height: h + '%' });
+      tile.style.setProperty('--tile', row.color);
+      tile.textContent = row.label + ' ' + percentOr(row.share, 1);
+      tile.title = tile.textContent + ' / ' + row.members.join(', ');
+      tree.append(tile);
+      return;
+    }
+    const sum = rows.reduce((total, row) => total + row.share, 0);
+    let split = 1;
+    let fraction = rows[0].share / sum;
+    while (split < rows.length - 1 && fraction < .5) fraction += rows[split++].share / sum;
+    const a = rows.slice(0, split);
+    const b = rows.slice(split);
+    if (w * 2 >= h) {
+      place(a, x, y, w * fraction, h);
+      place(b, x + w * fraction, y, w * (1 - fraction), h);
+    } else {
+      place(a, x, y, w, h * fraction);
+      place(b, x, y + h * fraction, w, h * (1 - fraction));
+    }
+  }
+  place(groups, 0, 0, 100, 100);
+  sectors.append(tree, 'Provider categories by target weight. No fund look-through.');
+}
+
+function clearReport() {
+  runToken++;
+  state.report = null;
+  clearMatrix?.();
+  $('#correlation-holder').textContent = 'Build a report to compare daily returns on shared dates.';
+  $('#pf-equity-content').hidden = true;
+  $('.pf-placeholder').hidden = false;
+  $('#risk-observations').textContent = '';
+  $('#risk-caveats').textContent = 'At least 21 shared daily returns are required. Unavailable assets are excluded.';
+  $('#positions-body').innerHTML = '<tr><td colspan="9">Build a report for individual returns and risk.</td></tr>';
+  for (const [id, description] of [['risk', 'volatility and drawdown'], ['diversification', 'concentration and shared risk'], ['benchmark', 'relative performance']]) {
+    $('#' + id + '-metrics').innerHTML = `<div><dt>Build a report to measure ${description}.</dt></div>`;
+  }
+}
+
+function changed() {
+  clearReport();
+  saveAllocations();
+  renderAllocations();
+  setStatus('Inputs changed. Build the report to update historical results.');
 }
 function saveAllocations() {
   try { localStorage.setItem('stocksai.portfolio', JSON.stringify(state.allocations)); } catch { /* private mode */ }
@@ -52,14 +119,15 @@ function setStatus(message, { busy = false } = {}) {
   el.classList.toggle('busy', busy);
 }
 
-function renderAllocations() {
+function renderAllocations(refresh = true) {
+  if (refresh) renderExposure();
   const body = $('#allocation-body');
   body.replaceChildren();
   if (!state.allocations.length) {
     const row = document.createElement('tr');
-    row.innerHTML = '<td colspan="5" class="muted">Add at least two tickers to build a portfolio.</td>';
+    row.innerHTML = '<td colspan="5" class="muted">Add a ticker to build a portfolio.</td>';
     body.append(row);
-    $('#allocation-summary').textContent = '';
+    $('#allocation-summary').textContent = $('#pf-weight-note').textContent = '';
     return;
   }
   const totalWeight = state.allocations.reduce((sum, item) => sum + item.weight, 0);
@@ -68,31 +136,32 @@ function renderAllocations() {
     const share = totalWeight > 0 ? item.weight / totalWeight : 0;
     const meta = state.providerMeta.get(item.symbol);
     const dataLabel = state.candles.has(item.symbol)
-      ? `<span class="badge badge-ok">${meta?.stale ? 'STALE' : meta?.delayed ? 'DELAYED' : 'OK'} · ${meta?.provider || 'provider'}</span>`
-      : meta?.error
-        ? `<span class="badge badge-error">failed</span>`
-        : '<span class="badge">not loaded</span>';
+      ? [meta?.provider || 'Loaded', meta?.stale ? 'stale' : meta?.delayed ? 'delayed' : meta?.cached ? 'cached' : ''].filter(Boolean).join(' ')
+      : meta?.error ? 'Failed' : 'Pending';
     row.innerHTML = `
       <td><strong>${item.symbol}</strong></td>
-      <td><input type="number" min="0" max="100" step="0.5" value="${item.weight}" data-weight-for="${item.symbol}" inputmode="decimal" aria-label="Weight for ${item.symbol}"></td>
+      <td><input type="number" min="0" max="100" step="any" required value="${item.weight}" data-weight-for="${item.symbol}" inputmode="decimal" aria-label="Weight for ${item.symbol}"></td>
       <td>${(share * 100).toFixed(1)}%</td>
-      <td>${dataLabel}</td>
+      <td></td>
       <td><button type="button" class="row-remove" data-remove="${item.symbol}" aria-label="Remove ${item.symbol}">×</button></td>`;
+    row.cells[3].textContent = dataLabel;
+    row.cells[3].title = meta?.error || dataLabel;
     body.append(row);
   }
-  $('#allocation-summary').textContent = `${state.allocations.length} asset${state.allocations.length === 1 ? '' : 's'} · raw weights sum to ${totalWeight.toFixed(1)}% (normalized on run)`;
+  $('#allocation-summary').textContent = state.allocations.length + (state.allocations.length === 1 ? ' asset' : ' assets');
+  $('#pf-weight-note').textContent = `Weights total ${totalWeight.toFixed(1)}%. Exposure uses normalized weights and initial capital.`;
   body.querySelectorAll('[data-weight-for]').forEach(input => input.addEventListener('change', () => {
     const symbol = input.dataset.weightFor;
     const value = Number(input.value);
     const item = state.allocations.find(entry => entry.symbol === symbol);
-    if (item && Number.isFinite(value) && value >= 0) { item.weight = value; saveAllocations(); renderAllocations(); }
+    if (!input.reportValidity()) { input.value = item.weight; return; }
+    if (item && value !== item.weight) { item.weight = value; changed(); }
   }));
   body.querySelectorAll('[data-remove]').forEach(button => button.addEventListener('click', () => {
     state.allocations = state.allocations.filter(entry => entry.symbol !== button.dataset.remove);
     state.candles.delete(button.dataset.remove);
     state.providerMeta.delete(button.dataset.remove);
-    saveAllocations();
-    renderAllocations();
+    changed();
   }));
 }
 
@@ -108,18 +177,31 @@ async function fetchSymbolCandles(symbol, rangeDays) {
 }
 
 async function buildReport() {
-  runToken += 1;
+  if (!$('#portfolio-capital').reportValidity()) return;
+  clearReport();
+  state.candles.clear();
+  state.providerMeta.clear();
+  renderAllocations(false);
   const token = runToken;
   const symbols = [...new Set(state.allocations.map(item => item.symbol))].filter(Boolean);
   if (!symbols.length) { setStatus('Add at least one ticker.'); return; }
+  if (!state.allocations.some(item => item.weight > 0)) { setStatus('Set at least one positive weight.'); return; }
   const range = Number($('#portfolio-range').value) || 504;
   const benchmark = normalize($('#portfolio-benchmark').value) || 'SPY';
   const initialCapital = Number($('#portfolio-capital').value) || 10000;
+  for (const symbol of symbols) {
+    if (classifications.has(symbol)) continue;
+    fetchSummary(symbol).then(({ summary }) => {
+      if (token !== runToken) return;
+      classifications.set(symbol, { sector: summary.sector, assetClass: summary.asset_class || summary.instrument_type || summary.quote_type });
+      renderExposure();
+    }).catch(() => { /* Optional provider classifications. */ });
+  }
   const loadSymbol = async symbol => {
     try {
       const { candles, meta } = await fetchSymbolCandles(symbol, range);
       if (token !== runToken) return;
-      if (candles.length > 30) {
+      if (candles.length >= 22) {
         state.candles.set(symbol, candles);
         state.providerMeta.set(symbol, meta);
       } else {
@@ -131,7 +213,7 @@ async function buildReport() {
       state.candles.delete(symbol);
       state.providerMeta.set(symbol, { error: error.kind === 'not_found' ? 'ticker not found' : error.message.slice(0, 80), kind: error.kind });
     }
-    renderAllocations();
+    renderAllocations(false);
   };
   setStatus(`Loading daily candles for ${symbols.join(', ')}…`, { busy: true });
   await Promise.all(symbols.map(loadSymbol));
@@ -164,57 +246,41 @@ async function buildReport() {
     return;
   }
   state.report = report;
-  renderReport(report, { benchmark, missing });
-  setStatus(`Report built from ${report.observations} shared daily closes (${new Date(report.firstTime * 1000).toLocaleDateString()} – ${new Date(report.lastTime * 1000).toLocaleDateString()}).${missing.length ? ` Unavailable: ${missing.join(', ')}.` : ''}`);
+  renderReport(report, { benchmark });
+  setStatus(`Report built from ${report.observations} shared daily closes (${new Date(report.firstTime * 1000).toLocaleDateString()} – ${new Date(report.lastTime * 1000).toLocaleDateString()}).${missing.length ? ` Excluded and reweighted without ${missing.join(', ')}.` : ''}`);
 }
 
 function drawdownSeries(equity) {
   let peak = -Infinity;
-  const points = [];
-  for (const point of equity) {
-    peak = Math.max(peak, point.value);
-    points.push({ time: point.time, value: peak > 0 ? point.value / peak - 1 : 0 });
-  }
-  return points;
+  return equity.map(({time, value}) => {
+    peak = Math.max(peak, value);
+    return {time, value: value / peak - 1};
+  });
 }
 
-function benchmarkEquitySeries(report, benchmark, initialCapital) {
-  const candles = state.candles.get(benchmark);
-  if (!candles?.length) return null;
-  const closeByTime = new Map(candles.map(candle => [candle.time, candle.close]));
-  const times = report.equity.map(point => point.time).filter(time => closeByTime.has(time));
-  if (times.length < 10) return null;
-  const base = closeByTime.get(times[0]);
-  if (!(base > 0)) return null;
-  return times.map(time => ({ time, value: initialCapital * closeByTime.get(time) / base }));
-}
-
-function correlationTable(report) {
-  const { symbols, correlationMatrix } = report;
-  const header = `<tr><th></th>${symbols.map(symbol => `<th>${symbol}</th>`).join('')}</tr>`;
-  const rows = symbols.map(a => `<tr><th>${a}</th>${symbols.map(b => {
-    const value = correlationMatrix[a][b];
-    const intensity = a === b ? 1 : Math.abs(value ?? 0);
-    const hue = (value ?? 0) >= 0 ? 'var(--color-positive)' : 'var(--color-negative)';
-    return `<td style="background: color-mix(in srgb, ${hue} ${(intensity * 26).toFixed(0)}%, transparent)">${value == null ? '—' : value.toFixed(2)}</td>`;
-  }).join('')}</tr>`).join('');
-  return `<table class="data-table correlation"><thead>${header}</thead><tbody>${rows}</tbody></table>`;
-}
-
-function renderReport(report, { benchmark, missing = [] }) {
-  renderAllocations();
-  const initialCapital = Number($('#portfolio-capital').value) || 10000;
-  // Equity + drawdown charts. The benchmark curve is rebuilt on the same
-  // shared timestamps from its real daily closes (never invented).
-  const benchmarkEquity = benchmarkEquitySeries(report, benchmark, initialCapital);
+function renderReport(report, { benchmark }) {
+  $('#pf-equity-content').hidden = false;
+  $('.pf-placeholder').hidden = true;
+  const origin = { time: report.firstTime, value: report.initialCapital };
+  const equity = [origin, ...report.equity];
+  const colors = getComputedStyle(document.documentElement);
+  const color = name => colors.getPropertyValue('--color-' + name).trim();
+  let amount = report.initialCapital;
+  const comparison = report.benchmarkReturns?.map((r, i) => {
+    amount *= 1 + r;
+    return { time: report.equity[i].time, value: amount };
+  });
   equityChart.setData([
-    { points: report.equity.map(point => ({ time: point.time, value: point.value })), color: 'var(--color-accent)', label: 'Portfolio', fill: true },
-    ...(benchmarkEquity ? [{ points: benchmarkEquity, color: 'var(--color-muted)', label: benchmark, dashed: true }] : []),
+    { points: equity, color: color('accent'), label: 'Portfolio', fill: true },
+    ...(comparison ? [{ points: [origin, ...comparison], color: color('ice'), label: benchmark, dashed: true }] : []),
   ], { currency: true });
   drawdownChart.setData([
-    { points: drawdownSeries(report.equity), color: 'var(--color-negative)', label: 'Drawdown', fill: true },
+    { points: drawdownSeries(equity), color: color('negative'), label: 'Drawdown', fill: true },
   ]);
-  $('#equity-note').textContent = `${report.symbols.filter(symbol => (report.weights[symbol] ?? 0) > 0).join(' · ')}${benchmarkEquity ? ` vs ${benchmark}` : ''}`;
+  $('#equity-note').innerHTML = `<span>Portfolio <b>${percentOr(report.metrics.totalReturn)}</b></span>
+    <span>${benchmark} <b>${percentOr(report.benchmark?.benchmarkTotalReturn)}</b></span>`;
+  $('#equity-chart').setAttribute('aria-label', `Portfolio from $${report.initialCapital} to $${report.finalCapital.toFixed(2)}. ${benchmark} return ${percentOr(report.benchmark?.benchmarkTotalReturn)}`);
+  $('#drawdown-chart').setAttribute('aria-label', 'Maximum drawdown ' + percentOr(report.metrics.maxDrawdown));
   // Risk metrics (from the audited backtesting metrics via buildPortfolioReport).
   const metrics = report.metrics;
   const riskRows = [
@@ -225,13 +291,13 @@ function renderReport(report, { benchmark, missing = [] }) {
     ['Sortino', ratioOr(metrics.sortino)],
     ['Max drawdown', percentOr(-Math.abs(metrics.maxDrawdown))],
     ['Calmar', ratioOr(metrics.calmar)],
-    ['VaR 95% (daily)', percentOr(-Math.abs(report.tailRisk.valueAtRisk))],
-    ['CVaR 95% (daily)', percentOr(-Math.abs(report.tailRisk.conditionalValueAtRisk))],
+    ['VaR 95% (daily)', percentOr(report.tailRisk.valueAtRisk)],
+    ['CVaR 95% (daily)', percentOr(report.tailRisk.conditionalValueAtRisk)],
     ['Final value', `$${report.finalCapital.toFixed(0)}`],
   ];
   $('#risk-metrics').innerHTML = riskRows.map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
   $('#risk-observations').textContent = `${report.observations} daily closes`;
-  $('#risk-caveats').textContent = report.caveats.join(' ');
+  $('#risk-caveats').textContent = report.caveats.join(' ') + ' VaR and CVaR use a loss convention. Negative values indicate gains at the stated threshold.';
   // Positions (allocated assets only; the zero-weight benchmark row is hidden).
   const riskBySymbol = Object.fromEntries(report.riskContributions.map(item => [item.symbol, item.shareOfRisk]));
   $('#positions-body').innerHTML = report.positions.filter(position => position.weight > 0).map(position => `<tr>
@@ -241,14 +307,14 @@ function renderReport(report, { benchmark, missing = [] }) {
     <td>${percentOr(position.volatility)}</td>
     <td>${ratioOr(position.sharpe)}</td>
     <td>${percentOr(-Math.abs(position.maxDrawdown))}</td>
-    <td>${percentOr(-Math.abs(position.valueAtRisk))}</td>
+    <td>${percentOr(position.valueAtRisk)}</td>
     <td class="${position.contribution >= 0 ? 'positive' : 'negative'}">${percentOr(position.contribution)}</td>
     <td>${percentOr(riskBySymbol[position.symbol])}</td>
   </tr>`).join('');
   // Correlation over the full aligned universe (the benchmark row is a useful
   // cross-check), diversification over the allocated symbols only so the
   // zero-weight benchmark cannot skew concentration stats.
-  $('#correlation-holder').innerHTML = correlationTable(report);
+  clearMatrix = mountCorrelation($('#correlation-holder'), new Map(report.symbols.map(symbol => [symbol, state.candles.get(symbol)])));
   const allocationSymbols = report.symbols.filter(symbol => (report.weights[symbol] ?? 0) > 0);
   const subset = matrix => Object.fromEntries(allocationSymbols.map(a => [a, Object.fromEntries(allocationSymbols.map(b => [b, matrix[a][b]]))]));
   const div = diversificationStats(
@@ -275,7 +341,7 @@ function renderReport(report, { benchmark, missing = [] }) {
     [`${benchmark} return`, percentOr(bench.benchmarkTotalReturn)],
   ].map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('')
     : `<div><dt>Benchmark</dt><dd>${benchmark} data unavailable</dd></div>`;
-  if (missing.length) setStatus(`Report built. Unavailable symbols: ${missing.join(', ')}.`, { busy: false });
+
 }
 
 function addSymbol(symbol, weight) {
@@ -285,9 +351,8 @@ function addSymbol(symbol, weight) {
     setStatus(`${normalized} is already in the portfolio.`);
     return;
   }
-  state.allocations.push({ symbol: normalized, weight: Number.isFinite(weight) && weight > 0 ? weight : 25 });
-  saveAllocations();
-  renderAllocations();
+  state.allocations.push({ symbol: normalized, weight });
+  changed();
   setStatus(`${normalized} added. Run the report to include it.`);
 }
 
@@ -301,8 +366,7 @@ $('#portfolio-reset').addEventListener('click', () => {
   state.allocations = DEFAULT_ALLOCATIONS.map(item => ({ ...item }));
   state.candles.clear();
   state.providerMeta.clear();
-  saveAllocations();
-  renderAllocations();
+  changed();
   setStatus('Portfolio reset to the default research basket.');
 });
 document.addEventListener('keydown', event => {
@@ -330,5 +394,12 @@ $('#alloc-symbol').addEventListener('input', () => {
   }, 220);
 });
 
+for (const input of [$('#portfolio-capital'), $('#portfolio-range'), $('#portfolio-benchmark')]) {
+  input.addEventListener('input', () => {
+    clearReport();
+    renderExposure();
+    setStatus('Inputs changed. Build the report to update historical results.');
+  });
+}
 renderAllocations();
-setStatus('Ready. Press "Build report" to fetch daily candles and compute risk metrics.');
+buildReport().catch(error => setStatus(error.message));

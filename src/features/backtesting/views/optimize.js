@@ -115,7 +115,10 @@ export function mountOptimize(panel, app) {
         setBusy(false);
         worker.terminate(); worker = null;
         if (kind === 'walkForward') lastWalk = { ...message.result, objective, params: payload.params };
-        else lastResult = message.result;
+        else {
+          lastResult = message.result;
+          if (data === app.state.data && payload.strategy === app.state.strategy) app.emit('optimization', lastResult);
+        }
         renderResults();
         app.toast(`${kind === 'walkForward' ? 'Walk-forward' : 'Optimisation'} finished in ${((performance.now() - started) / 1000).toFixed(1)} s.`);
       }

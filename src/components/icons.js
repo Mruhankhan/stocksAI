@@ -1,4 +1,10 @@
 const paths = {
+  news: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h2m4 0h2M8 12h2m4 0h2M8 16h8"/>',
+  calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m6 0h1m-8 3h1"/>',
+  settings: '<path d="m10 2 4 0 .8 2.7 2 .9 2.6-1.2 2 3.5-2 2v4.2l2 2-2 3.5-2.6-1.2-2 .9L14 22h-4l-.8-2.7-2-.9-2.6 1.2-2-3.5 2-2V9.9l-2-2 2-3.5 2.6 1.2 2-.9z"/><circle cx="12" cy="12" r="3.5"/>',
+  more: '<path stroke-width="3" d="M5 12h.1m7 0h.1m7 0h.1"/>',
+  float: '<rect x="3" y="8" width="13" height="13" rx="2"/><path d="M8 5V3h13v13h-2"/>',
+  star: '<path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   arrow: '<path d="M5 12h14m-5-5 5 5-5 5"/>',
   external: '<path d="M14 5h5v5m0-5-9 9"/><path d="M19 13v6H5V5h6"/>',
