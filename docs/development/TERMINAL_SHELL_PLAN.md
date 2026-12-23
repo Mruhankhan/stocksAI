@@ -15,12 +15,12 @@ This work owns the global application shell and visual design system only.
 The following files and systems are owned by other concurrent sessions and must not be
 modified, redesigned, or overwritten:
 
-- `src/features/backtesting/*` (formerly `src/backtesting/*` and the backtesting modal markup/logic/styles)
-- `src/features/portfolio/*` research analytics
-- `src/features/maritime/main.js` maritime research workspace
-- `src/components/charts/LineChart.js`
+- `src/backtesting/*` and the backtesting modal markup/logic/styles
+- `src/workspaces/portfolio/*` research analytics
+- `src/maritime/main.js` maritime research workspace
+- `src/charts/LineChart.js`
 - Data providers, backend endpoints, chart calculations, trading logic
-- Existing working-terminal feature additions in `src/styles/terminal.css` (market overview,
+- Existing working-terminal feature additions in `styles/terminal.css` (market overview,
   order flow, levels, watchlist editing)
 
 Existing routes and working IDs must be preserved:
@@ -35,10 +35,10 @@ Existing routes and working IDs must be preserved:
 | File | Purpose |
 | --- | --- |
 | `tokens.css` | Institutional palette, mono/tabular type tokens, tighter radii, shell dimensions |
-| `src/components/icons.js` | Added shell and workspace icons |
-| `src/app/shell/shell.js` | Shell chrome, command palette, keyboard shortcuts, status synchronisation, panel resize |
-| `src/app/shell/shell.css` | Shell layout, rail, command palette, status bar, shared panel/toolbar/data standards |
-| `src/features/terminal/main.js` | Mounts the shell around the existing terminal render |
+| `src/ui/icons.js` | Added shell and workspace icons |
+| `src/shell/shell.js` | Shell chrome, command palette, keyboard shortcuts, status synchronisation, panel resize |
+| `src/shell/shell.css` | Shell layout, rail, command palette, status bar, shared panel/toolbar/data standards |
+| `src/terminal/main.js` | Mounts the shell around the existing terminal render |
 | `terminal.html` | Theme metadata only |
 
 ## Implementation summary
@@ -53,7 +53,7 @@ Existing routes and working IDs must be preserved:
 - Stacking tokens added for rail, status bar, scrim, and command palette so overlays no
   longer compete with the legacy AI/levels panels.
 
-### Shell module (`src/app/shell/shell.js`, `src/app/shell/shell.css`)
+### Shell module (`src/shell/shell.js`, `src/shell/shell.css`)
 
 - **Navigation rail** — workspace links (Terminal, Portfolio, Maritime, Research home),
   terminal tool actions (watchlist, backtest, AI, order flow, levels), footer command /
@@ -74,7 +74,7 @@ Existing routes and working IDs must be preserved:
 - **Interaction polish** — skip link, focus-visible rings, tooltips, reduced-motion
   handling, and responsive hiding of lower-priority toolbars.
 
-### Shared presentation (`src/app/shell/shell.css`)
+### Shared presentation (`src/shell/shell.css`)
 
 - Applied through `.shell-ready` so only the terminal route changes:
   quote header, OHLC block, market overview pills, chart toolbar, panel chrome, watchlist
@@ -98,9 +98,9 @@ Existing routes and working IDs must be preserved:
 1. `npm test` — **69 pass, 0 fail**.
 2. `npm run build` — **passes for the shell work** (Vite 8.4.0; `index`, `terminal`,
    `portfolio`, `maritime` chunks emitted). The earlier unresolved
-   `src/styles/terminal.css` import in `src/features/portfolio/main.js` was corrected by the
+   `styles/terminal.css` import in `src/workspaces/portfolio/main.js` was corrected by the
    owning session. A later re-run failed on concurrent maritime work, not the shell:
-   `[MISSING_EXPORT] "LAND_RINGS" is not exported by "src/features/maritime/land.js"` (the file was
+   `[MISSING_EXPORT] "LAND_RINGS" is not exported by "src/maritime/land.js"` (the file was
    written as one line with literal `\n` sequences, so its `export` stays inside a line
    comment). That file is owned by another session and was left untouched.
 3. **Layout audit** at 1440×900, 1280×800, 834×1112, 390×844:
