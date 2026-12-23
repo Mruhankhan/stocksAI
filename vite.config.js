@@ -2,6 +2,15 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
 export default defineConfig({
+  resolve: {
+    alias: {
+      '#app': resolve(import.meta.dirname, 'frontend/app'),
+      '#components': resolve(import.meta.dirname, 'frontend/components'),
+      '#lib': resolve(import.meta.dirname, 'frontend/lib'),
+      '#services': resolve(import.meta.dirname, 'frontend/services'),
+      '#styles': resolve(import.meta.dirname, 'frontend/styles'),
+    },
+  },
   server: {
     proxy: {
       '/api': {

@@ -11,8 +11,8 @@
     "test": "node --test tests/unit/*.test.js",
     "test:py": "python -m unittest discover -s tests/backend -p \"test_*.py\"",
     "test:aureon": "node tests/e2e/aureon.e2e.mjs",
-    "qa:aureon": "node scripts/aureon-qa.mjs",
-    "smoke:live": "python scripts/live_smoke.py",
+    "qa:aureon": "node scripts/utilities/aureon-qa.mjs",
+    "smoke:live": "python scripts/utilities/live_smoke.py",
     "start": "python -m backend.server",
     "stocksAI": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1",
     "stocksAI:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Dev"
@@ -45,10 +45,10 @@
     "vite": "^8.4.0"
   },
   "imports": {
-    "#app/*": "./src/app/*",
-    "#components/*": "./src/components/*",
-    "#lib/*": "./src/lib/*",
-    "#services/*": "./src/services/*",
-    "#styles/*": "./src/styles/*"
+    "#app/*": "./frontend/app/*",
+    "#components/*": "./frontend/components/*",
+    "#lib/*": "./frontend/lib/*",
+    "#services/*": "./frontend/services/*",
+    "#styles/*": "./frontend/styles/*"
   }
 }

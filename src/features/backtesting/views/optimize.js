@@ -90,7 +90,7 @@ export function mountOptimize(panel, app) {
     const data = app.state.data;
     if (!data) return;
     worker?.terminate();
-    worker = new Worker(new URL('../../../lib/quant/optimize.worker.js', import.meta.url), { type: 'module' });
+    worker = new Worker(new URL('../../lib/quant/optimize.worker.js', import.meta.url), { type: 'module' });
     const id = Date.now();
     const objective = $('#op-objective', panel).value;
     const payload = {
