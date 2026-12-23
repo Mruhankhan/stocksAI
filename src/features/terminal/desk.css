@@ -1,0 +1,99 @@
+/* Hallmark · shape: app screen · theme: AUREON · scope: app · redesign: full · signature: price and daily comparison · v2.0.0 */
+/* Hallmark · pre-emit critique: P4 H4 E3 S5 R4 V4 · weakest: execution, moved secondary controls to a popover */
+:root {
+  --sector-green:#087653; --sector-red:#902C40;
+  --desk-shadow:0 4px 20px rgba(0,0,0,.28);
+  --desk-glass:rgba(6,10,18,.86);
+}
+body.terminal-page #app .au-terminal.terminal-app.shell-ready { display:block; overflow:clip; }
+.au-terminal > .app-bar { display:none; }
+.au-terminal .terminal-grid { display:contents; }
+#app .au-terminal .terminal-grid .ai-panel { position:fixed; inset:var(--aureon-top) 0 var(--shell-status-height) auto; width:min(420px,100%); height:auto; max-height:none; z-index:290; overflow:auto; background:var(--color-paper); box-shadow:var(--desk-shadow); }
+.au-dock { position:relative; margin:5px; height:calc(100% - 10px); }
+.au-dock .dockview-theme-dark {
+  --dv-background-color:var(--color-rail);
+  --dv-group-view-background-color:var(--color-chart);
+  --dv-tabs-and-actions-container-background-color:var(--color-chart);
+  --dv-tabs-and-actions-container-height:31px;
+  --dv-activegroup-visiblepanel-tab-background-color:transparent;
+  --dv-inactivegroup-visiblepanel-tab-background-color:transparent;
+  --dv-activegroup-hiddenpanel-tab-background-color:transparent;
+  --dv-inactivegroup-hiddenpanel-tab-background-color:transparent;
+  --dv-activegroup-visiblepanel-tab-color:var(--color-ink);
+  --dv-inactivegroup-visiblepanel-tab-color:var(--color-ink);
+  --dv-separator-border:transparent;
+  --dv-active-sash-color:var(--color-accent);
+  --dv-drag-over-background-color:var(--color-wash-accent);
+  --dv-drag-over-border:1px solid var(--color-accent);
+}
+.au-dock .dv-groupview { border:1px solid var(--color-rule); border-radius:8px; overflow:clip; }
+.au-dock .dv-groupview.dv-active-group { border-color:var(--color-rule-2); box-shadow:var(--gold-glow); }
+.au-dock .dv-tabs-and-actions-container { border-bottom:1px solid var(--color-subtle); background:var(--au-surface); }
+.au-dock .dv-tab { font:600 13px var(--font-body); padding:0 10px; }
+.au-dock .dv-tab.dv-active-tab { background:var(--active-tab); box-shadow:var(--au-edge); }
+.au-dock .dv-tab:not(:hover) .dv-default-tab-action { opacity:.5; }
+.desk-panel { width:100%; height:100%; background:var(--au-surface); overflow:auto; color:var(--color-ink); font:400 12px/1.4 var(--font-body); font-variant-numeric:tabular-nums; container-type:inline-size; scrollbar-width:thin; }
+.desk-panel > * { height:100%; min-width:0; }
+.desk-actions { display:flex; gap:2px; margin-inline:3px; }
+.desk-actions button, .au-overflow > button, .au-ranges button, .desk-dialog button, .instrument-tabs button, .au-dock .overview-label button {
+  display:inline-flex; align-items:center; justify-content:center; background:transparent; border:1px solid transparent; border-radius:4px; cursor:pointer; color:var(--color-ink-2); min-height:26px; padding:0 6px;
+}
+.desk-actions button { padding:0 5px; }
+.desk-actions button:hover,.desk-panel button:hover,.desk-dialog button:hover { color:var(--color-accent-bright); background-color:var(--color-hover); }
+.desk-dialog, #chart-extra { padding:0; width:min(420px,94%); color:var(--color-ink); background:var(--color-paper); box-shadow:var(--desk-shadow); border:1px solid var(--color-rule-2); border-radius:10px; max-height:80dvh; }
+.desk-dialog::backdrop,#chart-extra::backdrop { background:var(--desk-glass); }
+.desk-dialog header { display:flex; justify-content:space-between; align-items:center; padding:8px 14px; position:sticky; top:0; background:var(--color-paper-2); }
+.desk-dialog h2 { font-size:18px; }
+.desk-list { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:4px; padding:10px; }
+.desk-list strong { grid-column:1/-1; margin:8px; color:var(--color-muted); }
+.desk-list button { min-height:36px; text-align:left; justify-content:flex-start; background:var(--color-paper-2); overflow-wrap:anywhere; }
+.desk-list button.selected { color:var(--color-accent); border-color:var(--color-rule-2); }
+#chart-extra:popover-open { padding:16px; display:flex; flex-wrap:wrap; gap:7px; }
+#chart-extra :is(.toolbar-button,.compare-form,.workspace-status) { display:flex; }
+#chart-extra .toolbar-button span { display:inline; }
+#chart-extra .workspace-status { flex-wrap:wrap; height:auto; padding:10px; white-space:normal; gap:8px; }
+#chart-extra #status { white-space:normal; }
+.au-chart { display:grid; grid-template-rows:47px minmax(0,1fr); }
+.au-price { display:grid; grid-template-columns:39px minmax(0,1fr); min-height:0; }
+#app .au-price .chart-workspace { display:grid; grid-template-rows:34px minmax(0,1fr) 34px; min-height:0; }
+#app .au-price .chart-stage { min-height:0; height:100%; background:var(--color-chart); }
+#app .au-price .drawing-rail { display:flex; gap:0; padding:2px; background:var(--color-chart); overflow:auto; scrollbar-width:thin; min-height:0; }
+#app .au-price .rail-button { width:31px; height:31px; flex-shrink:0; color:var(--color-ink-2); }
+#app .au-price .rail-button.active { background:var(--active-tab); color:var(--color-accent); box-shadow:var(--gold-glow); }
+#app .au-price .rail-button svg { width:17px; }
+.au-price .rail-button:after,.au-chart :is(.session-timer,.chart-watermark,.chart-keyboard-hint) { display:none; }
+#app .au-chart .quote-header { display:flex; flex-wrap:nowrap; gap:12px; min-height:0; height:100%; padding:0 10px; background:var(--color-chart); overflow:auto; scrollbar-width:none; }
+#app .au-chart .quote-identity { display:flex; min-width:0; align-items:center; gap:8px; flex:none; }
+#app .au-chart .quote-symbol { font:700 24px var(--font-display); }
+#app .au-chart #quote-name { max-width:120px; }
+#app .au-chart #exchange { display:block; border:1px solid var(--color-rule); padding:1px 4px; border-radius:4px; font-size:10px; }
+#app .au-chart .quote-price strong { font:650 27px var(--font-body); color:var(--color-ink); }
+#app .au-chart #ohlc-change { font:600 13px var(--font-body); }
+#app .au-chart .quote-ohlc { gap:9px; margin-inline:auto 0; }
+#app .au-chart .quote-ohlc div { display:flex; align-items:center; gap:3px; }
+#app .au-chart .quote-ohlc dd,#app .au-chart .quote-ohlc dt { font:450 11px var(--font-body); }
+#app .au-chart #market-state { order:-1; display:none; }
+#app .au-chart .chart-toolbar { height:34px; padding:1px 4px; gap:4px; overflow-x:auto; scrollbar-width:thin; background:var(--color-chart); }
+#app .au-chart .chart-toolbar > * { flex-shrink:0; }
+#app .au-chart :is(.toolbar-button,.timeframe-tabs button) { min-width:25px; width:auto; height:27px; padding:0 4px; font:500 12px var(--font-body); }
+#app .au-chart .chart-type-menu { display:flex; }
+#app .au-chart .chart-type-menu span { display:none; }
+#app .au-chart :is(.toolbar-button,.timeframe-tabs button).active,.au-ranges button.active { color:var(--color-accent); background:var(--active-tab); border-color:var(--color-rule-2); }
+#app .au-chart .indicator-panel { position:fixed; inset:10% auto auto 50%; transform:translateX(-50%); z-index:500; width:min(335px,94%); max-height:80dvh; overflow:auto; background:var(--color-paper-2); }
+.au-overflow { margin-left:auto; }
+.au-chart-foot,.au-ranges,.au-chart-tools { display:flex; align-items:center; gap:2px; min-width:0; }
+.au-chart-foot { overflow:auto; scrollbar-width:thin; }
+#app .au-chart-foot .replay-bar { display:flex; height:32px; padding:1px 5px; gap:2px; flex:1; min-width:max-content; }
+#app .au-chart-foot .replay-bar:not(:has(.active)) > :not(#replay-start) { display:none; }
+#app .au-chart-foot .replay-bar button { height:27px; }
+#app .au-chart-foot .scale-mode-menu { display:flex; }
+.au-chart-foot:has(.replay-primary.active) .au-ranges { display:none; }
+.au-secondary { display:grid; grid-template-rows:36px 1fr; }
+.au-secondary form { display:flex; gap:8px; align-items:center; padding-inline:6px; }
+.au-secondary > div { position:relative; min-height:0; }
+.au-secondary canvas { position:absolute; width:100%; height:100%; }
+.au-secondary input { width:80px; }
+.au-secondary :is(input,button), .sector-controls select { background:var(--color-paper-2); color:var(--color-ink); border:1px solid var(--color-rule); border-radius:4px; padding:3px; }
+.au-empty { color:var(--color-ink-2); padding:12px; font-size:13px; }
+.desk-panel .positive { color:var(--color-positive); }
+.desk-panel .negative { color:var(--color-negative); }

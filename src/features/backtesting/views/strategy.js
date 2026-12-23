@@ -5,6 +5,8 @@ import { INDICATORS, OPERATORS, PRESETS, validateStrategy } from '#lib/quant/str
 import * as store from '../store.js';
 import { $, $$, escapeHtml, money } from '../ui.js';
 import { COVERAGE_NOTES, DAILY_FAMILY } from '../data.js';
+import { icon } from '#components/icons.js';
+import { mountLaboratory } from './laboratory.js';
 
 const SIDES = { long: 'Long', short: 'Short' };
 
@@ -47,7 +49,7 @@ function operandEditor(operand, path) {
     }
     return `<label class="bt-param"><span>${param.label}</span><input type="number" min="${param.min}" max="${param.max}" step="${param.step || 1}" data-path="${path}.${param.key}" value="${operand[param.key]}"></label>`;
   }).join('');
-  return `<span class="bt-operand">${select}${params}</span>`;
+  return `<span class="bt-operand${INDICATORS[operand.name].params.length > 1 ? ' bt-multi' : ''}">${select}${params}</span>`;
 }
 
 function ruleGroup(strategy, key, title) {
@@ -68,9 +70,9 @@ function ruleGroup(strategy, key, title) {
       <div class="bt-segmented" role="group" aria-label="${title}: combine conditions">
         ${['AND', 'OR'].map(logic => `<button type="button" data-logic="${key}:${logic}" aria-pressed="${rule.logic === logic}" title="${logic === 'AND' ? 'Every condition must hold' : 'Any one condition is enough'}">${logic === 'AND' ? 'All' : 'Any'}</button>`).join('')}
       </div>
+      <button type="button" class="bt-link-button bt-add" data-add="${key}">${icon('plus', 15)} Add condition</button>
     </div>
     ${rows ? `<ol class="bt-conditions">${rows}</ol>` : `<p class="bt-empty-inline">${kind === 'exit' ? 'No signal exit. Positions close on the stop, target, trailing stop or at the end of the data.' : 'Add at least one entry condition.'}</p>`}
-    <button type="button" class="bt-link-button bt-add" data-add="${key}">Add condition</button>
     ${uniqueConditions(rule.conditions).length < rule.conditions.length ? `<button type="button" class="bt-link-button" data-dedupe="${key}">Remove identical conditions</button>` : ''}
   </div>`;
 }
@@ -83,6 +85,7 @@ function field(label, input, hint = '', visible = false) {
 
 function render(panel, app) {
   const expanded = new Map([...panel.querySelectorAll('.bt-settings-section')].map(section => [section.dataset.section, section.open]));
+  const scroll = ['.bt-config', '.bt-rules'].map(selector => [selector, $(selector, panel)?.scrollTop || 0]);
   const s = app.state.strategy;
   const { errors, warnings } = validateStrategy(s);
   const sides = s.direction === 'both' ? ['long', 'short'] : [s.direction];
@@ -93,22 +96,28 @@ function render(panel, app) {
       ? field('Size, % of equity', `<input type="number" min="1" max="100" step="1" data-path="sizing.value" value="${s.sizing.value}">`)
       : field('Size, $', `<input type="number" min="1" step="100" data-path="sizing.value" value="${s.sizing.value}">`);
   panel.innerHTML = `
-  <div class="bt-editor">
+  <div class="bt-config">
+    <header class="lab-head"><h2>${icon('sliders', 17)} Strategy builder</h2></header>
     <div class="bt-editor-head">
       <label class="bt-name"><span class="visually-hidden">Strategy name</span><input data-path="name" value="${escapeHtml(s.name)}" maxlength="80" aria-label="Strategy name"></label>
       <label class="bt-preset"><span>Start from</span><select id="bt-preset"><option value="">Preset…</option>${Object.entries(PRESETS).map(([key, preset]) => `<option value="${key}">${preset.label}</option>`).join('')}</select></label>
+    </div>
+    <section class="bt-pane bt-inspector" aria-label="Strategy settings"></section>
+    <section class="bt-pane bt-library" aria-labelledby="bt-library-title"></section>
+  </div>
+
+    <section class="bt-pane bt-rules" aria-labelledby="bt-rules-title">
+      <header class="lab-head"><h2 id="bt-rules-title" data-tour="bt-rules-title" title="Checked at each candle close on that candle and earlier ones.">${icon('layers', 16)} Rules</h2>
       <div class="bt-validation" aria-live="polite">
         ${errors.length ? `<ul class="bt-errors">${errors.map(error => `<li>${escapeHtml(error)}</li>`).join('')}</ul>` : '<p class="bt-valid">Valid. Run with <kbd>Ctrl</kbd>+<kbd>Enter</kbd>.</p>'}
         ${warnings.length ? `<ul class="bt-warnings">${warnings.map(warning => `<li>${escapeHtml(warning)}</li>`).join('')}</ul>` : ''}
       </div>
-    </div>
-
-    <section class="bt-pane bt-rules" aria-labelledby="bt-rules-title">
-      <header class="bt-pane-head"><h2 id="bt-rules-title" data-tour="bt-rules-title">Rules</h2><span class="bt-section-note">Checked at each candle close on that candle and earlier ones. Orders fill on the next candle.</span></header>
+      <span class="lab-fill">${s.execution.fill === 'close' ? 'Signal close' : 'Next open'}</span></header>
       ${sides.map(side => `<div class="bt-side" data-side="${side}"><h3 class="bt-side-title">${SIDES[side]}</h3>${ruleGroup(s, `${side}Entry`, `Enter ${side}`)}${ruleGroup(s, `${side}Exit`, `Exit ${side}`)}</div>`).join('')}
     </section>
 
-    <section class="bt-pane bt-inspector" aria-label="Strategy settings">
+    `;
+    $('.bt-inspector', panel).innerHTML = `
       <details class="bt-settings-section" data-section="market" open><summary>Market <span class="bt-settings-summary">${escapeHtml(s.symbol)} · ${escapeHtml(s.interval)}</span></summary><fieldset class="bt-prop-group"><legend class="visually-hidden">Market</legend>
         ${field('Symbol', `<input data-path="symbol" value="${escapeHtml(s.symbol)}" maxlength="12" spellcheck="false" class="bt-mono">`, 'US equities and ETFs from the provider chain')}
         ${field('Timeframe', `<select data-path="interval">${['1m', '5m', '15m', '30m', '1h', '4h', '1D', '1W', '1M'].map(value => `<option${value === s.interval ? ' selected' : ''}>${value}</option>`).join('')}</select>`, COVERAGE_NOTES[s.interval])}
@@ -133,9 +142,8 @@ function render(panel, app) {
         ${field('Spread, bps', `<input type="number" min="0" max="1000" step="0.5" data-path="costs.spreadBps" value="${s.costs.spreadBps}">`, 'Half the spread is paid on each fill')}
         ${field('Fill at', `<select data-path="execution.fill"><option value="nextOpen"${s.execution.fill === 'nextOpen' ? ' selected' : ''}>Next candle open</option><option value="close"${s.execution.fill === 'close' ? ' selected' : ''}>Signal candle close</option></select>`, s.execution.fill === 'close' ? 'Optimistic: assumes you trade at the close that produced the signal.' : '', s.execution.fill === 'close')}
       </fieldset></details>
-    </section>
-
-    <section class="bt-pane bt-library" aria-labelledby="bt-library-title">
+    `;
+    $('.bt-library', panel).innerHTML = `
       <header class="bt-pane-head"><h2 id="bt-library-title">Library</h2><span class="bt-section-note">${library.length} saved</span>
         <div class="bt-library-actions"><button type="button" class="bt-button" id="bt-lib-new">New</button><button type="button" class="bt-button" id="bt-lib-save">Save</button><button type="button" class="bt-button" id="bt-lib-save-as">Save copy</button></div>
       </header>
@@ -145,18 +153,22 @@ function render(panel, app) {
       </li>`).join('')}</ul>` : '<p class="bt-empty-inline">No saved strategies. Save this one to reuse, compare and re-run it later.</p>'}
       <details class="bt-engine-notes"><summary>How the engine executes</summary><ul class="bt-assumptions">
         <li>Signals use closed candles only.</li>
-        <li>Fills at the next candle open, paying half the spread and slippage, plus commission.</li>
+        <li>Fills at the ${s.execution.fill === 'close' ? 'signal candle close' : 'next candle open'}, paying half the spread and slippage, plus commission.</li>
         <li>Gaps fill stops and targets at the open. If both are hit in one candle, the stop is assumed first.</li>
         <li>No leverage. Shorts are cash-collateralised; borrow fees are not modelled.</li>
         <li>Starting capital ${money(s.capital.initial)}, fractional shares.</li></ul></details>
-    </section>
-  </div>`;
+    `;
+  $('.bt-editor-head', panel).append($('.bt-library-actions', panel));
   panel.querySelectorAll('.bt-settings-section').forEach(section => {
     if (expanded.has(section.dataset.section)) section.open = expanded.get(section.dataset.section);
   });
+  for (const [selector, top] of scroll) $(selector, panel).scrollTop = top;
 }
 
-export function mountStrategy(panel, app) {
+export function mountStrategy(root, app) {
+  root.innerHTML = '<div class="bt-builder"></div><div class="bt-laboratory"></div>';
+  const panel = $('.bt-builder', root);
+  mountLaboratory($('.bt-laboratory', root), app);
   // Older drafts can contain repeated identical rows after repeated Add clicks.
   const draft = JSON.parse(JSON.stringify(app.state.strategy));
   if (removeDuplicateRules(draft)) app.setStrategy(draft, { silent: true });
@@ -263,7 +275,7 @@ export function mountStrategy(panel, app) {
     }
   });
   app.on('library', rerender);
-  app.on('strategy', () => { if (app.state.tab !== 'strategy') render(panel, app); });
+  app.on('strategy', () => { if (!panel.contains(document.activeElement)) render(panel, app); });
   render(panel, app);
   return { render: rerender };
 }

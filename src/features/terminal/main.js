@@ -1,5 +1,7 @@
 import '#styles/terminal.css';
 import '#app/shell/shell.css';
+import { mountDesk } from './desk.js';
+import { fmt, movement, delta, quoteValue } from './markets.js';
 import { renderTerminal } from './page.js';
 import { mountShell } from '#app/shell/shell.js';
 import { TerminalChart } from '#components/charts/TerminalChart.js';
@@ -22,7 +24,7 @@ document.querySelector('#app').innerHTML = renderTerminal();
 mountShell({ workspace: 'terminal' });
 const state = {
   symbol: normalize(query.get('symbol')) || 'AAPL',
-  interval: intervalSeconds[query.get('interval')] ? query.get('interval') : '1m',
+  interval: intervalSeconds[query.get('interval')] ? query.get('interval') : '5m',
   fullCandles: [],
   candles: [],
   summary: null,
@@ -128,6 +130,7 @@ function clearError() { $('#chart-error').hidden = true; }
 
 function marketSession(summary = state.summary) {
   const value = String(summary?.market_state || summary?.marketState || '').toUpperCase();
+  if (value === 'CLOSED') return { key:'closed',label:'Market closed',live:false };
   if (value === 'REGULAR') return { key: 'regular', label: 'Regular session', live: true };
   if (value.includes('PRE')) return { key: 'pre', label: 'Pre-market', live: false };
   if (value.includes('POST')) return { key: 'post', label: 'After hours', live: false };
@@ -145,6 +148,9 @@ function summaryPrice(summary) {
 }
 function renderSummary(summary, meta = {}) {
   state.summary = summary;
+  workstation.quote(state.symbol,summary,meta);
+  const asOf = new Date(summary.regular_market_time || 0);
+  $('#data-provider').dataset.asOf = asOf.getTime() ? asOf.toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}) : '';
   const last = state.fullCandles.at(-1);
   const current = summaryPrice(summary);
   const previous = Number(summary.regular_market_previous_close ?? summary.previous_close ?? state.fullCandles.at(-2)?.close ?? current);
@@ -230,7 +236,20 @@ async function loadSymbol(symbol, { silent = false } = {}) {
   if (!normalized) { status('Enter a valid NYSE or Nasdaq ticker.'); return; }
   stopReplay(false);
   state.request?.abort();
-  state.request = new AbortController();
+  const request = state.request = new AbortController();
+  clearInterval(refreshTimer);
+  if (!silent) {
+    state.candles=[]; state.fullCandles=[]; state.summary=null;
+    chart.setData([],true);
+    chart.compare=[]; state.compareSymbol=''; chart.compareSymbol='';
+    $('#quote-symbol').textContent=normalized;
+    for (const id of ['quote-name','exchange','quote-price','ohlc-change','ohlc-open','ohlc-high','ohlc-low','ohlc-close','volume-value']) $('#'+id).textContent='—';
+    $('#market-state').textContent='Loading';
+    $('#data-provider').dataset.asOf='';
+    $('#data-provider').className='data-provider';
+    $('#data-provider').textContent='Connecting';
+    workstation.select('chart',normalized,true);
+  }
   state.symbol = normalized;
   $('#symbol-input').value = normalized;
   clearError();
@@ -238,6 +257,7 @@ async function loadSymbol(symbol, { silent = false } = {}) {
   status(`Loading ${normalized} ${state.interval} candles…`);
   try {
     const candles = await fetchMarketChart(normalized, state.interval, state.request.signal);
+    if (request!==state.request) return;
     state.fullCandles = candles;
     state.candles = state.fullCandles;
     chart.setData(state.candles, true);
@@ -274,15 +294,17 @@ async function loadSymbol(symbol, { silent = false } = {}) {
     if (error.name === 'AbortError') return;
     chartError(error.message || `Could not load ${normalized}.`, error.kind);
   } finally {
-    if (!state.request.signal.aborted) setLoading(false);
+    if (state.request===request) setLoading(false);
   }
 }
 function startRefresh() {
+  const request = state.request;
   clearInterval(refreshTimer);
   refreshTimer = setInterval(async () => {
     if (state.replay || document.hidden) return;
     try {
       const [candles, summaryResult] = await Promise.all([fetchMarketChart(state.symbol, state.interval), fetchSummary(state.symbol).catch(() => null)]);
+      if (request !== state.request || state.replay) return;
       state.fullCandles = candles;
       state.candles = candles;
       chart.setData(candles);
@@ -300,7 +322,7 @@ function startRefresh() {
   }, 30000);
 }
 
-const DEFAULT_WATCHLIST = ['SPY', 'QQQ', 'DIA', 'AAPL', 'NVDA', 'MSFT', 'TSLA'];
+const DEFAULT_WATCHLIST = ['AAPL','SPY','QQQ','NVDA','MSFT','TSLA','AMZN','META','GOOGL'];
 if (!Array.isArray(state.watchlistSymbols) || !state.watchlistSymbols.length) state.watchlistSymbols = [...DEFAULT_WATCHLIST];
 
 // LiveFeed: WebSocket client for the backend quote hub. Auto-reconnects with
@@ -500,10 +522,11 @@ function applyQuote(quote) {
 }
 
 function renderWatchlistItem(symbol, summary) {
+  if (!state.watchlistSymbols.includes(symbol)) return;
   state.watchlist.set(symbol, summary);
-  const current = summaryPrice(summary);
-  const previous = Number(summary.regular_market_previous_close ?? summary.previous_close ?? current);
-  const change = previous ? (current - previous) / previous * 100 : 0;
+  const current = quoteValue(summary);
+  const change = movement(summary);
+  const absolute = change===null ? null : current-(summary.regular_market_previous_close ?? summary.previous_close);
   let row = $(`[data-watch-symbol="${symbol}"]`);
   if (!row) {
     row = document.createElement('div');
@@ -511,9 +534,9 @@ function renderWatchlistItem(symbol, summary) {
     row.className = 'watchlist-row';
     row.tabIndex = 0;
     row.setAttribute('role', 'button');
-    row.addEventListener('click', () => loadSymbol(symbol));
+    row.addEventListener('click', () => workstation.select('watchlist',symbol));
     row.addEventListener('keydown', event => {
-      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); loadSymbol(symbol); }
+      if (event.key === 'Enter' || event.key === ' ') { if (event.target!==row) return; event.preventDefault(); workstation.select('watchlist',symbol); }
     });
     $('#watchlist').append(row);
   }
@@ -527,11 +550,14 @@ function renderWatchlistItem(symbol, summary) {
   const values = document.createElement('span');
   values.className = 'watchlist-values';
   const last = document.createElement('strong');
-  last.textContent = price(current);
+  last.textContent = fmt(current);
   const percent = document.createElement('span');
-  percent.textContent = `${change >= 0 ? '+' : ''}${change.toFixed(2)}%`;
-  percent.className = change >= 0 ? 'positive' : 'negative';
-  values.append(last, percent);
+  percent.textContent = delta(change);
+  percent.className = change>0?'positive':change<0?'negative':'';
+  const diff = document.createElement('span');
+  diff.textContent = (absolute>0?'+':'') + fmt(absolute);
+  diff.className = percent.className;
+  values.append(last, diff, percent);
   row.append(identity, values);
   if (symbol !== state.symbol) {
     const remove = document.createElement('button');
@@ -542,15 +568,15 @@ function renderWatchlistItem(symbol, summary) {
     remove.addEventListener('click', event => { event.stopPropagation(); removeWatchlistSymbol(symbol); });
     row.append(remove);
   }
-  row.classList.toggle('selected', symbol === state.symbol);
-  row.setAttribute('aria-label', `${symbol} ${price(current)} ${change >= 0 ? 'up' : 'down'} ${Math.abs(change).toFixed(2)} percent`);
+  row.classList.toggle('selected', symbol === workstation.picks.watchlist);
+  row.setAttribute('aria-label', [symbol,fmt(current),delta(change)].join(' '));
 }
 async function refreshWatchlist() {
   clearTimeout(watchlistTimer);
   watchlistTimer = setTimeout(async () => {
-    const symbols = state.watchlistSymbols.filter(symbol => symbol !== state.symbol);
+    const symbols = state.watchlistSymbols.filter(symbol => symbol !== state.symbol || !state.summary);
     for (const symbol of symbols) {
-      if (state.watchlist.has(symbol)) continue;
+      if (Number.isFinite(quoteValue(state.watchlist.get(symbol)))) continue;
       try {
         const { summary } = await fetchSummary(symbol);
         renderWatchlistItem(symbol, summary);
@@ -721,15 +747,6 @@ $$('[data-chart-type]').forEach(button => button.addEventListener('click', () =>
 }));
 $$('[data-scale-mode]').forEach(button => button.addEventListener('click', () => {
   $$('[data-scale-mode]').forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
-  chart.setScaleMode(button.dataset.scaleMode);
-}));
-// Chart settings panel (inside the indicator menu).
-$$('.settings-type-btn').forEach(button => button.addEventListener('click', () => {
-  $$('.settings-type-btn').forEach(item => item.classList.toggle('active', item === button));
-  chart.setChartType(button.dataset.chartType);
-}));
-$$('.settings-scale-btn').forEach(button => button.addEventListener('click', () => {
-  $$('.settings-scale-btn').forEach(item => item.classList.toggle('active', item === button));
   chart.setScaleMode(button.dataset.scaleMode);
 }));
 $('#chart-settings-toggle').addEventListener('change', event => {
@@ -961,62 +978,6 @@ async function refreshMtf() {
 }
 
 // Market overview strip: real delayed quotes for indices and sector ETFs.
-const OVERVIEW_SYMBOLS = [
-  { symbol: 'SPY', label: 'S&P 500' },
-  { symbol: 'QQQ', label: 'Nasdaq 100' },
-  { symbol: 'DIA', label: 'Dow 30' },
-  { symbol: 'IWM', label: 'Russell 2k' },
-  { symbol: 'VIXY', label: 'VIX proxy' },
-  { symbol: 'XLK', label: 'Tech' },
-  { symbol: 'XLF', label: 'Financials' },
-  { symbol: 'XLE', label: 'Energy' },
-];
-let overviewTimer;
-async function refreshOverview() {
-  const pills = $('#overview-pills');
-  const statusEl = $('#overview-status');
-  if (!pills) return;
-  const pillFor = item => {
-    let pill = pills.querySelector(`[data-overview="${item.symbol}"]`);
-    if (!pill) {
-      pill = document.createElement('button');
-      pill.type = 'button';
-      pill.dataset.overview = item.symbol;
-      pill.className = 'overview-pill';
-      pill.setAttribute('role', 'listitem');
-      pill.addEventListener('click', () => loadSymbol(item.symbol));
-      pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>…</strong><span class="muted">loading</span>`;
-      pills.append(pill);
-    }
-    return pill;
-  };
-  // Quotes load in parallel (the backend deduplicates and caches them), so
-  // one slow symbol cannot hold the whole strip on "loading".
-  const outcomes = await Promise.allSettled(OVERVIEW_SYMBOLS.map(async item => {
-    const pill = pillFor(item);
-    try {
-      const { summary, meta } = await fetchSummary(item.symbol);
-      const current = summaryPrice(summary);
-      const previous = Number(summary.regular_market_previous_close ?? summary.previous_close);
-      const change = Number.isFinite(previous) && previous > 0 ? (current - previous) / previous * 100 : null;
-      const changeHtml = change === null ? '<span class="muted">—</span>' : `<span class="${change >= 0 ? 'positive' : 'negative'}">${change >= 0 ? '+' : ''}${change.toFixed(2)}%</span>`;
-      pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>${price(current)}</strong>${changeHtml}`;
-      pill.title = `${item.symbol} · ${summary.display_name || ''} · ${meta.provider || 'provider'} (${meta.realtime ? 'real-time' : 'delayed'})`;
-    } catch (error) {
-      pill.innerHTML = `<span class="pill-label">${item.label}</span><strong>—</strong><span class="muted">unavailable</span>`;
-      pill.title = `${item.symbol}: ${error.message || 'quote unavailable'}`;
-      throw error;
-    }
-  }));
-  const failures = outcomes.filter(outcome => outcome.status === 'rejected').length;
-  if (statusEl) {
-    statusEl.textContent = failures ? `${OVERVIEW_SYMBOLS.length - failures}/${OVERVIEW_SYMBOLS.length} quotes` : 'delayed quotes';
-    statusEl.title = failures ? (outcomes.find(outcome => outcome.status === 'rejected')?.reason?.message || '') : 'Keyless quotes are delayed; add a Finnhub or Twelve Data key for real-time.';
-  }
-  clearTimeout(overviewTimer);
-  overviewTimer = setTimeout(refreshOverview, 60000);
-}
-
 // Watchlist editing: persisted locally, add/remove symbols.
 function renderWatchlistChrome() {
   const container = $('#watchlist');
@@ -1111,6 +1072,7 @@ function activateButton(selector) {
   $$(group).forEach(item => { item.classList.toggle('active', item === button); item.setAttribute('aria-pressed', String(item === button)); });
 }
 window.addEventListener('keydown', event => {
+  if (event.defaultPrevented || event.ctrlKey || event.metaKey || event.target.closest('dialog')) return;
   if (event.target.tagName === 'INPUT' || event.target.tagName === 'SELECT' || event.target.tagName === 'TEXTAREA') return;
   const key = event.key.toLowerCase();
   if (KEYBOARD_SHORTCUTS[key]) { event.preventDefault(); KEYBOARD_SHORTCUTS[key](); }
@@ -1165,6 +1127,8 @@ contextMenu.addEventListener('click', event => {
 });
 document.addEventListener('click', hideContextMenu);
 
+const workstation = mountDesk(state,chart,loadSymbol);
+for (const symbol of state.watchlistSymbols) renderWatchlistItem(symbol,{display_name:symbol});
 renderAlerts();
 syncDrawings();
 syncIndicators();
@@ -1173,5 +1137,4 @@ onCandlesChanged();
 countdownTimer = setInterval(updateCountdown, 1000);
 loadSymbol(state.symbol);
 refreshWatchlist();
-refreshOverview();
 setInterval(() => checkAlerts(summaryPrice(state.summary)), 15000);

@@ -23,17 +23,49 @@ export function returnsByTime(candles) {
   const returns = new Map();
   for (let index = 1; index < candles.length; index += 1) {
     const previous = candles[index - 1].close;
-    if (previous > 0 && Number.isFinite(candles[index].close)) {
+    if (Number.isFinite(previous) && previous > 0 && Number.isFinite(candles[index].close) && candles[index].close > 0) {
       returns.set(candles[index].time, candles[index].close / previous - 1);
     }
   }
   return returns;
 }
 
+// Both endpoints must match. A missing session must never pair a two-session
+// return in one instrument with a single-session return in another.
+export function alignedDailyReturns(candlesBySymbol, limit = Infinity) {
+  const starts = new Map();
+  const mismatched = new Set();
+  const maps = {};
+  for (const [symbol, candles] of candlesBySymbol) {
+    const unique = new Map();
+    for (const candle of candles ?? []) {
+      if (Number.isFinite(candle?.time)) unique.set(candle.time, candle);
+    }
+    const ordered = [...unique.values()].sort((a, b) => a.time - b.time);
+    maps[symbol] = returnsByTime(ordered);
+    for (let i = 1; i < ordered.length; i++) {
+      const { time } = ordered[i];
+      const previous = ordered[i - 1].time;
+      if (starts.has(time) && starts.get(time) !== previous) mismatched.add(time);
+      starts.set(time, previous);
+    }
+  }
+  for (const series of Object.values(maps)) {
+    for (const time of mismatched) series.delete(time);
+  }
+  const aligned = alignReturns(maps);
+  if (aligned.observations > limit) {
+    aligned.times = aligned.times.slice(-limit);
+    for (const symbol of aligned.symbols) aligned.bySymbol[symbol] = aligned.bySymbol[symbol].slice(-limit);
+    aligned.observations = aligned.times.length;
+  }
+  return { ...aligned, startTime: starts.get(aligned.times[0]) };
+}
+
 /** Intersect per-symbol return maps on shared timestamps. */
 export function alignReturns(returnsBySymbol) {
   const symbols = Object.keys(returnsBySymbol);
-  if (!symbols.length) return { times: [], bySymbol: {} };
+  if (!symbols.length) return { times: [], bySymbol: {}, observations: 0, symbols };
   const [base, ...rest] = symbols;
   let times = [...returnsBySymbol[base].keys()];
   for (const symbol of rest) {
@@ -115,7 +147,7 @@ export function correlationMatrix(bySymbol) {
   for (const a of symbols) {
     correlations[a] = {};
     for (const b of symbols) {
-      correlations[a][b] = a === b ? 1 : pearson(bySymbol[a], bySymbol[b]);
+      correlations[a][b] = pearson(bySymbol[a], bySymbol[b]);
     }
   }
   return { symbols, correlations };
@@ -123,7 +155,7 @@ export function correlationMatrix(bySymbol) {
 
 function pearson(a, b) {
   const n = Math.min(a.length, b.length);
-  if (n < 2) return null;
+  if (n < 2 || a.length !== b.length || a.every(value => value === a[0]) || b.every(value => value === b[0])) return null;
   let sumA = 0;
   let sumB = 0;
   for (let index = 0; index < n; index += 1) { sumA += a[index]; sumB += b[index]; }
@@ -140,7 +172,8 @@ function pearson(a, b) {
     varianceB += db * db;
   }
   if (varianceA <= 0 || varianceB <= 0) return null;
-  return covariance / Math.sqrt(varianceA * varianceB);
+  const coefficient = covariance / Math.sqrt(varianceA * varianceB);
+  return Number.isFinite(coefficient) ? Math.max(-1, Math.min(1, coefficient)) : null;
 }
 
 /** Sample covariance matrix (same normalization as correlation: n-1). */
@@ -230,7 +263,7 @@ export function benchmarkComparison(portfolioSeries, benchmarkSeries, { periods 
   if (n < 2) return { beta: null, alpha: null, correlation: null, trackingError: null, observations: n };
   const portfolio = portfolioSeries.slice(-n);
   const benchmark = benchmarkSeries.slice(-n);
-  const beta = pearson(portfolio, benchmark);
+  const correlation = pearson(portfolio, benchmark);
   let meanP = 0;
   let meanB = 0;
   for (let index = 0; index < n; index += 1) { meanP += portfolio[index]; meanB += benchmark[index]; }
@@ -242,10 +275,11 @@ export function benchmarkComparison(portfolioSeries, benchmarkSeries, { periods 
   for (let index = 0; index < n; index += 1) {
     covariance += (portfolio[index] - meanP) * (benchmark[index] - meanB);
     varianceB += (benchmark[index] - meanB) ** 2;
-    squaredTracking += (portfolio[index] - benchmark[index]) ** 2;
+    squaredTracking += ((portfolio[index] - meanP) - (benchmark[index] - meanB)) ** 2;
   }
   covariance /= n - 1;
   varianceB /= n - 1;
+  const beta = varianceB > 0 && !benchmark.every(value => value === benchmark[0]) ? covariance / varianceB : null;
   const trackingError = Math.sqrt(squaredTracking / (n - 1) * periods);
   const annualReturnP = (1 + meanP) ** periods - 1;
   const annualReturnB = (1 + meanB) ** periods - 1;
@@ -253,7 +287,7 @@ export function benchmarkComparison(portfolioSeries, benchmarkSeries, { periods 
   return {
     beta,
     alpha,
-    correlation: beta,
+    correlation,
     trackingError,
     observations: n,
     benchmarkTotalReturn: benchmark.reduce((product, value) => product * (1 + value), 1) - 1,
@@ -276,7 +310,7 @@ export function buildPortfolioReport(candlesBySymbol, weights, {
 } = {}) {
   const symbols = Object.keys(candlesBySymbol || {});
   if (!symbols.length) throw new Error('Provide daily candles for at least one symbol.');
-  const returns = alignReturns(Object.fromEntries(symbols.map(symbol => [symbol, returnsByTime(candlesBySymbol[symbol])])));
+  const returns = alignedDailyReturns(Object.entries(candlesBySymbol));
   if (returns.observations < 21) {
     throw new Error(`Only ${returns.observations} shared daily observations; need at least 21 for meaningful statistics.`);
   }
@@ -286,14 +320,16 @@ export function buildPortfolioReport(candlesBySymbol, weights, {
   const { covariances } = covarianceMatrix(returns.bySymbol);
   const { correlations } = correlationMatrix(returns.bySymbol);
   const positions = positionMetrics(returns.times, returns.bySymbol, weightsForSymbols, initialCapital, { annualization: periods, riskFreeRate, confidenceLevel });
-  const benchmark = candlesBySymbol[benchmarkSymbol]
-    ? benchmarkComparison(series, [...returnsByTime(candlesBySymbol[benchmarkSymbol]).values()], { periods, riskFreeRate })
+  const benchmarkReturns = returns.bySymbol[benchmarkSymbol];
+  const benchmark = benchmarkReturns
+    ? benchmarkComparison(series, benchmarkReturns, { periods, riskFreeRate })
     : null;
   const tail = portfolioTailRisk(series, confidenceLevel);
   return {
     symbols,
     observations: returns.observations,
-    firstTime: returns.times[0],
+    firstTime: returns.startTime,
+    benchmarkReturns,
     lastTime: returns.times.at(-1),
     weights: weightsForSymbols,
     metrics,
@@ -310,7 +346,7 @@ export function buildPortfolioReport(candlesBySymbol, weights, {
     dataMode: 'historical',
     caveats: [
       'Statistics use close-to-close daily returns over shared timestamps only.',
-      'Weights are fixed; the report does not simulate rebalancing or intraperiod cash flows.',
+      'The model restores target weights each session and excludes costs and cash flows.',
       metrics.totalTrades === 0 ? 'Trade statistics are null: a static portfolio has no trades by construction.' : '',
     ].filter(Boolean),
   };

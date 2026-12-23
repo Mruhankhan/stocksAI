@@ -150,13 +150,16 @@ export function mountBacktest(panel, app) {
     chart.setData(result.candles, true);
     if (result.window.tradeStart > 0) chart.goToTime(result.candles[result.window.tradeStart].time);
     const benchmark = result.benchmark.external || result.benchmark.sameAsset || [];
+    const theme = getComputedStyle(panel);
+    const gold = theme.getPropertyValue('--color-accent').trim();
+    const ice = theme.getPropertyValue('--color-ice').trim() || theme.getPropertyValue('--color-positive').trim();
     equityChart.setData([
-      { label: 'Strategy', color: '#D6A64A', fill: true, points: result.equity.map(point => ({ time: point.time, value: point.equity })) },
-      { label: analytics.benchmark?.label || 'Benchmark', color: '#BFAF8C', dashed: true, points: benchmark.filter(point => point.value !== null) },
+      { label: 'Strategy', color: gold, fill: true, points: result.equity.map(point => ({ time: point.time, value: point.equity })) },
+      { label: analytics.benchmark?.label || 'Benchmark', color: ice, points: benchmark.filter(point => point.value !== null) },
     ], { currency: true });
     ddChart.setData([
-      { label: 'Strategy', color: '#D97770', points: analytics.drawdown.map(point => ({ time: point.time, value: point.value })) },
-      ...(analytics.benchmarkDrawdown.length ? [{ label: analytics.benchmark?.label || 'Benchmark', color: '#BFAF8C', dashed: true, points: analytics.benchmarkDrawdown }] : []),
+      { label: 'Strategy', color: theme.getPropertyValue('--color-negative').trim(), points: analytics.drawdown },
+      ...(analytics.benchmarkDrawdown.length ? [{ label: analytics.benchmark?.label || 'Benchmark', color: ice, dashed: true, points: analytics.benchmarkDrawdown }] : []),
     ]);
     page = 0;
     renderTrades();
