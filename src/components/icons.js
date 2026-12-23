@@ -46,6 +46,14 @@ const paths = {
   check: '<path d="m5 12 4 4L19 6"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-11v1"/>',
   zoom: '<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5M7 10h6m-3-3v6"/>',
+  candle: '<path d="M8 4v12M12 4v12M16 4v12M4 8h4M8 12h4M12 16h4M16 8h4"/>',
+  line: '<path d="M4 20l4-4 4 4 4-8 4 6M4 20h16"/>',
+  area: '<path d="M4 20l4-4 4 4 4-8 4 6M4 20h16"/><path d="M4 20V4M20 20V4"/>',
+  bars: '<path d="M4 20V4h2M8 20V6h2M12 20V10h2M16 20V14h2M20 20V2h2"/>',
+  scale: '<path d="M4 4h16M4 20h16M12 4v16M8 10h8M8 14h8"/>',
+  ray: '<path d="M4 12h16M4 4l12 8M4 20l12-8"/>',
+  channel: '<path d="M4 8l8 4 8-4M4 16l8-4 8 4M4 12h16"/>',
+  fibonacci: '<path d="M4 12h16M8 4v16M12 4v16M16 4v16M4 8h4M8 16h4M12 8h4M16 16h4"/>',
 };
 
 export function icon(name, size = 20) {
