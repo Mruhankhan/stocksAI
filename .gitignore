@@ -7,6 +7,13 @@ build/
 captures/
 __pycache__/
 *.pyc
+.pytest_cache/
+*.tmp.mjs
+build-output.txt
+py-test-output.txt
+test-output.txt
+qa-output/
+test-results/
 .tools/
 .hallmark/
 .pytest_cache/
