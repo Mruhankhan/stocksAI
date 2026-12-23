@@ -55,11 +55,17 @@ async function open(path, viewport = { width: 1600, height: 950 }) {
   record('terminal', 'no illustrative/simulated data label', !/illustrative|simulated/i.test(await page.locator('body').innerText()), '');
   const connection = await page.locator('#shell-connection').getAttribute('data-state').catch(() => null);
   record('terminal', 'shell connection not stuck on connecting', connection && connection !== 'connecting', connection);
-  await page.waitForFunction(() => !/loading/i.test(document.querySelector('#overview-pills')?.innerText || 'loading'), null, { timeout: 45000 }).catch(() => {});
+  await page.waitForFunction(() => {
+    const quotes = [...document.querySelectorAll('#overview-pills .overview-pill strong')];
+    return quotes.length === 5 && quotes.every(q => q.textContent !== '…');
+  }, null, { timeout: 45000 }).catch(() => {});
   const overview = await page.locator('#overview-status').textContent();
-  const pills = await page.locator('#overview-pills .overview-pill').allInnerTexts();
-  const priced = pills.filter(text => /\d/.test(text.split('\n')[1] || '')).length;
-  record('terminal', 'market overview has quotes', priced >= 6, `${priced}/${pills.length} priced · status "${overview}"`);
+  const expected = ['^GSPC','^NDX','^DJI','^RUT','^VIX'];
+  const pills = await page.locator('#overview-pills .overview-pill').evaluateAll(nodes =>
+    nodes.map(n => ({symbol:n.dataset.overview, price:n.querySelector('strong').textContent})));
+  const priced = pills.filter((p,i) => expected[i] === p.symbol && Number(p.price.replaceAll(',', '')) > 0).length;
+  record('terminal', 'all index rows have matching symbols and quotes', pills.length === expected.length && priced === expected.length,
+    priced + '/' + expected.length + ' priced · ' + overview);
   await page.waitForTimeout(1500);
   record('terminal', 'live quote WebSocket connected through the proxy', sockets.some(socket => socket.url().includes('/ws/quotes') && !socket.isClosed()), sockets.map(socket => socket.url()).join(','));
   await page.screenshot({ path: `${OUT}/terminal-aapl-5m.png` });
@@ -68,10 +74,21 @@ async function open(path, viewport = { width: 1600, height: 950 }) {
   await page.goto(`${BASE}/terminal.html?symbol=SPY&interval=1D`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => document.querySelector('#chart-loading')?.hidden === true, null, { timeout: 60000 }).catch(() => {});
   record('terminal', 'SPY 1D loads', !(await page.locator('#chart-error').isVisible()), '');
+  const invalidResponse = page.waitForResponse(r => {
+    const u = new URL(r.url());
+    return u.pathname === '/api/chart' && u.searchParams.get('symbol') === 'ZZZZQ';
+  });
   await page.goto(`${BASE}/terminal.html?symbol=ZZZZQ&interval=1D`, { waitUntil: 'domcontentloaded' });
   await page.locator('#chart-error').waitFor({ state: 'visible', timeout: 60000 }).catch(() => {});
   const invalid = await page.locator('#chart-error-message').textContent().catch(() => '');
-  record('terminal', 'unknown ticker shows an honest not-found error', /not found|no market data exists/i.test(invalid || ''), invalid?.slice(0, 120));
+  // An exchange lookup may report 404 while another provider is down. The manager
+  // correctly reports aggregate unavailability in that case, never a confirmed delisting.
+  const response = await invalidResponse;
+  const matchesError = response.status() === 404 ? /not found|no market data exists/i.test(invalid || '')
+    : response.status() === 502 && /unavailable/i.test(invalid || '');
+  record('terminal', 'unknown ticker reflects provider failure and clears price',
+    matchesError && await page.locator('#chart-error').isVisible() && !/\d/.test(await page.locator('#quote-price').innerText()),
+    response.status() + ' ' + invalid?.slice(0, 120));
   record('terminal', 'no page errors', errors.length === 0, errors.join(' | '));
   await page.close();
 }
