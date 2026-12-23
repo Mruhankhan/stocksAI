@@ -67,6 +67,24 @@
   --color-mask: #171713;
   --color-edge-highlight: rgba(231, 226, 213, 0.22);
 
+  /* Short aliases used by workspace stylesheets ---------------------------- */
+  --ctl: 32px; --r-ctl: 3px;
+  --accent: var(--color-accent);
+  --accent-wash: var(--color-wash-accent);
+  --pos: var(--color-positive);
+  --neg: var(--color-negative);
+  --amber: var(--color-amber);
+  --reference: var(--color-accent-2);
+  --rule: var(--color-rule);
+  --rule-strong: var(--color-rule-2);
+  --ink: var(--color-ink);
+  --ink-2: var(--color-ink-2);
+  --muted: var(--color-muted);
+  --pane: var(--color-paper);
+  --pane-2: var(--color-paper-2);
+  --slate: var(--color-paper-3);
+  --ws: var(--color-paper);
+
   /* Translucent state washes ----------------------------------------------- */
   --color-wash-accent: rgba(214, 166, 74, 0.10);
   --color-wash-accent-soft: rgba(214, 166, 74, 0.06);
