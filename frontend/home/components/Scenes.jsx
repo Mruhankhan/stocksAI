@@ -5,7 +5,7 @@ export function SceneHeading({ number, eyebrow, title, children, align = 'left',
 }
 
 export function Brand() {
-  return <span className="brand-lockup"><span className="brand-star" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 28 28" fill="none"><path d="m14 2 3 8 9 1-7 6 2 9-7-5-7 5 2-9-7-6 9-1Z" stroke="currentColor" strokeWidth="1.25" strokeLinejoin="round" /></svg></span><span>STOCKS<span className="brand-ai">AI</span></span></span>;
+  return <span className="brand-lockup" aria-label="stocksAI AUREON"><span className="brand-mark" aria-hidden="true"><svg width="28" height="28" viewBox="0 0 34 34"><path fill="currentColor" d="M2 30V19l8-3v14zm11 0V11l8-3v22zm11 0V5l8-3v28z" /></svg></span><span className="brand-name">stocks<b>AI</b><small>AUREON</small></span></span>;
 }
 
 export function Arrow() {
