@@ -5,9 +5,9 @@ import { Environment, Lightformer } from '@react-three/drei';
 import { Bloom, EffectComposer } from '@react-three/postprocessing';
 import { seededRandom, smoothRange } from './sceneMath.js';
 
-const blue = '#528aff';
-const violet = '#9c7dff';
-const ice = '#c1e3ff';
+const blue = '#57C8F5';
+const gold = '#F5C451';
+const ice = '#FFE39A';
 
 function PriceTrajectories({ story, motion }) {
   const group = useRef();
@@ -26,7 +26,7 @@ function PriceTrajectories({ story, motion }) {
     group.current.position.y = Math.sin(clock.elapsedTime * 0.16) * (motion ? 0.06 : 0);
   });
   return <group ref={group}>{geometries.map((geometry, index) => <mesh key={index} geometry={geometry}>
-    <meshBasicMaterial color={index % 3 === 0 ? ice : index % 2 ? blue : violet} transparent opacity={index % 3 === 0 ? 0.7 : 0.3} depthWrite={false} />
+    <meshBasicMaterial color={index % 3 === 0 ? ice : index % 2 ? blue : gold} transparent opacity={index % 3 === 0 ? 0.7 : 0.3} depthWrite={false} />
   </mesh>)}</group>;
 }
 
@@ -53,7 +53,7 @@ function CandleArchitecture({ story, motion }) {
       transform.scale.set(0.16, height, 0.16);
       transform.updateMatrix();
       bodies.current.setMatrixAt(index, transform.matrix);
-      bodies.current.setColorAt(index, color.set(candle.close >= candle.open ? blue : violet));
+      bodies.current.setColorAt(index, color.set(candle.close >= candle.open ? blue : gold));
       transform.scale.set(0.018, height + candle.height, 0.018);
       transform.updateMatrix();
       wicks.current.setMatrixAt(index, transform.matrix);
@@ -86,7 +86,7 @@ function QuantitativeSurface({ story, motion, optimization = false }) {
   const uniforms = useMemo(() => ({
     uTime: { value: 0 },
     uProgress: { value: 0 },
-    uColor: { value: new THREE.Color(optimization ? violet : blue) },
+    uColor: { value: new THREE.Color(optimization ? gold : blue) },
   }), [optimization]);
   useFrame(({ clock }) => {
     uniforms.uTime.value = motion ? clock.elapsedTime * 0.16 : 0;
@@ -151,7 +151,7 @@ function Observatory({ story, motion }) {
   return <group ref={rings} position={[2.5, 0, -2.5]} rotation={[0.3, 0.5, 0.26]}>
     {[3.1, 3.9, 4.8].map((radius, index) => <mesh key={radius}>
       <torusGeometry args={[radius, 0.009, 3, 160]} />
-      <meshBasicMaterial color={index === 1 ? violet : blue} transparent opacity={0.15 - index * 0.03} depthWrite={false} />
+      <meshBasicMaterial color={index === 1 ? gold : blue} transparent opacity={0.15 - index * 0.03} depthWrite={false} />
     </mesh>)}
   </group>;
 }

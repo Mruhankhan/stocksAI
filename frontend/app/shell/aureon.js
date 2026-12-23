@@ -1,4 +1,5 @@
 import { icon } from '#components/icons.js';
+import { brandMarkup } from '#components/brand.js';
 import './aureon.css';
 
 export const actions = [
@@ -17,9 +18,7 @@ export function mountNavigation(app, workspace, routes, rail, openCommand, help)
   };
   const header = document.createElement('header');
   header.className = 'au-header';
-  header.innerHTML = `<a class="au-brand" href="/" aria-label="stocksAI research home">
-    <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="metal" x2=".3" y2="1"><stop stop-color="var(--color-accent-bright)"/><stop offset=".45" stop-color="var(--color-accent)"/><stop offset="1" stop-color="var(--color-accent-2)"/></linearGradient></defs><path fill="url(#metal)" d="M2 30V19l8-3v14zm11 0V11l8-3v22zm11 0V5l8-3v28z"/></svg>
-    <span>stocks<b>AI</b><small>AUREON</small></span></a>
+  header.innerHTML = `<a class="au-brand" href="/" aria-label="stocksAI AUREON">${brandMarkup()}</a>
     <nav aria-label="Workspaces">${link('terminal','Terminal')}${link('backtest','Backtesting')}${link('portfolio','Portfolio')}${link('maritime','Maritime')}</nav>
     <button data-desk="workspace" aria-label="Manage workspaces" title="Manage workspaces">${icon('plus')}</button>
     <button class="au-find" data-desk="search" aria-label="Search symbols and commands">${icon('search',17)}<span>Search symbols, commands, or data…</span><kbd>${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button>
