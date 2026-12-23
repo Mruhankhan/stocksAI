@@ -109,7 +109,10 @@ export function evidence(parent,data,label) {
   }
   link(details,'View source ↗',data.sourceUrl);
   if(data.classified) link(details,'Sector classification from iShares ITOT ↗',data.classificationUrl);
-  for(const msg of new Set(issues.map(i=>i.provider+' · '+(statusText[i.status] || 'Data unavailable')))) add(details,'small',msg);
+  for(const status of new Set(issues.map(i=>i.status))){
+    const names=new Set(issues.filter(i=>i.status===status).map(i=>i.provider));
+    add(details,'small',[...names].join(', ')+' · '+(statusText[status] || 'Data unavailable'));
+  }
   return details;
 }
 
