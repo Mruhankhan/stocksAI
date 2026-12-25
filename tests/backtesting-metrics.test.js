@@ -7,7 +7,7 @@ import {
   estimateRiskOfRuin,
   historicalTailRisk,
   periodicReturns,
-} from '../src/backtesting/metrics.js';
+} from '../frontend/backtesting/metrics.js';
 
 const closeTo = (actual, expected, epsilon = 1e-9, message = '') =>
   assert.ok(Math.abs(actual - expected) <= epsilon, `${message} expected ${expected}, got ${actual}`);

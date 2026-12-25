@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aggregateCandles, calculateEma, calculateVwap, seededRandom, technicalSnapshot } from '../../src/lib/chart-math.js';
+import { aggregateCandles, calculateEma, calculateVwap, seededRandom, technicalSnapshot } from '../../frontend/lib/chart-math.js';
 
 const candles = [
   { time: 120, open: 10, high: 13, low: 9, close: 12, volume: 100 },

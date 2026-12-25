@@ -7,7 +7,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { runEmaCrossoverBacktest } from '../src/backtesting/engine.js';
+import { runEmaCrossoverBacktest } from '../frontend/backtesting/engine.js';
 
 const fixture = JSON.parse(readFileSync(new URL('./fixtures/ema_parity.json', import.meta.url)));
 const { candles, params, expected } = fixture;

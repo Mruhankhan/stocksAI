@@ -12,7 +12,7 @@ The terminal showed `Market data could not be loaded. / Market data unavailable 
 
 1. `vite.config.js` proxies `/api/*` → `http://127.0.0.1:4185`.
 2. The FastAPI backend (`python -m backend.server`) was **not running on 4185** (default `PORT` was 4173, colliding with the Vite dev server).
-3. When the proxy target refuses the connection, **Vite itself returns `502 Bad Gateway`** — that is the literal "Market data unavailable (502)" string produced by `src/services/market-data.js` when `response.ok` is false.
+3. When the proxy target refuses the connection, **Vite itself returns `502 Bad Gateway`** — that is the literal "Market data unavailable (502)" string produced by `frontend/services/market-data.js` when `response.ok` is false.
 4. Additionally, with no API keys configured, the only provider was Yahoo Finance, which rate-limits hard (HTTP 429) under polling; earlier code translated any upstream failure into a bare 502 with no retry, no failover, and (in an earlier patch) fabricated "illustrative" prices — which masked the failure instead of fixing it.
 
 **Fixes applied:**
@@ -69,7 +69,7 @@ Only providers with configured keys enter the chain (Yahoo and Nasdaq are keyles
   - Upstream priority: Finnhub WS trades → Twelve Data WS quotes → **engine polling every 5s** (no-key mode; still real data, marked delayed).
   - Heartbeat: server pings clients every 15s; upstream silence > 60s triggers reconnect with exponential backoff (1s → 30s max).
   - Normalized message: `{type:"quote", symbol, price, volume, time, provider, realtime, delayed}` plus `{type:"status"}` and `{type:"ping"}`.
-- **Frontend** (`src/features/terminal/main.js: LiveFeed`):
+- **Frontend** (`frontend/features/terminal/main.js: LiveFeed`):
   - Subscribes to the active symbol + full watchlist; dynamic re-subscribe on symbol change.
   - Auto-reconnect with exponential backoff; watchdog forces reconnect if the server goes silent 45s.
   - Quotes update the **last candle in place** (extend high/low, roll into a new bucket on interval boundary), the quote header, watchlist rows, and trigger **price alerts** — the chart updates without a page refresh.
@@ -82,7 +82,7 @@ Only providers with configured keys enter the chain (Yahoo and Nasdaq are keyles
 | Feature | Source of truth | Notes |
 |---|---|---|
 | Charts (all intervals) | `ProviderManager.chart` → `/api/chart` | Yahoo-shape envelope preserved; 10m aggregated server-side |
-| Indicators (EMA9/21, VWAP) | `src/lib/chart-math.js` on the same candles | Recomputed on every live tick render |
+| Indicators (EMA9/21, VWAP) | `frontend/lib/chart-math.js` on the same candles | Recomputed on every live tick render |
 | Quote header / OHLCV | `/api/summary` (finnhub→twelvedata→chart-derived) | `delayed`/`realtime` flagged |
 | Watchlist | Same WS quotes + `/api/summary` bootstrap | Rows update live |
 | **Price alerts** | Checked on every WS quote + 15s poll | Trigger while the terminal is open |

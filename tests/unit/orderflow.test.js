@@ -8,7 +8,7 @@ import {
   footprintGrid,
   liquidityNodes,
   volumeImbalance,
-} from '../../src/lib/analysis/orderflow.js';
+} from '../../frontend/lib/analysis/orderflow.js';
 
 // Hand-computable fixture: close sits at 75% of the range -> 75% buy volume.
 const candleA = { time: 60, open: 10, high: 14, low: 10, close: 13, volume: 400 };

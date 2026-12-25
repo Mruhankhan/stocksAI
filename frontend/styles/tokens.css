@@ -1,0 +1,152 @@
+:root {
+  color-scheme: dark;
+
+  /* AUREON, shared workspace palette */
+  --au-surface: linear-gradient(140deg, #0B1421, #060D17 72%);
+  --field-edge: #607490;
+  --color-ice: #57C8F5;
+  --color-copper: #F47758;
+  --color-hover: #1B2B40;
+  --color-subtle: #1D2A3D;
+  --color-disabled: #53647B;
+  --color-vwap: #E4EAF2;
+  --gold-fill: linear-gradient(180deg, #FFE39A, #F5C451 20%, #CD9224 80%, #F5C451);
+  --gold-glow: 0 0 16px rgba(245,196,81,.12), 0 0 5px rgba(245,196,81,.30);
+  --blue-glow: 0 0 20px rgba(87,200,245,.08);
+  --active-tab: radial-gradient(ellipse at bottom, rgba(245,196,81,.32), transparent 78%), linear-gradient(180deg, rgba(181,138,50,.04), rgba(181,138,50,.12));
+  --aureon-top: 52px;
+
+  /* Space ------------------------------------------------------------------ */
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+
+  /* Type scale ------------------------------------------------------------- */
+  --text-3xs: 0.6875rem; --text-2xs: 0.6875rem; --text-xs: 0.75rem; --text-sm: 0.8125rem; --text-base: 0.9375rem; --text-md: 0.9375rem; --text-lg: 1.125rem; --text-xl: 1.5rem; --text-2xl: 1.875rem; --text-3xl: 2.25rem;
+  --text-display-s: clamp(2.25rem, 4vw + 0.5rem, 3.75rem); --text-display: clamp(2.75rem, 5vw + 1rem, 5.25rem);
+  --text-section: clamp(2rem, 2.5vw + 1rem, 3.5rem); --text-title: clamp(1.25rem, 0.75vw + 0.875rem, 1.625rem); --text-lead: clamp(1.125rem, 0.35vw + 1rem, 1.375rem);
+
+  /* Motion ----------------------------------------------------------------- */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 100ms; --dur-short: 160ms; --dur-long: 320ms;
+
+  /* Semantic colour -------------------------------------------------------- */
+  --color-error: #E85D75; --color-success: #42DDB5;
+  --container: 1440px; --gutter: 64px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+
+  /* Stacking --------------------------------------------------------------- */
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --z-shell-rail: 300; --z-shell-status: 310; --z-command: 700; --z-shell-scrim: 290;
+
+  /* Institutional surfaces ------------------------------------------------ */
+  --color-paper: #0B1220;
+  --color-paper-2: #101B2B;
+  --color-paper-3: #152235;
+  --color-chart: #080F1B;
+  --color-rail: #060A12;
+  --color-ink: #F1F5FA;
+  --color-ink-2: #B5C3D6;
+  --color-muted: #8294AD;
+  --color-rule: #25344A;
+  --color-rule-2: #A9873D;
+
+  /* Accents: amber/gold brand, emerald positive, crimson negative ------ */
+  --color-accent: #F5C451;
+  --color-accent-2: #B58A32;
+  --color-accent-bright: #FFE39A;
+  --color-accent-hover: #FFE39A;
+  --color-accent-ink: #060A12;
+  --color-focus: #FFE39A;
+  --color-positive: #42DDB5;
+  --color-positive-ink: #00DFA2;
+  --color-negative: #E85D75;
+  --color-negative-ink: #FF525D;
+  --color-warning-ink: #F5C451;
+  --color-amber: #F5C451;
+  --color-violet: #A18BFA;
+
+  /* Layered surfaces ------------------------------------------------------- */
+  --color-glass: rgba(16, 27, 43, 0.96);
+  --color-glass-highlight: rgba(241, 245, 250, 0.06);
+  --color-glow: rgba(245, 196, 81, 0.10);
+  --color-shadow: rgba(0, 0, 0, 0.55);
+  --color-shadow-soft: rgba(0, 0, 0, 0.32);
+  --color-shadow-mid: rgba(0, 0, 0, 0.42);
+  --color-shadow-strong: rgba(0, 0, 0, 0.62);
+  --color-overlay: rgba(6, 10, 18, 0.95);
+  --color-scrim: rgba(6, 10, 18, 0.72);
+  --color-backdrop: rgba(6, 10, 18, 0.74);
+  --color-mask: #0B1220;
+  --color-edge-highlight: rgba(241, 245, 250, 0.22);
+
+  /* Short aliases used by workspace stylesheets ---------------------------- */
+  --ctl: 32px; --r-ctl: 3px;
+  --accent: var(--color-accent);
+  --accent-wash: var(--color-wash-accent);
+  --pos: var(--color-positive);
+  --neg: var(--color-negative);
+  --amber: var(--color-amber);
+  --reference: var(--color-accent-2);
+  --rule: var(--color-rule);
+  --rule-strong: var(--color-rule-2);
+  --ink: var(--color-ink);
+  --ink-2: var(--color-ink-2);
+  --muted: var(--color-muted);
+  --pane: var(--color-paper);
+  --pane-2: var(--color-paper-2);
+  --slate: var(--color-paper-3);
+  --ws: var(--color-paper);
+
+  /* Translucent state washes ----------------------------------------------- */
+  --color-wash-accent: rgba(245, 196, 81, 0.10);
+  --color-wash-accent-soft: rgba(245, 196, 81, 0.06);
+  --color-wash-warning: rgba(245, 196, 81, 0.08);
+  --color-wash-positive: rgba(66, 221, 181, 0.16);
+  --color-wash-positive-soft: rgba(66, 221, 181, 0.06);
+  --color-wash-negative: rgba(232, 93, 117, 0.16);
+  --color-wash-negative-soft: rgba(232, 93, 117, 0.07);
+  --color-wash-negative-border: rgba(232, 93, 117, 0.55);
+
+  /* Type families ---------------------------------------------------------- */
+  --font-display: "Space Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-body: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --font-outlier: var(--font-body);
+
+  /* Form ------------------------------------------------------------------- */
+  --radius-card: 6px; --radius-pill: 2px; --radius-control: 4px; --rule-hair: 1px;
+  --shadow-card: 0 16px 40px -24px var(--color-shadow);
+  --shadow-glass: 0 18px 48px var(--color-shadow);
+  --tracking-display: -0.015em; --tracking-label: 0; --display-weight: 500; --display-stretch: 100%;
+
+  /* Terminal geometry ------------------------------------------------------ */
+  --terminal-bar: 50px; --control-height: 32px; --hit-target: 40px; --panel-width: 296px; --toolbar-width: 52px;
+  --shell-rail-width: 68px; --shell-rail-expanded: 224px; --shell-status-height: 28px;
+  --shell-rail-bg: var(--color-rail); --shell-status-bg: var(--color-rail);
+
+  /* Shared workspace aliases ----------------------------------------------- */
+  --ws-black: #080F1B;
+  --ws-carbon: #0B1220;
+  --ws-graphite: #101B2B;
+  --ws-raised: #152235;
+  --ws-line: #25344A;
+  --ws-line-strong: #A9873D;
+  --ws-ivory: #F1F5FA;
+  --ws-silver: #B5C3D6;
+  --ws-muted: #8294AD;
+  --ws-accent: #F5C451;
+  --ws-accent-bright: #FFE39A;
+  --ws-accent-wash: rgba(245, 196, 81, 0.10);
+  --ws-glass: rgba(8, 15, 27, 0.96);
+  --ws-rim: rgba(241, 245, 250, 0.14);
+  --ws-inset: inset 0 1px 0 rgba(241, 245, 250, 0.07);
+  --ws-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
+  --ws-radius: 6px;
+  --ws-space: 12px;
+
+  /* Chart / scene ---------------------------------------------------------- */
+  --scene-line: 0xF5C451; --scene-cyan: 0x42DDB5; --scene-green: 0x42DDB5; --scene-red: 0xE85D75; --scene-blue: 0x8C7A52;
+  --grid-line: #1C293C;
+  --chart-crosshair: #8294AD;
+  --chart-axis: #B5C3D6;
+  --chart-ema-fast: #57C8F5;
+  --chart-ema-slow: #A18BFA;
+}

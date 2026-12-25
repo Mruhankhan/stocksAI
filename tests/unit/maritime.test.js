@@ -7,8 +7,8 @@ import {
   positionFreshness,
   trackDistanceNm,
   vesselCategory,
-} from '../../src/features/maritime/geo.js';
-import { PORTS, MARKET_INTEL, AIS_PROVIDER_INFO } from '../../src/features/maritime/reference.js';
+} from '../../frontend/maritime/geo.js';
+import { PORTS, MARKET_INTEL, AIS_PROVIDER_INFO } from '../../frontend/maritime/reference.js';
 
 test('equirectangular projection maps bounds corners exactly', () => {
   const projection = createProjection({ west: -180, east: 180, south: -70, north: 80 }, 1000, 500);
