@@ -2,8 +2,9 @@
 
 A cinematic market-intelligence homepage, a professional charting terminal and a quantitative backtesting terminal for US stocks. The homepage introduces the product with a Three.js market scene; the terminal adds real provider data, six timeframes, indicators, drawings, replay, watchlists, local alerts and optional AI analysis; the backtesting terminal runs rule-based strategies on real adjusted history.
 
-**New to the codebase? Start with [`START_HERE.md`](START_HERE.md)** — it maps
-every folder and answers "I want to change X, where do I go?".
+**New to the codebase? Start with [`MASTER_KEY.md`](MASTER_KEY.md)** — the
+single master file explaining the whole project — or
+[`START_HERE.md`](START_HERE.md), the quick orientation map.
 
 Deeper documentation:
 

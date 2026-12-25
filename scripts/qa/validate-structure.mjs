@@ -4,7 +4,7 @@ import { join } from 'node:path';
 const root = process.cwd();
 const forbidden = ['src', 'providers', 'research', 'styles', 'LEFT'];
 const required = ['frontend', 'backend', 'api', 'tests', 'docs', 'scripts', 'package.json', 'vite.config.js'];
-const rootFiles = new Set(['.env.example', '.gitignore', 'AGENTS.md', 'LICENSE', 'README.md', 'START_HERE.md', 'package.json', 'package-lock.json', 'requirements.txt', 'vercel.json', 'vite.config.js', 'index.html', 'terminal.html', 'backtest.html', 'portfolio.html', 'maritime.html', 'skills-lock.json']);
+const rootFiles = new Set(['.env.example', '.gitignore', 'AGENTS.md', 'LICENSE', 'MASTER_KEY.md', 'README.md', 'START_HERE.md', 'package.json', 'package-lock.json', 'requirements.txt', 'vercel.json', 'vite.config.js', 'index.html', 'terminal.html', 'backtest.html', 'portfolio.html', 'maritime.html', 'skills-lock.json']);
 
 const errors = [];
 const hasFiles = (directory) => readdirSync(directory, { withFileTypes: true }).some((entry) => entry.isFile() || (entry.isDirectory() && hasFiles(join(directory, entry.name))));

@@ -223,11 +223,13 @@ docs/
 ├── deployment/     DEPLOYMENT.md (Vercel + local production)
 ├── progress/       PROGRESS.md — chronological development log
 ├── reports/        Completed one-off reports (e.g. RESTYLE_FINAL_REPORT)
-├── tutorial-screenshots/  QA captures written by scripts/qa/tutorial-qa.mjs
 └── Archive/        Superseded handoffs, audits and historical research
                     (charting-research/, AUREON workstation guide, recovery
                     audit). Historical paths inside are kept as-written.
 ```
+
+`docs/tutorial-screenshots/` may appear at runtime when `scripts/qa/tutorial-qa.mjs`
+runs; it is git-ignored and must never be committed.
 
 **Rules:** one canonical document per topic — duplicates were consolidated
 (e.g. three copies of FREELLMAPI_INTEGRATION.md became one under

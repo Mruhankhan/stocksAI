@@ -9,7 +9,7 @@ One canonical copy of every tool. Application code never imports from here.
 | `qa/aureon-qa.mjs` | AUREON browser QA (`npm run qa:aureon`; `STOCKSAI_QA_URL`, default :4296) |
 | `qa/browser-check.mjs` | Older Puppeteer screenshot check driving an installed Chrome (`CHROME_PATH`, `QA_BASE`) |
 | `qa/mobile-qa.mjs` / `qa/panel-layout.mjs` | Viewport and panel-layout QA captures (puppeteer-core) |
-| `qa/tutorial-qa.mjs` | Drives every guided tour in a real browser; screenshots into `docs/tutorial-screenshots/` |
+| `qa/tutorial-qa.mjs` | Drives every guided tour in a real browser; screenshots into `docs/tutorial-screenshots/` (generated at runtime, git-ignored) |
 | `qa/education-inventory.mjs` | Regenerates `docs/education/target-inventory.md` from the lesson JSON in `docs/education/` + `frontend/tutorial/*-details.js` |
 | `qa/education-research-qa.mjs` | Browser verification of the research tours against a running app |
 | `utilities/multi_llm_stock_predictor.py` | Chart-screenshot → OpenAI + Gemini concurrent analysis → strict 8-point consensus (analysis only, never places orders). Extra deps: `utilities/requirements-predictor.txt` |
