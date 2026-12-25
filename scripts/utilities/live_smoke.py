@@ -3,7 +3,7 @@
 Not part of the unit suite (it needs network access). Run it to confirm that
 basic market data works with no API keys:
 
-    python scripts/live_smoke.py
+    python scripts/utilities/live_smoke.py
 
 Checks: daily candles for SPY/QQQ/GLD, intraday candles, the Nasdaq daily
 fallback with exact timestamp alignment against Yahoo, keyless quotes,

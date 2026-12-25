@@ -1,8 +1,8 @@
 # Tutorial target inventory
 
-Generated with `node scripts/education-inventory.mjs`. Each row maps a taught control or pane to its live selector. The lesson text is in the corresponding JSON and the supplemental lesson modules in `src/tutorial/`. Data-dependent controls use an explicit unavailable message when their prerequisites are missing.
+Generated with `node scripts/qa/education-inventory.mjs`. Each row maps a taught control or pane to its live selector. The lesson text is in the corresponding JSON and the supplemental lesson modules in `frontend/tutorial/`. Data-dependent controls use an explicit unavailable message when their prerequisites are missing.
 
-Navigation, beginner and advanced paths are defined in `src/tutorial/tours.js`. They reuse workspace lessons and explain the rail, command palette and shortcuts.
+Navigation, beginner and advanced paths are defined in `frontend/tutorial/tours.js`. They reuse workspace lessons and explain the rail, command palette and shortcuts.
 
 ## Shared shell and learning controls
 
