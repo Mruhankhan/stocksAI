@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { calculateEma } from '../src/charts/math.js';
-import { runEmaCrossoverBacktest } from '../src/backtesting/engine.js';
-import { createBacktestCandles } from '../src/backtesting/illustrativeBacktest.js';
+import { calculateEma } from '../frontend/charts/math.js';
+import { runEmaCrossoverBacktest } from '../frontend/backtesting/engine.js';
+import { createBacktestCandles } from '../frontend/backtesting/illustrativeBacktest.js';
 
 const closeTo = (actual, expected, epsilon = 1e-6, message = '') =>
   assert.ok(Math.abs(actual - expected) <= epsilon, `${message} expected ${expected}, got ${actual}`);

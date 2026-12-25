@@ -11,7 +11,7 @@ import {
   portfolioReturns,
   returnsByTime,
   riskContributions,
-} from '../../src/lib/portfolio.js';
+} from '../../frontend/lib/portfolio.js';
 
 const DAY = 86400;
 // 40 trading days of deterministic prices, with one sharp down day so the

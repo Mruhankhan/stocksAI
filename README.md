@@ -4,6 +4,14 @@ A cinematic market-intelligence homepage, a professional charting terminal and a
 
 The folder layout, module boundaries and import aliases are described in `docs/architecture/PROJECT_STRUCTURE.md`.
 
+
+Open **Terminal → Instrument** for Overview, News, Fundamentals and Events.
+The header's news icon opens a separate reader for the selected symbol, markets,
+watchlist and economic calendar. The default local experience needs no API keys.
+See [instrument coverage and source permissions](docs/architecture/INSTRUMENT_INTELLIGENCE.md)
+for supported datasets, optional configuration and live checks.
+
+
 ## Run locally
 
 Requirements: Node.js 20.18+ (Vite 8 requires 20.19+ or 22.12+) and Python 3.12+.

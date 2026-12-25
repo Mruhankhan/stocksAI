@@ -241,6 +241,8 @@ class ProviderManager:
         deadline = time.monotonic() + CHART_DEADLINE
         if not self.offline:
             for name, provider in self._candle_chain(interval):
+                if name != "yahoo" and (symbol.startswith("^") or "=" in symbol or symbol == "DX-Y.NYB"):
+                    continue
                 if self._breaker_open(name):
                     failures.append({"provider": name, "message": "circuit breaker open (recent failures)", "kind": "breaker"})
                     continue
@@ -321,6 +323,8 @@ class ProviderManager:
         failures = []
         if not self.offline:
             for name, provider, realtime in self._quote_chain():
+                if name != "yahoo" and (symbol.startswith("^") or "=" in symbol or symbol == "DX-Y.NYB"):
+                    continue
                 quote_method = getattr(provider, "quote", None)
                 if quote_method is None or self._breaker_open(name):
                     continue

@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { atr, bollinger, ema, macd, rsi, sma, vwap } from '../../src/lib/quant/indicators.js';
-import { compileGroup, defaultStrategy, validateStrategy, warmupBars } from '../../src/lib/quant/strategy.js';
-import { cleanCandles, runStrategyBacktest } from '../../src/lib/quant/backtest.js';
-import { analyzeBacktest, monthlyReturns, drawdownPeriods } from '../../src/lib/quant/analytics.js';
-import { canonical, fingerprint } from '../../src/lib/quant/hash.js';
+import { atr, bollinger, ema, macd, rsi, sma, vwap } from '../../frontend/lib/quant/indicators.js';
+import { compileGroup, defaultStrategy, validateStrategy, warmupBars } from '../../frontend/lib/quant/strategy.js';
+import { cleanCandles, runStrategyBacktest } from '../../frontend/lib/quant/backtest.js';
+import { analyzeBacktest, monthlyReturns, drawdownPeriods } from '../../frontend/lib/quant/analytics.js';
+import { canonical, fingerprint } from '../../frontend/lib/quant/hash.js';
 
 const DAY = 86400;
 const T0 = Date.UTC(2024, 0, 2, 14, 30) / 1000; // 09:30 New York
@@ -256,7 +256,7 @@ test('compiled rule groups honour AND / OR logic', () => {
 });
 
 test('optimizer ranks on the training window only and flags overfitting signals', async () => {
-  const { optimize, walkForward, buildTrials, expectedMaxSharpe, rangeValues } = await import('../../src/lib/quant/optimize.js');
+  const { optimize, walkForward, buildTrials, expectedMaxSharpe, rangeValues } = await import('../../frontend/lib/quant/optimize.js');
   const candles = [];
   for (let index = 0; index < 700; index += 1) {
     const base = 100 + 15 * Math.sin(index / 17) + index * 0.02;

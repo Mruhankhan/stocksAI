@@ -1,0 +1,272 @@
+import {dataset,exposures,fundSectors} from '#services/instrument-data.js';
+import {mountStatements} from './financial-statements.js';
+import {lastPrice} from './instrument-overview.js';
+import {distributionStats} from './instrument-metrics.js';
+import {add,select,section,notice,evidence,finite,facts,pct,table,link,num,localTime,trend} from './instrument-ui.js';
+
+function present(el,data,render) {
+  if(data.status==='ok') render(data.rows[0],data.rows);
+  else notice(el,data.status);
+  evidence(el,data);
+}
+
+function allocation(el,data) {
+  const slices=exposures(data);
+  if(!slices.length) return notice(el,'unavailable');
+  const key=add(el,'div',null,'inst-allocation');
+  const ring=add(key,'div',null,'inst-donut');
+  const legend=add(key,'div');
+  const palette=['#F5C451','#57C8F5','#11C79B','#F47758','#879BCD','#E85D75','#9ECE86','#E89852','#579FBE','#AFBFD3','#C79D4B','#56775B'];
+  let edge=0;
+  const stops=slices.map(([name,weight],i)=>{
+    const color=palette[i%palette.length];
+    const row=add(legend,'div');
+    row.style.setProperty('--slice',color);
+    add(row,'span',name);
+    add(row,'strong',pct(weight));
+    const start=edge; edge+=weight;
+    return color+' '+start+'% '+edge+'%';
+  });
+  ring.style.background='conic-gradient('+stops.join(',')+',var(--color-rule) '+edge+'% 100%)';
+  if(data.classified || data.rows[0]?.classified) add(el,'small','Matched '+pct(data.coverage??data.rows[0].coverage)+
+    ' of the fund by ticker to same-day iShares ITOT sector labels. Unmatched weight stays unclassified.');
+}
+
+function holdings(el,rows) {
+  const ranked=rows.filter(row=>finite(parseFloat(row.weightPercentage??row.weight)));
+  if(!ranked.length) return notice(el,'unavailable','No reported holding weights.');
+  const weight=r=>parseFloat(r.weightPercentage??r.weight);
+  const sum=count=>ranked.length>=count?pct(ranked.slice(0,count).reduce((v,r)=>v+weight(r),0)):null;
+  facts(el,[['Top 5',sum(5)],['Top 10',sum(10)]]);
+  table(el,['Ticker','Holding','Weight'],ranked.map(row=>[row.asset||row.symbol,row.name,pct(weight(row))]));
+}
+
+async function fund(host,ctx) {
+  const {symbol}=ctx;
+  const info=section(host,'Fund overview');
+  const sectors=section(host,'Sector allocation');
+  const top=section(host,'Top holdings');
+  const dist=section(host,'Distributions');
+  for(const el of [info,sectors,top,dist]) notice(el,'loading');
+  function complete(slot,data,render) {
+    slot.querySelector('.inst-state')?.remove();
+    present(slot,data,render);
+  }
+  dataset(symbol,'fund').then(data=>complete(info,data,item=>{
+    if(item.name) add(info,'strong',item.name);
+    if(item.description) add(info,'p',item.description);
+    facts(info,[['Issuer',item.etfCompany||item.fundFamily],['Tracks',item.trackingIndex||item.benchmark],
+      ['AUM',item.assetsUnderManagement??item.aum],['NAV',item.nav],
+      [item.expenseBasis?'Gross expense ratio':'Expense ratio',finite(parseFloat(item.expenseRatio))
+        ?parseFloat(item.expenseRatio).toLocaleString('en-US',{maximumFractionDigits:4})+'%':null],
+      ['Currency',item.navCurrency||item.currency||ctx.quote?.currency],
+      ['Distribution frequency',item.distributionFrequency]]);
+    link(info,'Issuer disclosure ↗',item.url||item.website);
+    add(info,'small','Dashes indicate fields the issuer or data provider did not supply.');
+  }));
+  fundSectors(symbol).then(data=>complete(sectors,data,()=>allocation(sectors,data)));
+  dataset(symbol,'holdings').then(data=>complete(top,data,(_,rows)=>holdings(top,rows)));
+  distributions(dist,ctx);
+}
+
+async function distributions(slot,ctx){
+  const [history,dates]=await Promise.all([dataset(ctx.symbol,'archive'),dataset(ctx.symbol,'dividends')]);
+  slot.querySelector('.inst-state')?.remove();
+  const data=history.rows?.[0];
+  const info=distributionStats(data?.actions||[],lastPrice(ctx.quote),data?.prices?.at(-1)?.time,data?.currency);
+  const latest=dates.rows?.find(r=>r.paymentDate);
+  facts(slot,[['12M per share',info.annual],['3M per share',info.quarter],['Trailing yield',pct(info.yieldPct)],
+    ['12M growth',pct(info.growth,true)],['Last ex-date',info.exDate],['Payment date',latest?.paymentDate]]);
+  if(data) add(slot,'small','Trailing amounts use Yahoo Finance ex-dates through '+data.asOf+' · '+(data.currency||'Currency unavailable'));
+  present(slot,dates,(_,rows)=>table(slot,['Ex-date','Amount','Paid'],rows.slice(0,24).map(r=>[r.exDate||r.date,r.amount??r.dividend,r.paymentDate])));
+}
+
+async function indexMeasures(slot,symbol,overview) {
+  const pending=notice(slot,'loading');
+  const data=await dataset(symbol,'index-stats');
+  pending.remove();
+  const values=data.rows.filter(r=>r.symbol===symbol && !r.proxy && r.section==='valuation');
+  const breadth=data.rows.find(r=>r.symbol===symbol && !r.proxy && r.section==='breadth');
+  const latest=values[0] || {};
+  const percent=v=>finite(v)?pct(v*100):null;
+  const income=data.rows.find(r=>r.symbol===symbol && !r.proxy && r.section==='indexYield');
+  if(income){
+    facts(overview,[['Index dividend yield',percent(income.dividendYield)]]);
+    evidence(overview,{...income,sourceUrl:income.url},income.provider+' · Index dividend yield');
+  }
+  const fields=add(slot,'details');
+  fields.open=!!values.length;
+  add(fields,'summary','Valuation & earnings · '+(latest.asOf||'unavailable'));
+  if(!values.length) notice(fields,data.valuationStatus||data.status,'No verified index-level valuation series for '+symbol+'.');
+  facts(fields,[['Trailing P/E',latest.pe],['Forward P/E (est.)',latest.forwardPe],
+    ['Earnings yield',percent(latest.earningsYield)],...(!income?[['Dividend yield',percent(latest.dividendYield)]]:[]),
+    ['Aggregate earnings · USD',latest.earnings],['Earnings growth YoY',percent(latest.earningsGrowth)],
+    ['Revenue growth YoY',percent(latest.revenueGrowth)],['Market cap · USD',latest.marketCap]]);
+  if(values.length>1){
+    add(fields,'h4','Historical valuation');
+    trend(fields,values.map(r=>r.pe).reverse(),'Trailing index P/E');
+    table(fields,['Period','P/E','Fwd. P/E (est.)'],values.map(r=>[r.asOf,r.pe,r.forwardPe]));
+  }
+  const market=add(slot,'details');
+  market.open=!!breadth;
+  add(market,'summary','Market breadth · '+(breadth?.asOf||'unavailable'));
+  if(!breadth) notice(market,data.breadthStatus||data.status,'Breadth requires a complete index membership list and same-session quotes for every member.');
+  facts(market,[['Advances',breadth?.advances],['Declines',breadth?.declines],['Unchanged',breadth?.flat],
+    ['52W highs',breadth?.newHighs],['52W lows',breadth?.newLows]]);
+  evidence(slot,data);
+}
+
+async function indexView(host,ctx) {
+  const {symbol,quote}=ctx;
+  const overview=section(host,'Index fundamentals');
+  add(overview,'strong',symbol+' · '+(quote?.display_name||'Index'));
+  facts(overview,[['Index level',lastPrice(quote)],['52W high',quote?.fifty_two_week_high],['52W low',quote?.fifty_two_week_low]]);
+  if(ctx.meta) evidence(overview,{...ctx.meta,asOf:quote?.regular_market_time});
+  const exposure=section(host,'Composition');
+  indexMeasures(section(host,'Index-level coverage'),symbol,overview);
+  notice(exposure,'loading');
+  const data=await dataset(symbol,'index');
+  exposure.querySelector('.inst-state')?.remove();
+  if(data.proxySymbol) {
+    add(exposure,'strong',data.proxySymbol+' · ETF proxy','inst-proxy');
+    add(exposure,'p','Holdings, concentration and sector weights below belong to '+data.proxySymbol+'. The chart stays on '+symbol+'.');
+  }
+  if(data.status==='ok'){
+    const slices=data.rows.filter(r=>r.section==='sectors');
+    const stocks=data.rows.filter(r=>r.section==='holdings');
+    if(slices.length) allocation(exposure,{rows:slices});
+    else notice(exposure,'unavailable','Sector weights unavailable.');
+    add(exposure,'h4','Largest holdings · '+data.proxySymbol);
+    holdings(exposure,stocks);
+    link(exposure,'Fund holdings source ↗',stocks[0]?.url);
+  } else notice(exposure,data.status,'No verified constituent weights from the available feeds.');
+  evidence(exposure,data);
+}
+
+async function context(host,ctx){
+  const {asset,symbol,quote}=ctx;
+  const slot=section(host,({forex:'Central bank rates',crypto:'Network supply',future:'Futures market',commodity:'Commodity market'})[asset]||'Instrument details');
+  if(asset==='future'||asset==='commodity') {
+    facts(slot,[['Contract',quote?.display_name||symbol],['Exchange',quote?.full_exchange_name],
+      ['Expiration',quote?.expiration?localTime(quote.expiration):null],['Settlement',quote?.settlement],
+      ['Trading volume',quote?.regular_market_volume]]);
+    add(slot,'small','The rolling symbol may change contract. Settlement and expiration require explicit exchange fields.');
+  }
+  if(asset==='forex'){
+    const ticker=symbol.split('=')[0];
+    const pair=ticker.length===3?'USD'+ticker:ticker;
+    facts(slot,[['Base currency',pair.slice(0,3)],['Quote currency',pair.slice(3)],['Exchange rate',num(lastPrice(quote),5)]]);
+  }
+  notice(slot,'loading');
+  const data=await dataset(symbol,'context',{asset});
+  slot.querySelector('.inst-state')?.remove();
+  present(slot,data,(item,rows)=>{
+    if(asset==='crypto'){
+      facts(slot,[['Market cap · USD',item.marketCap],['Market cap rank',item.rank],['24h volume · USD',item.volume],
+        ['Circulating supply',item.circulating],['Total supply',item.supply],['Maximum supply',item.maxSupply]]);
+      link(slot,'Data provided by CoinGecko ↗',item.url);
+    } else if(asset==='forex'){
+      for(const row of rows){
+        add(slot,'h4',row.currency+' · '+pct(row.rate));
+        add(slot,'small',row.name+' · '+row.asOf);
+        link(slot,row.provider+' ↗',row.url);
+      }
+    } else {
+      add(slot,'strong',item.market);
+      facts(slot,[['Contract units',item.units],['CFTC code',item.code],['Open interest',item.openInterest],
+        ['Prior week',rows[1]?.openInterest]]);
+      add(slot,'small','Weekly market-wide futures open interest covers all maturities.');
+    }
+  });
+}
+
+function estimates(host,symbol) {
+  for(const [resource,name,render] of [
+    ['ratings','Analyst consensus',(el,r)=>facts(el,[['Consensus',r.consensus],['Buy',r.buy??r.buyRatingsCount],
+      ['Strong buy',r.strongBuy],['Hold',r.hold??r.holdRatingsCount],['Sell',r.sell??r.sellRatingsCount],['Strong sell',r.strongSell]])],
+    ['targets','Price targets',(el,r)=>facts(el,[['Low',r.targetLow],['Consensus',r.targetConsensus??r.targetMean],
+      ['Median',r.targetMedian],['High',r.targetHigh]])],
+    ['estimates','Forecasts',(el,_,rows)=>table(el,['Period','EPS','Revenue','EPS analysts','Revenue analysts','EPS revision'],
+      rows.map(r=>[r.date||r.period,r.epsAvg??r.epsMean,r.revenueAvg??r.revenueMean,r.numAnalystsEps??r.numberAnalysts,
+        r.numAnalystsRevenue,r.epsRevision]))],
+    ['surprises','Historical estimate accuracy',(el,_,rows)=>table(el,['Period','Actual EPS','Estimate','Surprise'],
+      rows.map(r=>[r.period,r.actual,r.forecast,pct(r.surprisePercent)]))]
+  ]) loadOptional(host,symbol,resource,name,render);
+}
+
+function loadOptional(host,symbol,key,name,render) {
+  const slot=section(host,name);
+  notice(slot,'loading');
+  dataset(symbol,key).then(data=>{
+    slot.querySelector('.inst-state')?.remove();
+    present(slot,data,(r,rows)=>render(slot,r,rows));
+  });
+}
+
+function ownership(host,symbol){
+  loadOptional(host,symbol,'statements','Reported shares',(slot,_,rows)=>{
+    const report=rows.find(r=>finite(r.sharesOutstanding));
+    if(report) facts(slot,[['Shares outstanding',report.sharesOutstanding],['Period end',report.date]]);
+    else notice(slot,'unavailable');
+  });
+  loadOptional(host,symbol,'short-interest','Short interest',(slot,_,rows)=>
+    table(slot,['Settlement date','Shares short','Days to cover'],rows.map(r=>[r.asOf,r.shares,r.daysToCover])));
+  loadOptional(host,symbol,'positions','Institutional ownership',(slot,r)=>facts(slot,[
+    ['Reported',r.date],['Ownership',pct(r.ownershipPercent)],['Institutions',r.investorsHolding],
+    ['Shares held',r.numberOf13Fshares]]));
+  loadOptional(host,symbol,'float','Shares & float',(slot,r)=>facts(slot,[['Shares outstanding',r.outstandingShares],
+    ['Float',r.floatShares],['Free float',pct(r.freeFloat)],
+    ['Insider ownership',pct(r.insiderOwnershipPercent)]]));
+  loadOptional(host,symbol,'holders','Institutional holders',(slot,_,rows)=>table(slot,['Name','Shares','Reported'],
+    rows.map(r=>[r.name,r.share??r.shares,r.filingDate??r.reportDate])));
+  loadOptional(host,symbol,'insiders','Insider transactions',(slot,_,rows)=>table(slot,['Date','Name','Shares','Price'],
+    rows.map(r=>[r.transactionDate,r.name||r.reportingName,r.change??r.securitiesTransacted,r.transactionPrice??r.price])));
+  loadOptional(host,symbol,'filings','Ownership filings',(slot,_,rows)=>{
+    const filings=rows.filter(r=>r.form.startsWith('4'));
+    if(!filings.length) notice(slot,'empty');
+    for(const row of filings.slice(0,12)) link(slot,row.date+' · Form '+row.form+' ↗',row.url);
+  });
+}
+
+export function mountFundamentals(host,ctx) {
+  const {asset,symbol}=ctx;
+  if(asset==='etf') return fund(host,ctx);
+  if(asset==='index') return indexView(host,ctx);
+  if(asset!=='stock') return context(host,ctx);
+  const sections=add(host,'div',null,'inst-controls');
+  const pane=add(host,'div');
+  function show(name){
+    const content=document.createElement('div');
+    pane.replaceChildren(content);
+    if(name==='Reports') mountStatements(content,symbol);
+    if(name==='Dividends') {
+      const slot=section(content,'Dividend history');notice(slot,'loading');distributions(slot,ctx);
+      loadOptional(content,symbol,'statements','Annual payout history',(el,_,rows)=>{
+        const actual=rows.filter(r=>finite(r.payoutRatio));
+        if(!actual.length) return notice(el,'unavailable');
+        table(el,['Period end','Payout ratio'],actual.map(r=>[r.date,pct(r.payoutRatio*100)]));
+        add(el,'small','Calculated from cash dividends paid and positive net income.');
+      });
+      loadOptional(content,symbol,'ratios','Reported ratios',(el,r)=>{
+        const ratio=r.dividendPayoutRatioTTM??r.payoutRatioTTM;
+        const yieldPct=finite(r.dividendYieldTTM)?r.dividendYieldTTM*100:r.dividendYieldIndicatedAnnual;
+        facts(el,[['Payout ratio',pct(finite(ratio)?ratio*100:null)],['Dividend yield',pct(yieldPct)]]);
+      });
+    }
+    if(name==='Analysts'){
+      add(content,'p','Consensus and target prices are analyst estimates. Actual EPS is reported separately.');
+      estimates(content,symbol);
+    }
+    if(name==='Ownership') ownership(content,symbol);
+    if(name==='Valuation'){
+      loadOptional(content,symbol,'ratios','Latest trailing ratios',(el,r)=>facts(el,[['P/E',r.peTTM??r.priceToEarningsRatioTTM],
+        ['P/B',r.pbQuarterly??r.priceToBookRatioTTM],['P/S',r.psTTM??r.priceToSalesRatioTTM],['EPS',r.epsTTM],
+        ['Price / FCF',r.priceToFreeCashFlowRatioTTM],['EV / EBITDA',r.enterpriseValueMultipleTTM]]));
+      mountStatements(content,symbol);
+      const search=content.querySelector('input');
+      search.value='Valuation';search.oninput();
+    }
+  }
+  select(sections,'Fundamentals section',['Reports','Valuation','Dividends','Ownership','Analysts'],'Reports',show);
+  show('Reports');
+}

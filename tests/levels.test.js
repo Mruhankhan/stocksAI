@@ -6,7 +6,7 @@ import {
   floorPivots,
   mtfSnapshot,
   supportResistanceLevels,
-} from '../src/analysis/levels.js';
+} from '../frontend/analysis/levels.js';
 
 function rampCandles(count = 60) {
   // Zig-zag between 100 and 110: known swing structure.

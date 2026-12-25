@@ -7,10 +7,13 @@
     "dev": "vite --host 127.0.0.1 --port 4173",
     "backend": "python -m uvicorn backend.server:app --host 127.0.0.1 --port 4185",
     "build": "vite build",
+    "validate:structure": "node scripts/qa/validate-structure.mjs",
     "preview": "vite preview --host 127.0.0.1 --port 4173",
     "test": "node --test tests/unit/*.test.js",
     "test:py": "python -m unittest discover -s tests/backend -p \"test_*.py\"",
-    "smoke:live": "python scripts/live_smoke.py",
+    "test:aureon": "node tests/e2e/aureon.e2e.mjs",
+    "qa:aureon": "node scripts/utilities/aureon-qa.mjs",
+    "smoke:live": "python scripts/utilities/live_smoke.py",
     "start": "python -m backend.server",
     "stocksAI": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1",
     "stocksAI:dev": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1 -Dev"
@@ -38,14 +41,16 @@
   },
   "devDependencies": {
     "@playwright/cli": "^0.1.25",
+    "playwright": "1.66.0-alpha-2026-11-18",
+
     "puppeteer-core": "^25.19.0",
     "vite": "^8.4.0"
   },
   "imports": {
-    "#app/*": "./src/app/*",
-    "#components/*": "./src/components/*",
-    "#lib/*": "./src/lib/*",
-    "#services/*": "./src/services/*",
-    "#styles/*": "./src/styles/*"
+    "#app/*": "./frontend/app/*",
+    "#components/*": "./frontend/components/*",
+    "#lib/*": "./frontend/lib/*",
+    "#services/*": "./frontend/services/*",
+    "#styles/*": "./frontend/styles/*"
   }
 }

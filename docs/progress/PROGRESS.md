@@ -1,0 +1,154 @@
+# stocksAI AUREON implementation log
+
+## Restricted symbol news
+
+When direct headlines are missing, supported company names can discover
+publisher links shared on Hacker News via Algolia. Filter by company title
+and exact publisher domain. Shared dates are submission times. The GDELT
+lookup also covers other instrument classes. Group provider failures by
+status and offer direct source links when coverage is missing.
+
+Verified AAPL in local Chrome with Vercel display permissions disabled.
+The drawer showed publisher links including Reuters and The Verge. Build,
+structure validation, 117 JS and 29 instrument Python tests passed. Check
+live availability after deployment. No change to display permissions.
+
+## Gold and silver news fallback
+
+When primary news is unavailable, GC=F and SI=F try the [GDELT Project](https://www.gdeltproject.org/)
+with explicit indexing timestamps. If that feed is also unavailable, show
+dated CFTC reports and separately labeled Federal Reserve releases alongside
+a link to the instrument's Yahoo news page. Display permissions stay intact.
+Chrome with Vercel restrictions enabled showed six official updates for GC=F.
+GDELT returned HTTP 429 in live testing, so its success path was checked
+with a fixture. Build, structure, 117 JS and 28 instrument Python tests passed.
+Live headline availability on the deployment still needs verification.
+
+## Instrument intelligence
+
+Implemented the four asset-aware Instrument tabs and the independent News
+drawer. [Data sources, permissions and verification steps](../architecture/INSTRUMENT_INTELLIGENCE.md)
+cover the FastAPI adapters, shared client requests and per-process caches.
+The chart, watchlist, sector map and correlation matrix retain their existing
+quote and history clients. A separate price archive provides longer baselines
+and corporate actions. Index exposure through funds is explicitly marked as
+an ETF proxy. The separate index statistics route requires exact benchmark
+identity and complete same-session inputs for breadth.
+
+Local checks passed for the production build, repository structure, 117
+JavaScript tests and 182 Python tests with one skip. Chrome covered all 21
+requested instruments, 24 Market Overview rows, 11 sector tiles, linked
+and independent symbols, news and events, resizing, matrix CSV, failure and
+recovery, mobile layouts, all 14 app checks and 20 backtest scenarios.
+Inspected rendered overview, financial trends, news and calendar views.
+Vite reports large chunks. Python emits FastAPI deprecation and Windows
+transport cleanup warnings.
+
+Keyless probes returned equity reports, AAPL annual, quarterly and TTM
+history, six exchange-matched descriptions, all 11 news topics, BLS
+readings, Federal Reserve, BEA, New York Fed and Treasury events.
+State Street supplied dated product data for SPY, DIA and all 11 sectors,
+plus distinct benchmark dividend yields for ^GSPC and ^DJI. SPY, QQQ, DIA,
+IWM and XLY returned holdings and sector coverage.
+The BIS query endpoint returned 503. The published bulk file supplied both
+currencies for EURUSD, JPY=X and GBPUSD. CFTC and CoinGecko supplied all
+four futures and both crypto contexts. The production recovery check also
+verified chart and news restoration on the same page after an outage.
+
+Remaining coverage depends on upstream access. SEC EDGAR and the BLS
+schedule returned 403 locally. BLS monthly observations worked. SMH
+holdings, certain company facts and index valuations could not be verified
+from these feeds. Leave gaps explicit. FINRA access, Google News discovery,
+thumbnails and licensed Finnhub/FMP data have separate permissions.
+Before public deployment verify redistribution rights, shared upstream
+limits and credentials against the authorized plans. No public deployment
+or credentialed end-to-end verification was performed.
+
+## AUREON panel refinement
+
+Sector tiles now follow the panel dimensions and use a weighted binary treemap
+only with all 11 positive weights. Short labels keep the full details in the
+tooltip. Correlation coefficients stay white across the fixed diverging scale.
+Inspected Chrome renders at 1280×760, 1536×960 and 1920×1080 plus the expanded
+matrix. The build, 109 JS tests and terminal browser suite passed. Live sector
+weights remain unavailable locally, so renders used the unweighted fallback.
+
+## Terminal market panels
+
+Completed provider-aware chart selection, shared sector snapshots, weighted
+heatmap fallback, matrix plots and optional instrument feeds. See the provider
+setup in docs/architecture/PROJECT_STRUCTURE.md. Production build, structure
+validation and 109 JS tests passed. Python ran 161 tests with one skip.
+Verified all 24 live Yahoo chart and quote pairs at 5m. Chrome checked overview
+clicks, 11 sector tiles, four tabs for AAPL/NVDA/SPY/QQQ/XLY, matrix selection,
+triangle mode, CSV and expanded desktop/mobile resizing. Pending licensed keys
+for live enriched records and SPY sector weights. Vercel deployment untested.
+
+## Terminal chart style
+
+Legacy Bars preferences now open as filled candles. Explicit OHLC choices persist via
+`ohlcSelected`. The existing renderer and market data are unchanged. All 107 frontend
+tests passed, including the saved-style regression test. Visual review remains open.
+
+## Resume here
+
+**The research workspaces are usable. The full design brief remains partially implemented.** The original redesign started from `cf85351`. Work resumed at `fe600bf` on `main`, tracking [Mruhankhan/stocksAI](https://github.com/Mruhankhan/stocksAI). This checkpoint preserves the upstream font import fix from `15b474c` and includes the workspace, testing and documentation updates below. No broker connection or live orders were added.
+
+- Read the [workstation guide and source map](docs/handoffs/AUREON.md) and [design system](design.md). The user supplied two reference images and the 33-section AUREON brief. Use them for layout, hierarchy and interaction design. Keep reported values tied to available sources.
+- Start with `git status --short`. Preserve existing work. Use `npm run backend` on 4185 and `npm run dev -- --port 4296 --strictPort` for the frontend. The [local terminal](http://127.0.0.1:4296/terminal.html) and [screenshot gallery](http://127.0.0.1:4296/captures/aureon/review.html) use this port.
+- The gallery, screenshots and raw logs are local, ignored files. Keep this tracked progress log up to date after each milestone. The next engineering priorities are described below.
+
+## Completed features
+
+- Shared midnight and gold shell on Terminal, Backtesting, Portfolio and Maritime. Local licensed fonts, search, keyboard navigation, recent and favorite commands, workspace navigation, data labels and compact bottom navigation.
+- Terminal with resizable and dockable groups, tabs, maximize and restore, desktop floats, close and reopen, nine templates, JSON import and export, separate phone, tablet and desktop layouts, and symbol link colors with independent mode.
+- Canvas price series, five themes, six chart types, editable overlays, lower panes, indicator templates, touch zoom, pan, replay controls and an optional second daily chart. The drawing editor includes selection, endpoints, move, properties, lock, hide, duplication, deletion, undo and redo. Saved annotations use symbol and interval.
+- Watchlist, ETF proxy overview, sector tiles, instrument details and historical range. Shared allocation ring and aligned correlation matrix with filters, expansion and coefficient inspection. Portfolio supports panel swapping, resizing, expanded views and historical reports.
+- Terminal equity and benchmark comparison. Backtesting includes a rule editor, historical performance, drawdown, distributions, monthly returns and ledger. The existing analysis tabs remain accessible. Maritime shows a reference map, explicit AIS capability and a separate opt-in simulated fleet.
+- Fixed a detached quote header, a missing phone rail, conflicting ring and curve styles, a stale zero-width overlay after restore, truncated monthly headings, short-screen chart compression and a missing touch click after pinch. Strengthened input edges, compacted the matrix, fixed overlapping overview rows and kept delayed source information visible on phones.
+- Added market-data revision tests and a retry-state check. The chart drops invalid ranges, keeps the last valid revision per timestamp and sorts before aggregation. Missing previous close is shown as unavailable. Daily dates use UTC. A failed refresh marks retained candles as stale.
+
+## Architecture decisions
+
+- Vite routes use `src/features`, `src/app/shell`, `src/components`, `src/services` and `src/lib`. Avoid editing the lookalike legacy copies in `src/terminal`, `src/charts` and `src/workspaces`. Preserve the homepage, routes, tutorials, existing FastAPI contracts and research engines.
+- Dockview 8.11.1 renders only the visible tab. Inactive controls move into a hidden container to keep their handlers and selectors available. Layouts serialize under `stocksai.aureon.workspace.v1`. The primary chart retains the existing Canvas lifecycle. Lightweight Charts 5.4.0 handles the equity comparison.
+- The terminal and portfolio share allocation and correlation components. Daily correlations require the same start and end observations across all selected assets. Constant series have undefined correlation. Unavailable sources stay visibly unavailable. Font and chart-library licenses are under `public/licenses`.
+- Playwright is a direct development dependency pinned to the version already installed through the CLI. Browser tests use an isolated Chrome profile, real local services, and a controlled failure response for the offline check.
+
+## Verified results
+
+| Check | Latest observed result |
+| --- | --- |
+| `npm run build` | Passed. Vite warns about chunks over 500 kB for Terminal and MarketWorld. An earlier font import failure was corrected using the package entry points. |
+| `npm test` | 106 passed including five new candle, correlation and pane tests. |
+| `npm run test:py` | 157 run, 156 passed, 1 skipped, 0 failures. FastAPI and Starlette deprecation warnings and async resource cleanup warnings remain. |
+| `npm run test:aureon` | 19 passed, no uncaught browser errors observed. Final run includes chart editing, reload, six series, linking, panel drag, persistence, resize, maximize, matrix and ring details, both reports, failed data, phone pinch, rotation, full screen, panel swaps, settings reachability and sticky header checks. |
+| Responsive capture | 48 route and viewport combinations using isolated browser storage. No uncaught errors or document width overflow reported. Manual review sampled desktop, tablet and phone captures. |
+| Gallery | 65 image selections decoded from the local file and again through Vite. Original desktop and phone views, final views and the populated historical report are selectable. |
+| Hallmark finish review | Automated lint remains nonzero with 4 FAIL, 76 REFLEX and 10 WARN. The three sticky-header reports and two settings fields in the single overlap report were checked separately in Chrome. No collision reproduced in the measured visible regions. Both inputs accepted a Playwright actionability check after scrolling at 1440 and 375 pixels. |
+| `git diff --check` | Passed. Git may print LF to CRLF conversion notices on Windows. |
+
+The last integration run corrected an earlier test ordering error that left terminal checks on Portfolio. The retained logs are in `.hallmark/` under `e2e-last.txt`, `unit-last.txt`, `py-final.txt`, `last-build.txt`, `isolated.txt` and `last-review.txt`.
+
+### Capture and visual review
+
+Run the following with both services ready. Override `STOCKSAI_QA_URL` to test another local port.
+
+```powershell
+npm run test:aureon
+node scripts/aureon-qa.mjs terminal,backtest,portfolio,maritime 360x800,390x844,430x932,844x390,768x1024,1024x768,1024x1366,1280x720,1440x900,1920x1080,2560x1440,3440x1440
+```
+
+The original 20 captures live in `.hallmark/before`. They show the original shell while the data API was offline. The 48 responsive images and `backtest-results.png` are in `captures/aureon`. Open `captures/aureon/review.html` locally for comparisons. A fresh clone will need to regenerate the screenshots and will lack the original local baseline.
+
+**Hallmark finish review, in-thread.** The reference's central candlestick hierarchy, stacked lower indicators, navy panels, gold focus and CTA, sector colors, segmented allocation and correlation cells are present. The old header made the ticker field easier to find. The new search and slash shortcut cover this flow. Small panels scroll and short charts temporarily hide lower indicators. The screenshot's example outcomes and unavailable company details were deliberately omitted. The historical report uses source values and leaves unrun optimization views empty.
+
+The remaining style flags primarily concern dense spacing, small controls, chart graphics, weights, sticky elements, dark-to-gold gradients and narrow tables. The ring is a labeled data visualization. Retain independent scrolling and row identities. Check the narrowest controls on physical devices before claiming accessibility conformance. The visual tool retained 7/7 links and 106/106 fields. Two old empty-state headings and one older heading were absent from the loaded captures. The clock also changed.
+
+## Remaining work in priority order
+
+1. Complete physical touch and screen-reader testing, focus and contrast checks, and review of the four raw layout flags. Test all drawing tools, malformed workspace imports, duplicate and rename flows, floating panels, mobile rotation with custom layouts and recovery after prolonged feed loss. Check long sessions and large-series performance.
+2. Extend layout support beyond the current primary and second chart. Arbitrary three, four and six chart grids, synchronized crosshairs and time ranges, cross-timeframe drawing controls, workspace-specific drawing sets and full docking on every route remain incomplete. The terminal matrix uses its initial basket until remounted.
+3. Finish the broader table controls and analytical views from the brief. Validate data adjustments, costs, benchmark alignment, replay and optimization paths independently before claiming full research integrity. The browser suite exercises representative workflows.
+4. The current setup lacks connected news, earnings calendar, complete company fundamentals, sector constituents, reliable fund classifications and historical AIS. No AIS key was present. Confirm source permissions and contracts before turning on new integrations. Continue to distinguish delayed, cached and simulated views.
+5. Review bundle splitting and backend async cleanup. Re-run verification after changes. Deployment status is separate from the Git checkpoint.
