@@ -1,7 +1,7 @@
 # StocksAI — Development Handoff
 
 Status as of 2026-12-05, branch `claude/cool-carson-t6o77t`.
-Read with `docs/handoffs/PROJECT_RECOVERY_AUDIT.md` (root causes),
+Read with `docs/Archive/PROJECT_RECOVERY_AUDIT.md` (root causes),
 `docs/architecture/MARKET_DATA_ARCHITECTURE.md` (providers) and `docs/architecture/RESEARCH_ENGINE.md`
 (quantitative engine).
 
@@ -25,7 +25,7 @@ dependency rules between layers and the `#app`, `#components`, `#lib`,
 - Removed after checking nothing reached them: the old `src/home` prototype
   (Market Lab), `src/scene`, `src/charts/MarketChart.js`, unused cinematic
   scene components, root `app.js` and `styles.css`, `styles/home.css`, the
-  `LEFT/` folder (its notes are in `docs/handoffs/archive/`) and the tracked
+  `LEFT/` folder (its notes are in `docs/Archive/archive/`) and the tracked
   PowerShell output logs.
 
 Documents written before this date (the archive and
