@@ -14,7 +14,7 @@ StocksAI backtesting feature. It is deliberately backend-only:
 
 Module map
 ----------
-``metrics``     performance metrics (parity with ``src/lib/quant/metrics.js``)
+``metrics``     performance metrics (parity with ``frontend/lib/quant/metrics.js``)
 ``strategy``    EMA-crossover execution engine + cost/liquidity model
 ``data``        historical data service (real candles + provenance)
 ``splits``      chronological splits and walk-forward fold construction

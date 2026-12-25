@@ -1,5 +1,6 @@
 # Repository organization
 
+- Start with `START_HERE.md`; folder purposes are documented in `docs/PROJECT_DIRECTORY_GUIDE.md`, file responsibilities in `docs/FILE_REFERENCE.md`, and runtime connections in `docs/ARCHITECTURE.md`.
 - Keep all browser application source under `frontend/`; do not recreate `src/`.
 - Keep backend Python code under `backend/` and deployment handlers under `api/`.
 - Put developer utilities under `scripts/` and automated tests under `tests/`.

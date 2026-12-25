@@ -1,6 +1,6 @@
 """Performance metrics for the research engine.
 
-The formulas are a faithful port of ``src/lib/quant/metrics.js`` so a
+The formulas are a faithful port of ``frontend/lib/quant/metrics.js`` so a
 research experiment and the browser backtest report the same numbers for the
 same candles. ``tests/unit/research-parity.test.js`` (node) and
 ``tests/backend/test_research_engine.py`` (python) both assert this against one
@@ -193,7 +193,7 @@ def estimate_risk_of_ruin(
 ):
     """Heuristic gambler's-ruin estimate from the empirical payoff profile.
 
-    Mirrors ``estimateRiskOfRuin`` in ``src/lib/quant/metrics.js``: it is an
+    Mirrors ``estimateRiskOfRuin`` in ``frontend/lib/quant/metrics.js``: it is an
     illustrative estimate, not a probability guarantee. It assumes stationary
     independent trades and constant fractional risk.
     """

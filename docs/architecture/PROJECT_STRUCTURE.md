@@ -41,10 +41,20 @@ The repository keeps stable deployment entry points at the root while applicatio
 - `frontend/`: the single authoritative browser application, including app shell, features, pages, components, services, libraries, and styles.
 - `backend/`: the single authoritative FastAPI application, providers, and quantitative research services.
 - `api/`: Vercel deployment entry point.
-- `scripts/`: development and QA utilities.
-- `tests/`: JavaScript, Python, integration, and browser tests.
+- `scripts/`: development and QA utilities (`scripts/qa/` for verification tools, `scripts/utilities/` for operational tools).
+- `tests/`: JavaScript, Python, integration, and browser tests (`unit/`, `backend/`, `e2e/`, `fixtures/`).
 - `docs/`: architecture, design, progress, development, and archive documentation.
+
+Orientation documents (kept in sync with the tree):
+
+- [`../START_HERE.md`](../../START_HERE.md) — quick map and "where do I change X?"
+- [`../PROJECT_DIRECTORY_GUIDE.md`](../PROJECT_DIRECTORY_GUIDE.md) — folder-by-folder guide
+- [`../FILE_REFERENCE.md`](../FILE_REFERENCE.md) — file-by-file reference
+- [`../ARCHITECTURE.md`](../ARCHITECTURE.md) — system architecture with diagrams
+- [`../reports/2026-12-24-structure-overhaul.md`](../reports/2026-12-24-structure-overhaul.md) — the deletion/rename/migration manifest
 
 The cleanup policy is enforced by `npm run validate:structure`, which rejects files in retired source trees and unexpected loose root application files. The CI workflow runs this check before the production build and JavaScript tests.
 
 Root HTML files remain because Vite and existing bookmarks publish `/`, `/terminal.html`, `/backtest.html`, `/portfolio.html`, and `/maritime.html` directly. They are deployment entry points, not a second source tree.
+
+The retired root trees (`src/`, `providers/`, `research/`, `styles/`) were deleted in the December 2026 overhaul after file-by-file hash and import-graph verification; they must never be recreated. `frontend/research/validation/` is a documented dormant feature (see its README), not dead code to copy from.

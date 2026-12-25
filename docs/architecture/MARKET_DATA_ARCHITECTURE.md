@@ -160,5 +160,5 @@ Production: `npm run build` then `python -m backend.server` (serves `dist/` on 4
 
 - Python unit tests: 157 ran, OK (1 skipped), including `tests/backend/test_recovery.py` (hermetic provider, alignment, freshness, breaker and research tests).
 - `npm test`: 73 pass. `npm run build`: OK.
-- `npm run smoke:live` (`scripts/live_smoke.py`): 12/12 live checks against real providers with no keys configured.
+- `npm run smoke:live` (`scripts/utilities/live_smoke.py`): 12/12 live checks against real providers with no keys configured.
 - Browser E2E (`tests/e2e/app.e2e.mjs`): 14/14 in Vite dev mode and against the production build. The terminal shows real SPY candles, the overview loads 8/8 quotes, `/ws/quotes` connects, unknown symbols show "not found", and the portfolio loads SPY/QQQ/GLD.
