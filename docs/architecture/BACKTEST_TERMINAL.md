@@ -44,23 +44,23 @@ The engine has no DOM; the views only render and are kept separate from it.
 
 | Path | Role |
 | --- | --- |
-| `src/lib/quant/indicators.js` | SMA, EMA, RSI (Wilder), MACD, Bollinger, ATR, session VWAP and price fields. All are causal: value *i* uses bars ≤ *i* only. |
-| `src/lib/quant/strategy.js` | Strategy schema, presets, validation, and the rule compiler (`compileGroup`), with a shared indicator cache. |
-| `src/lib/quant/backtest.js` | Rules engine `runStrategyBacktest` (see execution model below) and `cleanCandles`. |
-| `src/lib/quant/analytics.js` | All performance and risk statistics, including the "insufficient data" guards. |
-| `src/lib/quant/hash.js` | SHA-256 fingerprint: config hash, data hash, run id. |
-| `src/lib/quant/optimize.js`, `optimize.worker.js` | Search, train/test, walk-forward, overfitting diagnostics. |
-| `src/lib/quant/simbook.js` | Order book shared by replay and paper: net positions, four order types, brackets, buying-power check. |
-| `src/lib/quant/replay.js` | `ReplaySession`: candles after the cursor are kept in a private field and never exposed. |
-| `src/lib/quant/paper.js` | Paper account on top of `simbook`, with regular-session gating and persistence. |
-| `src/features/backtesting/main.js` | Controller: shared state, data loading, run, header, rail and tabs. |
-| `src/features/backtesting/data.js` | Loads candles from the existing endpoints, aggregates weekly/monthly bars, and fetches quotes and symbol search. |
-| `src/features/backtesting/chart.js` | `ResearchChart` extends the existing `TerminalChart` with overlays, trade marks and levels. `SeriesChart` extends `LineChart` with a value formatter. |
-| `src/features/backtesting/views/*.js` | One module per tab. |
-| `src/features/backtesting/store.js` | `localStorage` persistence (keys below). |
-| `src/features/backtesting/backtest.css` | Page styles and design tokens (graphite palette, IBM Plex). Only the backtest entry imports it, so the tokens on `html:root` do not reach other pages; the canvas charts read them from the document element. |
+| `frontend/lib/quant/indicators.js` | SMA, EMA, RSI (Wilder), MACD, Bollinger, ATR, session VWAP and price fields. All are causal: value *i* uses bars ≤ *i* only. |
+| `frontend/lib/quant/strategy.js` | Strategy schema, presets, validation, and the rule compiler (`compileGroup`), with a shared indicator cache. |
+| `frontend/lib/quant/backtest.js` | Rules engine `runStrategyBacktest` (see execution model below) and `cleanCandles`. |
+| `frontend/lib/quant/analytics.js` | All performance and risk statistics, including the "insufficient data" guards. |
+| `frontend/lib/quant/hash.js` | SHA-256 fingerprint: config hash, data hash, run id. |
+| `frontend/lib/quant/optimize.js`, `optimize.worker.js` | Search, train/test, walk-forward, overfitting diagnostics. |
+| `frontend/lib/quant/simbook.js` | Order book shared by replay and paper: net positions, four order types, brackets, buying-power check. |
+| `frontend/lib/quant/replay.js` | `ReplaySession`: candles after the cursor are kept in a private field and never exposed. |
+| `frontend/lib/quant/paper.js` | Paper account on top of `simbook`, with regular-session gating and persistence. |
+| `frontend/backtesting/main.js` | Controller: shared state, data loading, run, header, rail and tabs. |
+| `frontend/backtesting/history-data.js` | Loads candles from the existing endpoints, aggregates weekly/monthly bars, and fetches quotes and symbol search. |
+| `frontend/backtesting/chart.js` | `ResearchChart` extends the existing `TerminalChart` with overlays, trade marks and levels. `SeriesChart` extends `LineChart` with a value formatter. |
+| `frontend/backtesting/views/*.js` | One module per tab. |
+| `frontend/backtesting/store.js` | `localStorage` persistence (keys below). |
+| `frontend/backtesting/backtest.css` | Page styles and design tokens (graphite palette, IBM Plex). Only the backtest entry imports it, so the tokens on `html:root` do not reach other pages; the canvas charts read them from the document element. |
 
-The old EMA engine `src/lib/quant/ema-crossover.js` is unchanged. Its tests and the homepage still use it.
+The old EMA engine `frontend/lib/quant/ema-crossover.js` is unchanged. Its tests and the homepage still use it.
 
 ## Data
 
@@ -155,5 +155,5 @@ The experiment history keeps the latest 40 runs with these hashes, and "Load set
 - **Instruments.** Single-symbol strategies only. There is no portfolio of several symbols, and no sector or factor data, so concentration is shown as single-name.
 - **Costs and market model.** Borrow fees, short dividends, market impact beyond fixed slippage, partial fills and exchange holidays are not modelled.
 - **Storage.** Saved data lives in one browser. There is no account sync.
-- **Python validation.** The server's statistical validation (`/api/research/experiment`: deflated Sharpe, PBO, Monte Carlo) supports only the EMA-crossover strategy and is not wired into this page yet. The unmounted panels in `src/features/research-validation/` are the extension point.
+- **Python validation.** The server's statistical validation (`/api/research/experiment`: deflated Sharpe, PBO, Monte Carlo) supports only the EMA-crossover strategy and is not wired into this page yet. The unmounted panels in `frontend/research/validation/` are the extension point.
 - **Data entitlements.** Real-time or full-depth intraday history would need a licensed feed such as Polygon, Databento or IEX Cloud. The provider layer in `docs/architecture/MARKET_DATA_ARCHITECTURE.md` is where one would be added.

@@ -1,6 +1,6 @@
 import { icon } from '#components/icons.js';
 import { OBJECTIVES } from '#lib/quant/optimize.js';
-import { DAILY_FAMILY } from '../data.js';
+import { DAILY_FAMILY } from '../history-data.js';
 import { listExperiments, loadUi, saveUi } from '../store.js';
 import { $, dateOf, escapeHtml as esc, money, pct, price, ratio, table, tone } from '../ui.js';
 import { exitLabel, headlineMetrics } from './backtest.js';

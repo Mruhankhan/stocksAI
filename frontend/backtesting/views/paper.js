@@ -4,7 +4,7 @@
 import { LineChart } from '#components/charts/LineChart.js';
 import { applyQuote, cancel, closePosition, createAccount, DEFAULT_BALANCE, loadAccount, marketIsOpen, recordEquity, saveAccount, submitOrder, summary, watchedSymbols } from '#lib/quant/paper.js';
 import { ORDER_TYPES, unrealized } from '#lib/quant/simbook.js';
-import { loadQuote } from '../data.js';
+import { loadQuote } from '../history-data.js';
 import { $, escapeHtml, formatDateTime, metricList, money, pct, price, section, table } from '../ui.js';
 
 const POLL_MS = 15000;
