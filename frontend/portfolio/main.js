@@ -1,6 +1,6 @@
 // Portfolio research workspace: allocation, risk and correlation analytics
 // computed from REAL daily candles fetched through the unified market-data
-// engine (fetchMarketChart, /api/chart?interval=1D). Statistics come from src/lib/portfolio.js
+// engine (fetchMarketChart, /api/chart?interval=1D). Statistics come from frontend/lib/portfolio.js
 // which reuses the audited backtesting metrics (calculateMetrics,
 // historicalTailRisk). No synthetic prices anywhere: if a symbol's candles
 // fail to load the report says so per-symbol and the metrics only use

@@ -1,6 +1,6 @@
 /* Hallmark · shape: app screen · genre: atmospheric · theme: Solarized Dark (amber/gold institutional terminal) · density: professional chart workstation
  * surface: precision, warm near-black surfaces, ruled panes · signature: the live chart, not the shell
- * scope: app · redesign: restyle · color: canonical tokens in src/styles/tokens.css · motion: state only
+ * scope: app · redesign: restyle · color: canonical tokens in frontend/styles/tokens.css · motion: state only
  * answered F4 · buy/sell pressed states are semantic segment toggles, not page-level primary actions */
 /* StocksAI backtesting terminal: a ruled instrument panel.
 /* StocksAI backtesting terminal: a ruled instrument panel.
@@ -12,7 +12,7 @@
  * See docs/architecture/BACKTEST_DESIGN.md.
  *
  * The aliases on html:root resolve from the canonical token block in
- * src/styles/tokens.css, because the canvas charts read them from the document
+ * frontend/styles/tokens.css, because the canvas charts read them from the document
  * element. */
 
 html:root {

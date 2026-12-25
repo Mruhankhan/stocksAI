@@ -2,7 +2,7 @@
 // Owns the shared state (strategy, loaded data, last result) and wires the
 // eight workspaces together so a configuration flows from the builder to the
 // backtest, analytics, optimisation, replay and paper trading without being
-// re-entered. Engine code lives in src/quant (no DOM); views render only.
+// re-entered. Engine code lives in frontend/lib/quant (no DOM); views render only.
 import '#styles/terminal.css';
 import '#app/shell/shell.css';
 import './backtest.css';
