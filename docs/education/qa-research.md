@@ -1,6 +1,6 @@
 # Research tutorial browser QA
 
-The integrated tour definitions are imported from `src/tutorial/tours.js`
+The integrated tour definitions are imported from `frontend/tutorial/tours.js`
 by `scripts/education-research-qa.mjs`. The test uses headless Chrome
 at 1440 × 900 against the local Vite server on port 4173.
 Set `CHROME_PATH` to override the Chrome executable and

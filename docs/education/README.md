@@ -4,7 +4,7 @@ Open **Tutorials** at the lower right of Terminal, Backtesting, Portfolio, Marit
 
 ## Content and coverage
 
-The [target inventory](target-inventory.md) lists each taught pane and control. The lesson content is in [Terminal](terminal.json), [Backtesting](backtesting.json), and [Portfolio, Maritime and Home](portfolio-maritime-home.json). Additional control-level explanations live in `src/tutorial/terminal-details.js`, `research-details.js` and `workspace-details.js`. Run `node scripts/education-inventory.mjs` after changing content to regenerate the target index.
+The [target inventory](target-inventory.md) lists each taught pane and control. The lesson content is in [Terminal](terminal.json), [Backtesting](backtesting.json), and [Portfolio, Maritime and Home](portfolio-maritime-home.json). Additional control-level explanations live in `frontend/tutorial/terminal-details.js`, `research-details.js` and `workspace-details.js`. Run `node scripts/qa/education-inventory.mjs` after changing content to regenerate the target index.
 
 | Workspace | Coverage |
 | --- | --- |
