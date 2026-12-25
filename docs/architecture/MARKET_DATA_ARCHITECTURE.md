@@ -69,7 +69,7 @@ Only providers with configured keys enter the chain (Yahoo and Nasdaq are keyles
   - Upstream priority: Finnhub WS trades → Twelve Data WS quotes → **engine polling every 5s** (no-key mode; still real data, marked delayed).
   - Heartbeat: server pings clients every 15s; upstream silence > 60s triggers reconnect with exponential backoff (1s → 30s max).
   - Normalized message: `{type:"quote", symbol, price, volume, time, provider, realtime, delayed}` plus `{type:"status"}` and `{type:"ping"}`.
-- **Frontend** (`frontend/features/terminal/main.js: LiveFeed`):
+- **Frontend** (`frontend/terminal/main.js: LiveFeed`):
   - Subscribes to the active symbol + full watchlist; dynamic re-subscribe on symbol change.
   - Auto-reconnect with exponential backoff; watchdog forces reconnect if the server goes silent 45s.
   - Quotes update the **last candle in place** (extend high/low, roll into a new bucket on interval boundary), the quote header, watchlist rows, and trigger **price alerts** — the chart updates without a page refresh.

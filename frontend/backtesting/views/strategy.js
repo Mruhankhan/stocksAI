@@ -4,7 +4,7 @@
 import { INDICATORS, OPERATORS, PRESETS, validateStrategy } from '#lib/quant/strategy.js';
 import * as store from '../store.js';
 import { $, $$, escapeHtml, money } from '../ui.js';
-import { COVERAGE_NOTES, DAILY_FAMILY } from '../data.js';
+import { COVERAGE_NOTES, DAILY_FAMILY } from '../history-data.js';
 import { icon } from '#components/icons.js';
 import { mountLaboratory } from './laboratory.js';
 

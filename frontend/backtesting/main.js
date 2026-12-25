@@ -9,7 +9,7 @@ import './backtest.css';
 import './laboratory.css';
 import { mountShell } from '#app/shell/shell.js';
 import { renderBacktestTerminal, TABS } from './page.js';
-import { DAILY_FAMILY, loadCandles, loadQuote, searchSymbols } from './data.js';
+import { DAILY_FAMILY, loadCandles, loadQuote, searchSymbols } from './history-data.js';
 import { $, $$, dateOf, escapeHtml, money, pct, price } from './ui.js';
 import * as store from './store.js';
 import { cloneStrategy, conditionLabel as conditionText, defaultStrategy, validateStrategy, warmupBars } from '#lib/quant/strategy.js';

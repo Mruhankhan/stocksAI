@@ -24,7 +24,7 @@ Hard rules that the implementation and the tests enforce:
 | Same numbers as the browser engine | Golden fixture `tests/fixtures/ema_parity.json`, asserted from node (`tests/unit/research-parity.test.js`) **and** python (`tests/backend/test_research_engine.py`) |
 | Every experiment is reproducible | `backend/research/experiment.py` (seed, engine version, request, data content hash, `resultHash`) |
 | Insufficient samples are reported, not hidden | `backend/research/metrics.sample_quality`, `supported`/`reason` fields in every statistical block |
-| No frontend/UI changes | this package imports nothing from `src/`; `backend/server.py` changed by 4 lines |
+| No frontend/UI changes | this package imports nothing from `frontend/`; `backend/server.py` changed by 4 lines |
 
 ---
 
@@ -414,7 +414,7 @@ Regenerate the fixtures with `python tests/fixtures/make_parity_fixture.py` and
 
 | Module | Responsibility |
 |---|---|
-| `backend/research/metrics.py` | Metrics (port of `src/lib/quant/metrics.js`), skewness, kurtosis, quantiles, sample quality |
+| `backend/research/metrics.py` | Metrics (port of `frontend/lib/quant/metrics.js`), skewness, kurtosis, quantiles, sample quality |
 | `backend/research/strategy.py` | Execution engine, cost/liquidity model, buy-and-hold benchmark |
 | `backend/research/data.py` | Historical data service, adjustment, provenance, content hash |
 | `backend/research/splits.py` | Chronological splits, rolling/anchored walk-forward folds |
