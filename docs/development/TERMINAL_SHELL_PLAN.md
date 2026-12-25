@@ -1,5 +1,10 @@
 # StocksAI Institutional Terminal Shell
 
+> **Historical plan.** This document records the shell restructuring plan from
+> December 2026. The `frontend/features/...` paths below describe a proposed
+> layout; the structure that shipped keeps feature folders directly under
+> `frontend/` (see `docs/PROJECT_DIRECTORY_GUIDE.md`).
+
 ## Scope
 
 This work owns the global application shell and visual design system only.

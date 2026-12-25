@@ -4,7 +4,7 @@ Source inspection only. Runtime checks were not completed in this subtask; live 
 
 ## Portfolio — /portfolio.html
 
-The active entry is src/features/portfolio/main.js and page.js.
+The active entry is frontend/portfolio/main.js and page.js.
 
 | Target | What and why | How / expected result |
 | --- | --- | --- |
@@ -23,7 +23,7 @@ The tour covers allocation, report controls, equity, risk and correlation. Reset
 
 ## Maritime — /maritime.html
 
-The active entry is src/features/maritime/main.js.
+The active entry is frontend/maritime/main.js.
 
 | Target | What and why | How / expected result |
 | --- | --- | --- |
@@ -38,7 +38,7 @@ Suggested tour: capability status, demo toggle, map, port activity, market intel
 
 ## Home — /
 
-The current index entry uses src/features/home/main.jsx and a React cinematic app. src/home/page.js contains an alternate Market Lab page and its selectors should not be assumed to exist on the current route. Inspect the rendered React interface before enabling home targets. The terminal launch links provide the entry into practical workflows. Avoid offering the alternate Lab tutorial unless its interface is actually mounted.
+The current index entry uses frontend/home/main.jsx and a React cinematic app. The former alternate Market Lab page (src/home/page.js) was removed in the December 2026 structure overhaul; its selectors do not exist on the current route. Inspect the rendered React interface before enabling home targets. The terminal launch links provide the entry into practical workflows. Avoid offering the alternate Lab tutorial unless its interface is actually mounted.
 
 ## Shared considerations
 

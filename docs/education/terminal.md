@@ -2,7 +2,7 @@
 
 ## Scope and delivery
 
-Use the live terminal at /terminal.html. Each selector below identifies a real control or panel in src/features/terminal/page.js. Attach stable data-tour IDs to these elements when rendering. Keep the introductory tour short and offer the remaining topics separately in Help Center. Open collapsed panels with their existing controls and restore their previous state on exit where practical.
+Use the live terminal at /terminal.html. Each selector below identifies a real control or panel in frontend/terminal/page.js. Attach stable data-tour IDs to these elements when rendering. Keep the introductory tour short and offer the remaining topics separately in Help Center. Open collapsed panels with their existing controls and restore their previous state on exit where practical.
 
 ## Essentials
 

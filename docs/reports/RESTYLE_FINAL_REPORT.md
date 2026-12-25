@@ -1,5 +1,9 @@
 # StocksAI Solarized Dark Restyle — Final Report
 
+> **Historical report.** The `src/...` paths in this report are from before the
+> December 2026 structure overhaul; the same files now live under `frontend/`
+> (see `docs/PROJECT_DIRECTORY_GUIDE.md`).
+
 ## Overview
 
 Restyled the StocksAI application workspaces (terminal, backtesting, portfolio, maritime, research/intelligence, order flow, levels & timeframes, watchlists, command palette, tutorials/onboarding, modals/menus/tooltips/settings, tables/forms/charts/empty states) into a premium **"Solarized Dark — Amber / Gold Institutional Terminal"** theme, using the Hallmark `redesign` (restyle depth) workflow plus the `frontend-design` skill.
