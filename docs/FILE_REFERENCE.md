@@ -279,7 +279,7 @@ folder's `README.md` before wiring it up.
 | `qa/aureon-qa.mjs` | AUREON browser QA (`STOCKSAI_QA_URL`) | `npm run qa:aureon` | QA checks |
 | `qa/browser-check.mjs` | Puppeteer screenshot check (`CHROME_PATH`) | manual | Screenshot checks |
 | `qa/mobile-qa.mjs`, `qa/panel-layout.mjs` | Viewport/layout QA captures | manual | Layout QA |
-| `qa/tutorial-qa.mjs` | Drives every tour in a real browser; writes `docs/tutorial-screenshots/` | manual | Tour QA |
+| `qa/tutorial-qa.mjs` | Drives every tour in a real browser; writes `docs/tutorial-screenshots/` (runtime output, git-ignored) | manual | Tour QA |
 | `qa/education-inventory.mjs` | Regenerates `docs/education/target-inventory.md` from tour JSON + `frontend/tutorial/*-details.js` | manual | Lesson index |
 | `qa/education-research-qa.mjs` | Browser-verification of research tours | manual | Tour QA |
 | `utilities/multi_llm_stock_predictor.py` | Screenshot → OpenAI+Gemini 8-point consensus predictor | manual (README) | Predictor |

@@ -1,10 +1,12 @@
 # Start Here — StocksAI
 
-Welcome. This file is the map of the repository. Read it first, then use the
-links below when you need depth.
+Welcome. [`MASTER_KEY.md`](MASTER_KEY.md) is the single master file for the
+whole project; this file is the quick-orientation map. Use the links below
+when you need depth.
 
 | Document | Teaches you |
 |---|---|
+| [`MASTER_KEY.md`](MASTER_KEY.md) | The whole project in one file: structure, data flow, navigation |
 | [`docs/PROJECT_DIRECTORY_GUIDE.md`](docs/PROJECT_DIRECTORY_GUIDE.md) | What every folder is for, and what does *not* belong in it |
 | [`docs/FILE_REFERENCE.md`](docs/FILE_REFERENCE.md) | What every individual source file does and what connects to it |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | How frontend, backend, market data, AI, charts and the quant engines communicate (with diagrams) |

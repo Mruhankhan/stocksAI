@@ -1,6 +1,7 @@
 # Repository organization
 
-- Start with `START_HERE.md`; folder purposes are documented in `docs/PROJECT_DIRECTORY_GUIDE.md`, file responsibilities in `docs/FILE_REFERENCE.md`, and runtime connections in `docs/ARCHITECTURE.md`.
+- Start with `MASTER_KEY.md` (the single master file); `START_HERE.md` is the quick map, folder purposes are documented in `docs/PROJECT_DIRECTORY_GUIDE.md`, file responsibilities in `docs/FILE_REFERENCE.md`, and runtime connections in `docs/ARCHITECTURE.md`.
+- QA artifacts (screenshots, logs, caches under `captures/`, `qa-output/`, `test-results/`, `docs/tutorial-screenshots/`, `.tools/`, `.hallmark/`) are git-ignored; never commit them.
 - Keep all browser application source under `frontend/`; do not recreate `src/`.
 - Keep backend Python code under `backend/` and deployment handlers under `api/`.
 - Put developer utilities under `scripts/` and automated tests under `tests/`.

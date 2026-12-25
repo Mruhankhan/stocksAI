@@ -13,7 +13,7 @@
 | `deployment/` | `DEPLOYMENT.md` — Vercel + local production |
 | `progress/` | `PROGRESS.md` — chronological development log (append-only) |
 | `reports/` | Completed one-off reports (e.g. `RESTYLE_FINAL_REPORT.md`) |
-| `tutorial-screenshots/` | QA captures written by `scripts/qa/tutorial-qa.mjs` |
+| `tutorial-screenshots/` | Generated at runtime by `scripts/qa/tutorial-qa.mjs`; git-ignored, never committed (the previous committed captures were removed in the December 2026 cleanup) |
 | `Archive/` | Superseded handoffs, audits and historical research (`charting-research/`, AUREON workstation guide, recovery audit). Append-only; historical paths inside are kept as-written, banners mark stale references |
 
 ## Rules
