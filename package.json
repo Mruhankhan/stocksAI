@@ -12,7 +12,7 @@
     "test": "node --test tests/unit/*.test.js",
     "test:py": "python -m unittest discover -s tests/backend -p \"test_*.py\"",
     "test:aureon": "node tests/e2e/aureon.e2e.mjs",
-    "qa:aureon": "node scripts/utilities/aureon-qa.mjs",
+    "qa:aureon": "node scripts/qa/aureon-qa.mjs",
     "smoke:live": "python scripts/utilities/live_smoke.py",
     "start": "python -m backend.server",
     "stocksAI": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start.ps1",

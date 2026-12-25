@@ -11,7 +11,7 @@ try {
   const setup = await browser.newPage();
   await setup.goto(url, { waitUntil: 'domcontentloaded' });
   const tours = await setup.evaluate(async () => {
-    const { tours } = await import('/src/tutorial/tours.js');
+    const { tours } = await import('/frontend/tutorial/tours.js');
     return tours.filter(t => t.id.startsWith('research-')).map(t => ({
       id: t.id, steps: t.steps.map(s => ({ target: s.target }))
     }));

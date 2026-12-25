@@ -87,11 +87,11 @@ node tests/e2e/recovery.e2e.mjs   # provider outage -> error state, then recover
 
 The browser tests use Playwright (`E2E_BASE` sets the app URL, default `http://127.0.0.1:4173`). Screenshots go to `captures/`, which is not committed.
 
-The JavaScript tests cover candle aggregation, EMA/VWAP calculations, technical snapshots, and the backtesting engine: deterministic entries and exits at the next open, intrabar stop-loss/take-profit fills (including gaps, same-candle protective exits, and stop-before-target ordering), fee and slippage accounting, position sizing, equity identities, end-of-data liquidation, input validation, wrapper compatibility with the homepage contracts, and hand-computed performance metrics. Python tests cover the market-data providers and failover chain, symbol normalisation, timestamp alignment, freshness labels, the quantitative research engine (`docs/architecture/RESEARCH_ENGINE.md`), structured AI responses, credential-safe status, and input validation. `scripts/browser-check.mjs` is an older Puppeteer screenshot check that drives an installed Chrome (`CHROME_PATH`).
+The JavaScript tests cover candle aggregation, EMA/VWAP calculations, technical snapshots, and the backtesting engine: deterministic entries and exits at the next open, intrabar stop-loss/take-profit fills (including gaps, same-candle protective exits, and stop-before-target ordering), fee and slippage accounting, position sizing, equity identities, end-of-data liquidation, input validation, wrapper compatibility with the homepage contracts, and hand-computed performance metrics. Python tests cover the market-data providers and failover chain, symbol normalisation, timestamp alignment, freshness labels, the quantitative research engine (`docs/architecture/RESEARCH_ENGINE.md`), structured AI responses, credential-safe status, and input validation. `scripts/qa/browser-check.mjs` is an older Puppeteer screenshot check that drives an installed Chrome (`CHROME_PATH`).
 
 ## Multi-LLM predictor
 
-`scripts/multi_llm_stock_predictor.py` captures a chart screenshot every 15 minutes during regular US market hours, sends the same image concurrently to OpenAI and Gemini, then prints a strict 8-point consensus decision.
+`scripts/utilities/multi_llm_stock_predictor.py` captures a chart screenshot every 15 minutes during regular US market hours, sends the same image concurrently to OpenAI and Gemini, then prints a strict 8-point consensus decision.
 
 Set API keys:
 
@@ -103,25 +103,25 @@ $env:GEMINI_API_KEY = "YOUR_GEMINI_API_KEY"
 Test the consensus pipeline without API calls:
 
 ```powershell
-python scripts/multi_llm_stock_predictor.py --once --mock --input-image .\captures\sample-chart.png
+python scripts/utilities/multi_llm_stock_predictor.py --once --mock --input-image .\captures\sample-chart.png
 ```
 
 Capture the active screen every 15 minutes during market hours:
 
 ```powershell
-python scripts/multi_llm_stock_predictor.py --symbol AAPL
+python scripts/utilities/multi_llm_stock_predictor.py --symbol AAPL
 ```
 
 Capture a cropped chart window:
 
 ```powershell
-python scripts/multi_llm_stock_predictor.py --symbol AAPL --region 100,80,1400,850
+python scripts/utilities/multi_llm_stock_predictor.py --symbol AAPL --region 100,80,1400,850
 ```
 
 Capture a local chart URL with Playwright:
 
 ```powershell
-python scripts/multi_llm_stock_predictor.py --symbol AAPL --chart-url http://localhost:4173 --playwright-selector .chart-panel --playwright-timeframes 1m,5m,30m
+python scripts/utilities/multi_llm_stock_predictor.py --symbol AAPL --chart-url http://localhost:4173 --playwright-selector .chart-panel --playwright-timeframes 1m,5m,30m
 ```
 
 Use `--once` for a single cycle. Use `--include-after-hours` if you want the loop to ignore the regular 9:30 AM-4:00 PM Eastern market window. The script only prints analysis and consensus labels; it does not place broker orders.
