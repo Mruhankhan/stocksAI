@@ -2,7 +2,15 @@
 
 A cinematic market-intelligence homepage, a professional charting terminal and a quantitative backtesting terminal for US stocks. The homepage introduces the product with a Three.js market scene; the terminal adds real provider data, six timeframes, indicators, drawings, replay, watchlists, local alerts and optional AI analysis; the backtesting terminal runs rule-based strategies on real adjusted history.
 
-The folder layout, module boundaries and import aliases are described in `docs/architecture/PROJECT_STRUCTURE.md`.
+**New to the codebase? Start with [`START_HERE.md`](START_HERE.md)** — it maps
+every folder and answers "I want to change X, where do I go?".
+
+Deeper documentation:
+
+- [`docs/PROJECT_DIRECTORY_GUIDE.md`](docs/PROJECT_DIRECTORY_GUIDE.md) — what every folder is for
+- [`docs/FILE_REFERENCE.md`](docs/FILE_REFERENCE.md) — what every source file does
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — how frontend, backend, market data, AI and the quant engines communicate
+- [`docs/architecture/PROJECT_STRUCTURE.md`](docs/architecture/PROJECT_STRUCTURE.md) — structural policy and import aliases
 
 
 Open **Terminal → Instrument** for Overview, News, Fundamentals and Events.
@@ -52,7 +60,7 @@ On Windows, `npm run stocksAI` builds and serves the app in one step and opens t
 ## Features
 
 - Lazy-loaded Three.js cinematic scene with reduced-motion and WebGL fallbacks.
-- Quantitative backtesting engine (`src/lib/quant/ema-crossover.js`): EMA-crossover signals evaluated at candle close with next-open execution, intrabar protective stop-loss and take-profit fills (conservative stop-before-target ordering, no same-candle re-entry), fees, slippage, position sizing, an equity ledger, and verified metrics (CAGR, Sharpe, Sortino, drawdown, VaR/CVaR, profit factor, expectancy, losing streaks).
+- Quantitative backtesting engine (`frontend/lib/quant/`): rules engine with next-open execution, intrabar protective stop-loss and take-profit fills (conservative stop-before-target ordering, no same-candle re-entry), fees, slippage, position sizing, an equity ledger, and verified metrics (CAGR, Sharpe, Sortino, drawdown, VaR/CVaR, profit factor, expectancy, losing streaks). The reference EMA-crossover engine (`frontend/lib/quant/ema-crossover.js`) is kept in exact numeric parity with the Python research engine.
 - Backtesting terminal (`/backtest.html`, opened by the terminal's Backtest button): rule-based strategy builder, historical explorer, backtests on real adjusted history with explicit execution assumptions, candle-by-candle replay trading, analytics, risk, optimisation with out-of-sample validation and walk-forward, and a simulated paper account. See `docs/architecture/BACKTEST_TERMINAL.md`.
 - Six timeframes: 1m, 5m, 10m, 15m, 30m, and 1H.
 - High-DPI candlesticks, volume, crosshair, cursor-centered zoom, panning, and keyboard chart controls.

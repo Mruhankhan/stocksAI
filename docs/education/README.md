@@ -36,4 +36,4 @@ The implementation uses contextual, task-focused guidance and progressive disclo
 
 See [terminal UX review](ux-review.md), [research browser QA](qa-research.md), [workspace browser QA](qa-workspaces.md) and [live workflow checks](qa-live.md). The workspace reports distinguish source inspection, rendered target checks and actual backend-dependent workflows.
 
-The local production build passed, as did 96 JavaScript tests and 156 Python tests, with one Python test skipped. The build reported a large-chunk warning. The interactive tutorial smoke test passed rail Help, real watchlist persistence, Back and Next, exit, resume, refresh and mobile Help checks without page errors. Run `node scripts/tutorial-qa.mjs` to repeat it with the local app and backend running.
+The local production build passed, as did 96 JavaScript tests and 156 Python tests, with one Python test skipped. The build reported a large-chunk warning. The interactive tutorial smoke test passed rail Help, real watchlist persistence, Back and Next, exit, resume, refresh and mobile Help checks without page errors. Run `node scripts/qa/tutorial-qa.mjs` to repeat it with the local app and backend running.

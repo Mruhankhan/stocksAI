@@ -14,4 +14,4 @@ Completion and resume positions are stored in the browser. Data-dependent contro
 
 Edit the specifications in `docs/education/*.json` and the additional lessons in `frontend/tutorial/*-details.js`. Tour assembly lives in `frontend/tutorial/tours.js` and interaction handling in `frontend/tutorial/controller.js`.
 
-Run `node scripts/education-inventory.mjs` to regenerate the inventory. Run `npm run build` and `npm test` for build and unit checks. With the local application and backend running, `node scripts/tutorial-qa.mjs` and `node scripts/education-research-qa.mjs` exercise browser navigation. See the [review reports](education/README.md#review-and-verification) for tested workflows and limitations.
+Run `node scripts/qa/education-inventory.mjs` to regenerate the inventory. Run `npm run build` and `npm test` for build and unit checks. With the local application and backend running, `node scripts/qa/tutorial-qa.mjs` and `node scripts/qa/education-research-qa.mjs` exercise browser navigation. See the [review reports](../education/README.md#review-and-verification) for tested workflows and limitations.

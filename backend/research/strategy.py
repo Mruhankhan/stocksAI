@@ -1,6 +1,6 @@
 """Strategy execution engine for research experiments.
 
-Execution semantics are a faithful port of ``src/lib/quant/ema-crossover.js`` so a
+Execution semantics are a faithful port of ``frontend/lib/quant/ema-crossover.js`` so a
 research experiment and the browser backtest produce the same trades for the
 same candles. The parity is enforced by one shared golden fixture
 (``tests/fixtures/ema_parity.json``) asserted from both node and python.
@@ -197,7 +197,7 @@ def validate_candles(candles, slow):
 
 
 def calculate_ema(candles, length):
-    """EMA seeded with the first close (identical to ``src/lib/chart-math.js``)."""
+    """EMA seeded with the first close (identical to ``frontend/lib/chart-math.js``)."""
     multiplier = 2 / (length + 1)
     ema = None
     values = []
