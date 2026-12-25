@@ -1,6 +1,6 @@
 # stocksAI AUREON workstation guide
 
-The [progress log](../../PROGRESS.md) tracks verification and remaining work. The [design system](../../design.md) lists the palette, layout and typography. The four research pages keep their original URLs. The narrative homepage remains separate.
+The [progress log](../progress/PROGRESS.md) tracks verification and remaining work. The [design system](../design/design.md) lists the palette, layout and typography. The four research pages keep their original URLs. The narrative homepage remains separate.
 
 ## Run locally
 

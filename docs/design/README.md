@@ -1,5 +1,10 @@
 # Non-home workspace design review
 
+> Historical report of the December 2026 workspace restyle. The `src/...` paths
+> listed in section A are historical: that tree was retired and the code now
+> lives under `frontend/` (see `docs/PROJECT_DIRECTORY_GUIDE.md`). Screenshot
+> folders were consolidated into `docs/design/`.
+
 ## A. Files modified
 
 - `src/app/shell/shell.css`
@@ -16,31 +21,31 @@
 
 ## B. Files created
 
-- `docs/design-review/README.md`
-- `docs/design-review/before/terminal-1440.png`
-- `docs/design-review/before/terminal-390.png`
-- `docs/design-review/before/backtest-1440.png`
-- `docs/design-review/before/backtest-390.png`
-- `docs/design-review/before/portfolio-1440.png`
-- `docs/design-review/before/portfolio-390.png`
-- `docs/design-review/before/maritime-1440.png`
-- `docs/design-review/before/maritime-390.png`
-- `docs/design-review/after/terminal-1440.png`
-- `docs/design-review/after/terminal-1280.png`
-- `docs/design-review/after/terminal-768.png`
-- `docs/design-review/after/terminal-390.png`
-- `docs/design-review/after/backtest-1440.png`
-- `docs/design-review/after/backtest-1280.png`
-- `docs/design-review/after/backtest-768.png`
-- `docs/design-review/after/backtest-390.png`
-- `docs/design-review/after/portfolio-1440.png`
-- `docs/design-review/after/portfolio-1280.png`
-- `docs/design-review/after/portfolio-768.png`
-- `docs/design-review/after/portfolio-390.png`
-- `docs/design-review/after/maritime-1440.png`
-- `docs/design-review/after/maritime-1280.png`
-- `docs/design-review/after/maritime-768.png`
-- `docs/design-review/after/maritime-390.png`
+- `docs/design/README.md`
+- `docs/design/before/terminal-1440.png`
+- `docs/design/before/terminal-390.png`
+- `docs/design/before/backtest-1440.png`
+- `docs/design/before/backtest-390.png`
+- `docs/design/before/portfolio-1440.png`
+- `docs/design/before/portfolio-390.png`
+- `docs/design/before/maritime-1440.png`
+- `docs/design/before/maritime-390.png`
+- `docs/design/after/terminal-1440.png`
+- `docs/design/after/terminal-1280.png`
+- `docs/design/after/terminal-768.png`
+- `docs/design/after/terminal-390.png`
+- `docs/design/after/backtest-1440.png`
+- `docs/design/after/backtest-1280.png`
+- `docs/design/after/backtest-768.png`
+- `docs/design/after/backtest-390.png`
+- `docs/design/after/portfolio-1440.png`
+- `docs/design/after/portfolio-1280.png`
+- `docs/design/after/portfolio-768.png`
+- `docs/design/after/portfolio-390.png`
+- `docs/design/after/maritime-1440.png`
+- `docs/design/after/maritime-1280.png`
+- `docs/design/after/maritime-768.png`
+- `docs/design/after/maritime-390.png`
 
 ## C. Protected files
 

@@ -94,7 +94,7 @@ tests passed, including the saved-style regression test. Visual review remains o
 
 **The research workspaces are usable. The full design brief remains partially implemented.** The original redesign started from `cf85351`. Work resumed at `fe600bf` on `main`, tracking [Mruhankhan/stocksAI](https://github.com/Mruhankhan/stocksAI). This checkpoint preserves the upstream font import fix from `15b474c` and includes the workspace, testing and documentation updates below. No broker connection or live orders were added.
 
-- Read the [workstation guide and source map](docs/handoffs/AUREON.md) and [design system](design.md). The user supplied two reference images and the 33-section AUREON brief. Use them for layout, hierarchy and interaction design. Keep reported values tied to available sources.
+- Read the [workstation guide and source map](../Archive/AUREON.md) and [design system](../design/design.md). The user supplied two reference images and the 33-section AUREON brief. Use them for layout, hierarchy and interaction design. Keep reported values tied to available sources.
 - Start with `git status --short`. Preserve existing work. Use `npm run backend` on 4185 and `npm run dev -- --port 4296 --strictPort` for the frontend. The [local terminal](http://127.0.0.1:4296/terminal.html) and [screenshot gallery](http://127.0.0.1:4296/captures/aureon/review.html) use this port.
 - The gallery, screenshots and raw logs are local, ignored files. Keep this tracked progress log up to date after each milestone. The next engineering priorities are described below.
 

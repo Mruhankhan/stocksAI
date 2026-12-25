@@ -1,5 +1,11 @@
 # StocksAI handoff
 
+> **Archived.** This folder holds superseded handoff, audit and research
+> documents. Paths such as `src/cinematic/` and `server.py` are historical;
+> the authoritative layout is described in `docs/PROJECT_DIRECTORY_GUIDE.md`
+> and `docs/ARCHITECTURE.md`. The consolidated handoffs from the former
+> `docs/handoffs/` folder live here as well.
+
 Last checkpoint: the quantitative backtesting engine (fixed execution ordering, compatibility wrapper, 32 deterministic tests) and the complete cinematic homepage styling landed on `main` after this file was written. Items 1 and 2 below are done and verified; the remaining items are unchanged.
 
 ## Start here

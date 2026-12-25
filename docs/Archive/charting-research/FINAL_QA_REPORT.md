@@ -128,16 +128,16 @@ All loaded real market data (no illustrative/simulated data). Feed badges show r
 
 | File | Purpose |
 |---|---|
-| `docs/charting-research/FINAL_QA_REPORT.md` | This report |
-| `docs/charting-research/verify-env.mjs` | Environment verification script |
-| `docs/charting-research/explore-tv.mjs` | TradingView DOM exploration |
-| `docs/charting-research/phase1-screenshots.mjs` | Phase 1 matching viewport screenshots |
-| `docs/charting-research/tv-ui-explore.mjs` | TradingView UI control exploration |
-| `docs/charting-research/tv-interaction-test.mjs` | TradingView interaction test |
-| `docs/charting-research/stocksai-comprehensive-test.mjs` | StocksAI comprehensive feature test |
-| `docs/charting-research/multi-chart-test.mjs` | Multi-chart layout test |
-| `docs/charting-research/capture-states.mjs` | Chart state capture script |
-| `docs/charting-research/final-screenshots.mjs` | Final report screenshot script |
+| `docs/Archive/charting-research/FINAL_QA_REPORT.md` | This report |
+| `docs/Archive/charting-research/verify-env.mjs` | Environment verification script |
+| `docs/Archive/charting-research/explore-tv.mjs` | TradingView DOM exploration |
+| `docs/Archive/charting-research/phase1-screenshots.mjs` | Phase 1 matching viewport screenshots |
+| `docs/Archive/charting-research/tv-ui-explore.mjs` | TradingView UI control exploration |
+| `docs/Archive/charting-research/tv-interaction-test.mjs` | TradingView interaction test |
+| `docs/Archive/charting-research/stocksai-comprehensive-test.mjs` | StocksAI comprehensive feature test |
+| `docs/Archive/charting-research/multi-chart-test.mjs` | Multi-chart layout test |
+| `docs/Archive/charting-research/capture-states.mjs` | Chart state capture script |
+| `docs/Archive/charting-research/final-screenshots.mjs` | Final report screenshot script |
 
 ### 4.3 Features implemented
 

@@ -1,7 +1,7 @@
 """Regression tests for the 2026-12 recovery session.
 
 Each test pins a defect that was found while running the app against real
-providers (see docs/handoffs/PROJECT_RECOVERY_AUDIT.md). All tests are hermetic: the
+providers (see docs/Archive/PROJECT_RECOVERY_AUDIT.md). All tests are hermetic: the
 provider HTTP layer is replaced by recorded-shape payloads.
 """
 import asyncio
