@@ -1,7 +1,7 @@
 // Browser persistence for the backtesting terminal (localStorage).
 // Strategies and experiment summaries are small JSON documents; candles are
 // never stored — experiments keep their data fingerprint and are re-run from
-// the provider. Paper-trading state lives in src/lib/quant/paper.js.
+// the provider. Paper-trading state lives in frontend/lib/quant/paper.js.
 const KEYS = {
   strategies: 'stocksai.bt.strategies.v1',
   draft: 'stocksai.bt.draft.v1',

@@ -2,7 +2,7 @@
  * Portfolio research analytics.
  *
  * Risk numbers (Sharpe, Sortino, volatility, drawdown, VaR/CVaR) are computed
- * by reusing `src/lib/quant/metrics.js` — the same audited implementation
+ * by reusing `frontend/lib/quant/metrics.js` — the same audited implementation
  * the backtesting engine and homepage use. This module only adds multi-asset
  * composition: alignment, allocation, correlation/covariance, risk
  * contribution, diversification and benchmark comparison.

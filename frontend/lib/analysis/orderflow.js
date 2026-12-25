@@ -1,7 +1,7 @@
 /**
  * Order-flow analytics derived ONLY from OHLCV candles.
  *
- * Data honesty contract (see docs/PHASE2_REPORT.md):
+ * Data honesty contract:
  * - Every number produced here is an ESTIMATE computed from the displayed
  *   candles. Without a bid/ask or tick provider it is impossible to know the
  *   aggressor side, the order book, or individual trades.

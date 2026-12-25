@@ -1,6 +1,6 @@
 /* Hallmark · shape: app screen · genre: atmospheric · theme: Solarized Dark (amber/gold institutional terminal) · density: professional chart workstation
  * surface: precision, warm near-black surfaces, ruled panes · signature: the live chart, not the shell
- * scope: app · redesign: restyle · color: canonical tokens in src/styles/tokens.css · motion: state only */
+ * scope: app · redesign: restyle · color: canonical tokens in frontend/styles/tokens.css · motion: state only */
 /* StocksAI global shell and shared visual system.
  * Layer order: tokens/base â†’ terminal workspace â†’ this file (shell + shared refinements).
  * The shell only frames existing components; it does not own chart or research logic. */
