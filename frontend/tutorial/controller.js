@@ -4,7 +4,7 @@ import './tutorial.css';
 import { tours } from './tours.js';
 
 const routes = { terminal: '/terminal.html', backtest: '/backtest.html', portfolio: '/portfolio.html', maritime: '/maritime.html', home: '/' };
-const route = Object.keys(routes).find(key => location.pathname === routes[key]) || 'home';
+const route = location.pathname==='/expert.html' ? 'terminal' : Object.keys(routes).find(key => location.pathname === routes[key]) || 'home';
 const KEY = 'stocksai.tutorial.v1', ACTIVE = 'stocksai.tutorial.active';
 const read = (store, key, fallback) => { try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (store, key, value) => { try { store.setItem(key, JSON.stringify(value)); } catch {} };
@@ -74,6 +74,7 @@ function prepare(tour, step) {
   if (['#watchlist-add-form', '#alert-form', '#watchlist', '#alert-list', '#alert-condition', '#alert-price'].includes(step.target) && !visible($(step.target))) {
     $('[data-shell-action="watchlist"]')?.click();
   }
+  if (step.target === '#shell-rail' && $('.island-toggle')) return '.island-toggle';
   if (step.target === '#shell-rail' && matchMedia('(max-width: 1000px)').matches) return '.shell-menu-button';
   if (['[data-shell-command]', '[data-shell-help]'].includes(step.target) &&
       matchMedia('(max-width: 1000px)').matches && $('#shell-rail') && !$('#shell-rail').classList.contains('is-open')) {
@@ -232,7 +233,14 @@ function openMenu(button) {
   menu = document.createElement('section'); menu.className = 'tour-menu'; menu.id = 'stocksai-tutorials-panel';
   menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Tutorials');
   const local = tours.filter(t => t.routes.includes(route));
-  const row = t => `<div class="tour-menu-row"><button data-start="${escape(t.id)}">${escape(t.name)}<small>${t.steps.length} lessons</small></button>${Number.isInteger(progress.positions[t.id]) ? `<button data-resume="${escape(t.id)}">Resume</button>` : ''}</div>`;
+  const row = t => {
+    const total=t.steps.length;
+    const resume=Number.isInteger(progress.positions[t.id]);
+    const done=progress.completed.includes(t.id)?total:Math.max(0,Math.min(total,progress.positions[t.id]||0));
+    return `<div class="tour-menu-row"><button data-start="${escape(t.id)}">${escape(t.name)}
+      <small>${done} / ${total} lessons</small><span class="lesson-glass" aria-hidden="true"><i style="width:${total?done/total*100:0}%"></i></span></button>
+      ${resume?`<button data-resume="${escape(t.id)}">Resume</button>`:''}</div>`;
+  };
   menu.innerHTML = `<header><strong>Tutorials</strong><button data-close aria-label="Close Tutorials">×</button></header>
     <p>Choose a workflow to learn in the application.</p>
     <h3>This workspace</h3>${local.map(row).join('') || '<p>No workspace-specific lessons.</p>'}
@@ -295,3 +303,13 @@ function mount() {
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount, { once: true });
 else mount();
+
+
+if(route!=='terminal'){
+  import('../terminal/aureon-island/workspace-island.js').then(({mountWorkspaceIsland})=>{
+    const openPanel=id=>location.assign('/terminal.html?panel='+encodeURIComponent(id));
+    const island=mountWorkspaceIsland({reveal:openPanel,menu:()=>openPanel('workspace'),
+      switchMode:()=>location.assign('/expert.html'),reset:()=>openPanel('reset-layout')});
+    island.setExpert(false);
+  });
+}

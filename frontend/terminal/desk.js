@@ -168,6 +168,7 @@ export function mountDesk(state, chart, load) {
     mountCorrelation(matrix,new Map(entries));
   });
   function action(key) {
+    if(key==='reset-layout') {desk.reset();history.replaceState(null,'',location.pathname);return;}
     if(key==='workspace') return desk.menu();
     if(key==='chart') return desk.maximize('chart');
     if(key==='settings') {

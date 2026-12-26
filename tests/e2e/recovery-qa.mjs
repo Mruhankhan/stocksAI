@@ -79,7 +79,9 @@ async function main() {
     await page.goto(origin+'/terminal.html?symbol=AAPL&interval=1m',{waitUntil:'domcontentloaded'});
     const offline=await probe(page,'offline');
     assert.ok(offline.errorShown && !/\d/.test(offline.headerPrice));
-    await page.click('.inst-trigger');
+    await page.click('.island-toggle');
+    if(!await page.$eval('[data-panel-id=news]',node=>!node.hidden)) await page.click('.island-page');
+    await page.click('[data-panel-id=news]');
     await page.waitForSelector('.au-news-drawer [data-status="unavailable"]');
     assert.equal(await page.$('.au-news-drawer .inst-news'),null);
     await page.click('[aria-label="Close news panel"]');
@@ -88,7 +90,9 @@ async function main() {
     await page.click('#retry-chart');
     const recovered=await probe(page,'recovered');
     assert.ok(!recovered.errorShown && recovered.canvasPainted);
-    await page.click('.inst-trigger');
+    await page.click('.island-toggle');
+    if(!await page.$eval('[data-panel-id=news]',node=>!node.hidden)) await page.click('.island-page');
+    await page.click('[data-panel-id=news]');
     await page.click('.au-news-drawer [aria-label="Refresh news"]');
     await page.waitForSelector('.au-news-drawer .inst-news a[href^="https://"]');
     console.log('PASS production chart and News recovered without reloading the page');

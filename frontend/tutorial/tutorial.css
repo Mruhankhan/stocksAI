@@ -134,3 +134,12 @@
  .driver-overlay path { transition: none; }
  .tour-launcher, .tour-control-row button, .tour-menu button, .tour-welcome button { transition: none; }
 }
+
+
+.lesson-glass {display:block;position:relative;overflow:hidden;background:#070a0f;border:1px solid #514126;height:9px;border-radius:20px;margin-top:6px;box-shadow:inset 0 1px 3px black}
+.lesson-glass i {display:block;height:100%;background:linear-gradient(#fff1a6,#f5be41 40%,#b47509);border-radius:inherit;box-shadow:inset -2px 0 1px #ffec8b,0 0 8px #eab30899;transform-origin:left}
+.lesson-glass:after {content:'';position:absolute;inset:1px 3px auto;height:1px;background:#fff4;border-radius:inherit}
+@media(prefers-reduced-motion:no-preference){
+  .tour-menu-row:hover .lesson-glass i {animation:lesson-slosh .6s ease-out}
+  @keyframes lesson-slosh {30%{transform:scaleX(.96) skewX(-14deg)}65%{transform:skewX(9deg)}}
+}

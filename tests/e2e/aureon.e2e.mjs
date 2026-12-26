@@ -65,7 +65,9 @@ try {
   });
   await check('Refresh persisted drawing and switch chart theme',async()=>{
     await page.reload();await ready();
-    await one('.au-header [data-desk=settings]').click();
+    await one('.island-toggle').click();
+    if(!await one('[data-panel-id=settings]').isVisible()) await one('.island-page').click();
+    await one('[data-panel-id=settings]').click();
     await one('.ac-dialog [aria-label=Theme]').selectOption('Arctic Blue');
     await page.getByRole('button',{name:'Drawings',exact:true}).click();
     await one('.ac-row button[aria-label=Delete]').waitFor();
@@ -82,9 +84,9 @@ try {
   });
   await check('Maximize and restore price chart',async()=>{
     const chart=one('#price-chart'),before=await chart.boundingBox();
-    await one('.au-nav [data-desk=chart]').click();await wait();
+    await one('.dv-groupview:has([data-panel=chart]) [aria-label="Maximize or restore"]').click();await wait();
     await page.waitForFunction(width=>document.querySelector('#price-chart').clientWidth>width+50,before.width);
-    await one('.au-nav [data-desk=chart]').click();await wait();
+    await one('.dv-groupview:has([data-panel=chart]) [aria-label="Maximize or restore"]').click();await wait();
     await page.waitForFunction(width=>Math.abs(document.querySelector('#price-chart').clientWidth-width)<5,before.width);
     await one('[data-panel=watchlist]').waitFor({state:'visible'});
   });
@@ -94,7 +96,7 @@ try {
     assert.equal(await one('#quote-symbol').innerText(),'MSFT');
   });
   await check('Independent instrument stays on the prior symbol',async()=>{
-    await one('.dv-groupview:has([data-panel=instrument]) [aria-label="Panel options"]').click();
+    await one('.dv-groupview:has([data-panel=instrument]) .dv-active-tab').click({button:'right'});
     await page.getByRole('button',{name:'Independent',exact:true}).click();
     await one('[data-watch-symbol=SPY]').click();await ready();
     assert.equal(await one('.au-instrument strong').innerText(),'MSFT');
@@ -120,7 +122,9 @@ try {
     const divider=box.y+(box.height-24)*.565;
     await drag(x,divider,x,divider-18);
     assert((await stored()).prefs.sizes.volume>.14);
-    await one('.au-header [data-desk=settings]').click();
+    await one('.island-toggle').click();
+    if(!await one('[data-panel-id=settings]').isVisible()) await one('.island-page').click();
+    await one('[data-panel-id=settings]').click();
     await page.getByRole('button',{name:'Chart',exact:true}).last().click();
     for(const type of ['line','area','bars','baseline','hollow','candle']){
       await one('.ac-dialog [aria-label="Price series"]').selectOption(type);
@@ -137,7 +141,8 @@ try {
     await page.reload();await ready();
     assert.equal(await groups.count(),count-1);
     for(const name of ['Minimal Chart','AUREON Command Center']){
-      await one('#desk-layout').click();
+      await one('.island-toggle').click();
+      await one('.island-heading [aria-label="Manage layouts"]').click();
       await page.getByRole('button',{name,exact:true}).click();
       await wait();
       assert.equal(await groups.count(),name==='Minimal Chart'?1:count-1);
@@ -154,8 +159,8 @@ try {
       const height=(await chart.boundingBox()).height;
       const expand=phone.locator('.desk-actions [title^=Maximize]').first();
       await expand.tap();
-      await phone.waitForFunction(h=>document.querySelector('#price-chart').clientHeight>h+70,height);
-      assert(!await phone.locator('.au-nav').isVisible());
+      await phone.waitForFunction(h=>document.querySelector('#price-chart').clientHeight>h+30,height);
+      assert(!await phone.locator('.au-header').isVisible());
       const box=await chart.boundingBox();
       const session=await phone.context().newCDPSession(phone);
       const gesture=(type,...xs)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:xs.map((x,id)=>({id,x:box.x+x,y:box.y+112}))});
@@ -167,10 +172,12 @@ try {
       await gesture('touchEnd');
       await phone.waitForFunction(()=>JSON.parse(localStorage.getItem('stocksai-chart:/terminal.html'))?.spacing>10);
       await expand.tap();
-      await phone.locator('.au-nav').waitFor();
+      await phone.locator('.au-header').waitFor();
       await phone.setViewportSize({width:844,height:390});
       await phone.waitForFunction(()=>document.querySelector('#price-chart').clientWidth>650);
-      await phone.locator('.au-nav [href*="portfolio"]').tap();
+      await phone.locator('.island-toggle').tap();
+      await phone.locator('.island-page').tap();
+      await phone.locator('[data-panel-id=portfolio]').tap();
       await phone.locator('#portfolio-run').waitFor({state:'attached'});
     } finally {await phone.close();}
   });

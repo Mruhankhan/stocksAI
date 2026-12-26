@@ -1,5 +1,4 @@
 import { icon } from '#components/icons.js';
-import { brandMarkup } from '#components/brand.js';
 import './aureon.css';
 
 export const actions = [
@@ -10,26 +9,10 @@ export const actions = [
 ];
 
 export function mountNavigation(app, workspace, routes, rail, openCommand, help) {
-  const link = (key, label, glyph) => {
-    const route = routes.find(item => item.key === key);
-    const content = (glyph ? icon(glyph,20) : '') + '<span>' + label + '</span>';
-    return route ? '<a href="' + route.href + '"' + (workspace === key ? ' aria-current="page"' : '') + '>' + content + '</a>'
-      : '<button type="button" data-desk="' + key + '">' + content + '</button>';
-  };
   const header = document.createElement('header');
   header.className = 'au-header';
-  header.innerHTML = `<a class="au-brand" href="/" aria-label="stocksAI AUREON">${brandMarkup()}</a>
-    <nav aria-label="Workspaces">${link('terminal','Terminal')}${link('backtest','Backtesting')}${link('portfolio','Portfolio')}${link('maritime','Maritime')}</nav>
-    ${workspace === 'terminal' ? '' : '<button data-desk="workspace" aria-label="Manage workspaces" title="Manage workspaces">'+icon('plus')+'</button>'}
-    <button class="au-find" data-desk="search" aria-label="Search symbols and commands">${icon('search',17)}<span>Search symbols, commands, or data…</span><kbd>${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button>
-    <button data-desk="alerts" aria-label="Price alerts" title="Price alerts">${icon('bell')}</button>
-    <button data-desk="settings" aria-label="Chart settings" title="Chart settings">${icon('settings')}</button>`;
+  header.innerHTML = `<button class="au-find" data-desk="search" aria-label="Search symbols and commands">${icon('search',17)}<span>Search symbols, commands, or data…</span><kbd>${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button>`;
   app.prepend(header);
-  const nav = document.createElement('nav');
-  nav.className = 'au-nav';
-  nav.setAttribute('aria-label','Research tools');
-  nav.innerHTML = [['terminal','Market','trend'],['chart','Chart','candle'],['backtest','Backtest','replay'],['portfolio','Portfolio','portfolio'],['maritime','Maritime','globe'],['news','News','list'],['events','Calendar','calendar'],['workspace','Workspace','layers']].map(item => link(...item)).join('');
-  rail.prepend(nav);
   function act(key) {
     if (key === 'search') return openCommand();
     if (key === 'shortcuts') return help();

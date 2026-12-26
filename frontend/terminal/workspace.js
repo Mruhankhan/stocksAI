@@ -1,3 +1,5 @@
+import { panelFolding } from './panel-folding.js';
+import { addIslandTools } from './aureon-island/island-tools.js';
 import { createDockview, themeDark } from 'dockview';
 import 'dockview/dist/styles/dockview.css';
 import { icon } from '#components/icons.js';
@@ -15,7 +17,7 @@ const terminalPresets = {
   'Custom Workspace': [['chart','results']]
 };
 const expertName = 'AUREON Expert';
-const expertPreset = [['overview','sectors'],['chart','compare'],['allocation','correlation']];
+const expertPreset = [];
 const colors = ['Gold','Cyan','Violet','Emerald','Independent'];
 const isExpert = () => location.pathname === '/expert.html';
 const mode = () => innerWidth <= 640 || (innerWidth <= 960 && innerHeight <= 500) ? 'phone' : innerWidth <= 1100 ? 'tablet' : 'desktop';
@@ -28,6 +30,7 @@ const read = key => {
 };
 export function mountWorkspace(root, panels, onLink) {
   const app = root.closest('.terminal-app');
+  addIslandTools(panels);
   const parked = document.createElement('div');
   parked.hidden = true;
   app.append(parked);
@@ -44,6 +47,7 @@ export function mountWorkspace(root, panels, onLink) {
   dialog.className = 'desk-dialog';
   document.body.append(dialog);
   dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
+  const folding=panelFolding({maximize:p=>maximize(p),options:panelOptions,save:persist,touchTab:(...args)=>island.touchTab(...args)});
   const dock = createDockview(root, {
     theme:{...themeDark, gap:5},
     floatingGroupBounds:'boundedWithinViewport',
@@ -69,27 +73,7 @@ export function mountWorkspace(root, panels, onLink) {
         }
       };
     },
-    createRightHeaderActionComponent(group) {
-      const element = document.createElement('div');
-      element.className = 'desk-actions';
-      element.innerHTML = `<button title="Panel options" aria-label="Panel options">${icon('more',16)}</button><button title="Maximize or restore" aria-label="Maximize or restore">${icon('expand',14)}</button>`;
-      const [more, zoom] = element.children;
-      more.onclick = () => panelOptions(group.activePanel);
-      zoom.onclick = () => maximize(group.activePanel);
-      // Mobile Chrome may suppress the compatibility click after a pinch.
-      let touch;
-      zoom.addEventListener('touchstart',event=>{
-        touch=event.touches.length===1 ? event.touches[0] : null;
-      },{passive:true});
-      zoom.addEventListener('touchend',event=>{
-        const end=event.changedTouches[0];
-        if (!touch || !event.cancelable || event.touches.length ||
-            Math.hypot(touch.clientX-end.clientX,touch.clientY-end.clientY)>10) return;
-        event.preventDefault();
-        zoom.click();
-      },{passive:false});
-      return {element,init(){},dispose(){}};
-    }
+    createRightHeaderActionComponent:folding.create
   });
   const focus = enabled => app.classList.toggle('desk-focus',enabled);
   const focused = () => app.classList.contains('desk-focus');
@@ -98,6 +82,7 @@ export function mountWorkspace(root, panels, onLink) {
   });
   const maximize = panel => {
     if (!panel) return;
+    folding.expand(panel.api.group);
     if (size === 'phone') {
       panel.api.setActive();
       focus(!focused());
@@ -108,17 +93,19 @@ export function mountWorkspace(root, panels, onLink) {
   };
   function add(id, referencePanel, direction, dimensions = {}) {
     return dock.addPanel({id,component:id,title:panels[id].title,renderer:'onlyWhenVisible',
-      minimumWidth: size === 'phone' ? 130 : 175, minimumHeight: 68,
+      minimumWidth: size === 'phone' ? 130 : 175, minimumHeight: 33,
       ...(referencePanel ? {position:{referencePanel,direction}} : {}), ...dimensions});
   }
   function reveal(id) {
     if (dock.hasMaximizedGroup()) dock.exitMaximizedGroup();
     const panel = dock.getPanel(id) || add(id, dock.activePanel, 'within');
+    folding.expand(panel.api.group);
     panel.api.setActive();
     return panel;
   }
   function initial(name) {
     const cols = presets[name] || presets[first];
+    if (!cols.length) return;
     const all = cols.flat();
     const width = root.clientWidth, height = root.clientHeight;
     if (size !== 'desktop') {
@@ -159,8 +146,9 @@ export function mountWorkspace(root, panels, onLink) {
     dock.getPanel('chart')?.api.setActive();
   }
   function persist() {
-    if (loading || !dock.panels.length) return;
-    const entry = {name:current,mode:size,links:{...links},layout:dock.toJSON()};
+    if (loading) return;
+    root.classList.toggle('empty-desk',!dock.panels.length);
+    const entry = {name:current,mode:size,links:{...links},folded:folding.snapshot(),layout:dock.toJSON()};
     store.layouts = store.layouts.filter(item => item?.name !== current || item.mode !== size);
     store.layouts.push(entry);
     store.current = {...store.current,[size]:current};
@@ -180,12 +168,13 @@ export function mountWorkspace(root, panels, onLink) {
     try {
       if (item) {
         const ids = Object.keys(item.layout.panels);
-        if (!ids.length || ids.some(id=>!Object.hasOwn(panels,id)) || item.layout.popoutGroups?.length) throw Error();
+        if (ids.some(id=>!Object.hasOwn(panels,id)) || item.layout.popoutGroups?.length) throw Error();
         for (const id of ids) {
           if (colors.includes(item.links?.[id])) links[id] = item.links[id];
           Object.assign(item.layout.panels[id],{id,component:id,title:panels[id].title,renderer:'onlyWhenVisible'});
         }
-        dock.fromJSON(item.layout);
+        if(ids.length) dock.fromJSON(item.layout);
+        folding.restore(item.folded);
       } else initial(current);
     } catch {
       dock.clear(); current = first; links = {}; initial(first);
@@ -211,7 +200,6 @@ export function mountWorkspace(root, panels, onLink) {
       return el;
     };
   }
-  const collapsed = new WeakMap();
   function panelOptions(panel) {
     if (!panel) return;
     const id = panel.id, api = panel.api, group = api.group;
@@ -219,10 +207,7 @@ export function mountWorkspace(root, panels, onLink) {
     button(focused() || api.isMaximized()?'Restore':'Maximize',()=>maximize(panel));
     if (size==='desktop' && api.location.type==='grid') {
       button('Float panel',()=>dock.addFloatingGroup(panel,{width:Math.min(680,root.clientWidth*.7),height:Math.min(500,root.clientHeight*.7)}));
-      button(collapsed.has(group)?'Expand':'Collapse',()=>{
-        if (collapsed.has(group)) { api.setSize({height:collapsed.get(group)}); collapsed.delete(group); }
-        else { collapsed.set(group,group.api.height); api.setSize({height:68}); }
-      });
+
     }
     button('Close panel',()=>{focus(false);api.close();});
     button('Manage workspace',menu);
@@ -285,7 +270,19 @@ export function mountWorkspace(root, panels, onLink) {
   }
   const standardTitle = document.title;
   const island = mountWorkspaceIsland({
-    panels, dock, reveal, menu,
+    panels, dock, reveal, menu, root,
+    reset:()=>restore(current,true),
+    place(id,zone,x,y){
+      const target=dock.panels.find(p=>p!==dock.getPanel(id) && p.api.location.type==='grid');
+      const panel=reveal(id);
+      if(zone==='float' && size!=='phone' && target){
+        const width=Math.min(510,root.clientWidth*.8),height=Math.min(380,root.clientHeight*.72);
+        dock.addFloatingGroup(panel,{width,height,x:Math.max(0,Math.min(root.clientWidth-width,x-width/2)),y:Math.max(0,Math.min(root.clientHeight-height,y-24))});
+      } else if(target && zone!=='float'){
+        panel.api.moveTo({group:target.api.group,position:zone});
+      }
+      persist();
+    },
     switchMode(enabled) {
       history.pushState(null,'',(enabled ? '/expert.html' : '/terminal.html')+location.search+location.hash);
       syncMode();
@@ -328,6 +325,6 @@ export function mountWorkspace(root, panels, onLink) {
     ...Object.keys(terminalPresets).map(name=>({group:'Layouts',label:name,run:()=>restore(name)})),
     {group:'Layouts',label:'Save layout',run:persist}
   ]}));
-  return {menu,reveal,groupOf,maximize:id=>maximize(dock.getPanel(id) || reveal(id)),
+  return {menu,reveal,reset:()=>restore(current,true),groupOf,maximize:id=>maximize(dock.getPanel(id) || reveal(id)),
     get name(){return current;}, get compact(){return size==='phone';}};
 }

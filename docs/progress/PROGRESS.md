@@ -1,6 +1,14 @@
 # stocksAI AUREON implementation log
 
-## AUREON workspace island and Expert entry
+## Route-aware AUREON island and folding panels
+
+- The Terminal header keeps search and the tutorial launcher. The island cycles through Panels, Tools and Status, using current status fields. Drag its heading between bottom corners to clear the chart or legend. Drag up on the compact pill to open it.
+- The Terminal and Expert canvas share a mounted island. Independent HTML pages mount the same component and share the preferred corner for the browser session. A fresh Expert layout is blank with the island minimized. Existing saved layouts are retained. Use Reset layout for an empty Expert canvas or the current Terminal preset.
+- Dockview owns panel locations. Missing IDs are parked, floating groups serialize with the grid, and folded group heights and widths save alongside each layout by active tab ID. X or double-click an active tab to fold. Click a tab or X to restore. Right-click a header for advanced panel actions. Drag a tab to park it, or drag a tile onto the grid to float or snap. Single-group views retain their header without a neighboring panel to resize.
+- The slider builds tension only past halfway and honors reduced motion. Lesson meters use completed tours or the saved zero-based resume position. No new dependencies.
+- Production build, structure check, 117 unit tests, offline Chrome folding tests and six responsive island sizes passed. Desktop measurements included a 215px group folding to 33px, freeing 182px for its neighbor. Physical touch devices and live providers still need manual QA.
+
+## AUREON workspace island and Expert entry (previous iteration)
 
 - The terminal header plus is replaced by a bottom-left island. Open it for panel shortcuts, layouts, the shake preference and the embedded Expert slider. Drag a Dockview tab onto the island to close it into its shortcut. Restoring uses the active group.
 - Full travel or keyboard End/Enter starts one GSAP transition. The logo rotates with travel. A 200 ms impact moves the body up to 5 px. Reduced motion bypasses the cinematic. A separate persisted preference disables only shake.
