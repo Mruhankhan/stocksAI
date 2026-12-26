@@ -1,5 +1,13 @@
 # stocksAI AUREON implementation log
 
+## Terminal recovery, navigation and Expert activation
+
+- First launch uses the six-panel Multi-Market Terminal preset. Valid standard v1 layouts migrate to stocksai.aureon.workspace.v3. Empty or corrupt standard layouts recover on boot. Closing the last panel exposes a restore card and six quick additions. Expert has its own stocksai.aureon.expert.v3 layout and starts empty.
+- The Terminal document owns the island and keeps the existing chart mounted. Backtest, Portfolio and Maritime load their existing HTML entries in a same-origin frame during Terminal navigation. Direct visits initialize a standalone island using the saved corner and expansion state. Workspace and Alt+I reopen it. Keep same-origin framing available when changing deployment headers.
+- Island shortcuts preview splits and bounded floating panels. Dockview owns ordinary tab moves. The surrounding frame handles tab drops in margins exposed by resizing. The search palette uses a gold focus ring. The Expert track starts bounded particle feedback at 25% and scales shake with progress. Reduced motion suppresses both effects.
+- Production build, structure validation and all 117 unit tests passed. Offline Chrome checks covered boot recovery, navigation, quick additions, empty canvas and gutter drops, snap previews, short screens, activation at six widths, grouped closes and border resizing. Vite still warns about chunks over 500 kB.
+- Remaining QA includes physical mobile devices and live-provider checks on deployment. Browser tests stub market requests and sockets.
+
 ## Panel boundaries and tutorial progress
 
 - Six-pixel edge detection feeds Dockview's own floating and grid divider interactions. The outer frame stores margins with the layout. CSS grid workspaces store track sizes by viewport, and the News and Tutorials drawers save their geometry separately. No visible grips were added.

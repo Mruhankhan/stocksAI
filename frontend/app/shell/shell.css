@@ -888,3 +888,12 @@ body.terminal-page .maritime-stage { min-height: 300px; }
  body.terminal-page .maritime-grid { grid-template-columns: minmax(0, 1fr); }
  body.terminal-page .maritime-grid .chart-workspace { grid-template-rows: clamp(280px, 48vw, 560px) 28px; }
 }
+
+#shell-command .shell-command-search {padding:7px 13px;gap:8px}
+#shell-command #shell-command-input {border-radius:7px;padding:0 10px}
+#shell-command #shell-command-input:focus {outline:1px solid #f5be41;outline-offset:0;box-shadow:0 0 10px #f5be4126}
+#shell-command .shell-command-foot {padding:9px 16px;gap:14px;background:#0b1018;line-height:1.35}
+#shell-command-list {scrollbar-width:thin;scrollbar-color:#967333 #070a0f}
+#shell-command-list::-webkit-scrollbar-track {background:#070a0f}
+#shell-command-list::-webkit-scrollbar-thumb {border-radius:6px;background:#967333}
+@media(max-width:490px){#shell-command .shell-command-scope{display:none}}

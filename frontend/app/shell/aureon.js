@@ -28,7 +28,20 @@ export function mountNavigation(app, workspace, routes, rail, openCommand, help)
   nav.setAttribute('aria-label','Research tools');
   nav.innerHTML = [['terminal','Market','trend'],['chart','Chart','candle'],['backtest','Backtest','replay'],['portfolio','Portfolio','portfolio'],['maritime','Maritime','globe'],['news','News','list'],['events','Calendar','calendar'],['workspace','Workspace','layers']].map(item => link(...item)).join('');
   rail.prepend(nav);
+  let routeIsland;
+  if(workspace!=='terminal' && window.name!=='aureon-workspace'){
+    import('../../terminal/aureon-island/workspace-island.js').then(({mountWorkspaceIsland})=>{
+      routeIsland=mountWorkspaceIsland({
+        reveal:id=>location.assign('/terminal.html?panel='+encodeURIComponent(id)),
+        menu:()=>location.assign('/terminal.html?panel=layouts'),
+        switchMode:()=>location.assign('/expert.html')
+      });
+      routeIsland.setExpert(false);
+      document.addEventListener('keydown',e=>{if(e.altKey && e.code==='KeyI') routeIsland.open();});
+    });
+  }
   function act(key) {
+    if (key==='workspace' && routeIsland) return routeIsland.open();
     if (key === 'search') return openCommand();
     if (key === 'shortcuts') return help();
     if (key === 'fullscreen') {

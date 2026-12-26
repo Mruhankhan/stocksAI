@@ -314,6 +314,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
 
   function navigate(href) {
     if (href === location.pathname + location.search) return;
+    if (!document.dispatchEvent(new CustomEvent('workspace-route',{cancelable:true,detail:href}))) return;
     location.href = href;
   }
 

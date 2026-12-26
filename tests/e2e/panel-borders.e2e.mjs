@@ -15,7 +15,12 @@ try{
  const grp=id=>p.locator('.dv-groupview').filter({has:p.locator('[data-panel="'+id+'"]')}).first();
 
  const wait=()=>p.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
- await grp('chart').waitFor();await wait();await p.locator('.tour-launcher').click();
+ await grp('chart').waitFor();
+ await p.locator('.island-toggle').click();
+ await p.locator('[aria-label="Manage layouts"]').click();
+ await p.getByRole('button',{name:'AUREON Command Center'}).click();
+ await p.locator('.island-toggle').click();
+ await wait();await p.locator('.tour-launcher').click();
  const menu=p.locator('.tour-menu');
  await menu.screenshot({path:'captures/island/tutorial-progress.png'});
  assert.equal(await menu.locator('.lesson-tube').count(),22);
@@ -73,8 +78,9 @@ try{
  await edges('instrument');
  await p.reload();await chart.waitFor();
  for(const id of ['alerts','compare']){
-   await p.locator('.island-toggle').click();
+   if(await p.locator('.island-toggle').getAttribute('aria-expanded')==='false') await p.locator('.island-toggle').click();
    await p.locator('[data-panel-id='+id+']').click();
+   await p.locator('.island-toggle').click();
    await wait();
    await edges(id);
  }

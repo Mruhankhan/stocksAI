@@ -1,3 +1,4 @@
+import { installWorkspacePortal } from './aureon-island/workspace-portal.js';
 import { enablePanelBorders } from './panel-borders.js';
 import { createDockview, themeDark } from 'dockview';
 import 'dockview/dist/styles/dockview.css';
@@ -5,6 +6,7 @@ import { icon } from '#components/icons.js';
 import { mountWorkspaceIsland } from './aureon-island/workspace-island.js';
 
 const terminalPresets = {
+  'Multi-Market Terminal': [['watchlist','overview','sectors'],['chart'],['instrument','correlation']],
   'AUREON Command Center': [['watchlist','overview','sectors'],['chart','results'],['instrument','allocation','correlation']],
   'Technical Research': [['watchlist','sectors'],['chart'],['instrument','results']],
   'Multi-Chart Analysis': [['watchlist','overview'],['chart','compare']],
@@ -16,16 +18,25 @@ const terminalPresets = {
   'Custom Workspace': [['chart','results']]
 };
 const expertName = 'AUREON Expert';
-const expertPreset = [['overview','sectors'],['chart','compare'],['allocation','correlation']];
+const expertPreset = [];
 const colors = ['Gold','Cyan','Violet','Emerald','Independent'];
 const isExpert = () => location.pathname === '/expert.html';
 const mode = () => innerWidth <= 640 || (innerWidth <= 960 && innerHeight <= 500) ? 'phone' : innerWidth <= 1100 ? 'tablet' : 'desktop';
 const read = key => {
   try {
-    const saved = JSON.parse(localStorage.getItem(key));
-    if (saved?.version === 1 && Array.isArray(saved.layouts) && saved.layouts.length <= 80) return saved;
+    const saved=JSON.parse(localStorage.getItem(key) ?? (key.endsWith('workspace.v3') ? localStorage.getItem('stocksai.aureon.workspace.v1') : null));
+    if ([1,3].includes(saved?.version) && Array.isArray(saved.layouts) && saved.layouts.length<=80) {
+      const layouts=saved.layouts.filter(row=>typeof row?.name==='string' && row.name && row.layout?.grid?.root &&
+        row.layout.panels && (isExpert() || Object.keys(row.layout.panels).length));
+      const current={};
+      for(const screen of ['desktop','tablet','phone']){
+        const name=saved.current?.[screen];
+        if(layouts.some(l=>l.name===name && l.mode===screen)) current[screen]=name;
+      }
+      return {version:3,layouts,current};
+    }
   } catch { /* Rebuild from the built-in layout */ }
-  return {version:1, layouts:[], current:{}};
+  return {version:3, layouts:[], current:{}};
 };
 export function mountWorkspace(root, panels, onLink) {
   const app = root.closest('.terminal-app');
@@ -34,7 +45,7 @@ export function mountWorkspace(root, panels, onLink) {
   app.append(parked);
   let expert = isExpert();
   const presets = {...terminalPresets};
-  const storageKey = () => expert ? 'stocksai.aureon.expert.v1' : 'stocksai.aureon.workspace.v1';
+  const storageKey = () => expert ? 'stocksai.aureon.expert.v3' : 'stocksai.aureon.workspace.v3';
   const defaultLayout = () => expert ? expertName : Object.keys(presets)[0];
   let key = storageKey(), first = defaultLayout(), store = read(key);
   let size = mode(), current = store.current?.[size] || first, loading = false, timer;
@@ -143,6 +154,7 @@ export function mountWorkspace(root, panels, onLink) {
   }
   function initial(name) {
     const cols = presets[name] || presets[first];
+    if(!cols.length) return;
     const all = cols.flat();
     const width = root.clientWidth, height = root.clientHeight;
     if (size !== 'desktop') {
@@ -167,6 +179,7 @@ export function mountWorkspace(root, panels, onLink) {
       const main = center[0];
       add(main);
       const sizes = {watchlist:.405, overview:.258, chart:.68, instrument:.365, allocation:.255, results:.32, sectors:.33, correlation:.35};
+      if(name===first && !expert) Object.assign(sizes,{watchlist:.32,overview:.31,sectors:.37,instrument:.53,correlation:.47});
       for (const col of cols) {
         const id = col[0];
         if (col !== center) {
@@ -175,6 +188,11 @@ export function mountWorkspace(root, panels, onLink) {
         }
       }
       for (const col of cols) {
+        if(!expert && name===first && height<710 && col.length===3){
+          add(col[1],col[0],'below',{initialHeight:Math.round(height*.53)});
+          add(col[2],col[1],'within',{inactive:true});
+          continue;
+        }
         for (let i=1;i<col.length;i++) add(col[i],col[i-1],'below');
         let total = col.reduce((sum,id)=>sum+(sizes[id]||.5),0);
         col.slice(0,-1).forEach(id=>dock.getPanel(id).api.setSize({height:Math.round((height-5*(col.length-1))*(sizes[id]||.5)/total)}));
@@ -182,9 +200,24 @@ export function mountWorkspace(root, panels, onLink) {
     }
     dock.getPanel('chart')?.api.setActive();
   }
+  const recovery=document.createElement('section');
+  recovery.className='terminal-recovery';
+  recovery.hidden=true;
+  recovery.innerHTML=`<div><strong>Build your workspace</strong>
+    <p>Drag panels here from the island or start with the multi-market layout.</p>
+    <button class="restore-terminal">Restore default terminal</button><nav aria-label="Add a panel"></nav></div>`;
+  root.parentElement.append(recovery);
+  recovery.querySelector('button').onclick=()=>restore(first,true);
+  for(const [id,label] of Object.entries({overview:'Markets',sectors:'Heatmap',watchlist:'Watchlist',correlation:'Correlation',chart:'Price Chart',instrument:'Instrument'})){
+    const chip=document.createElement('button');
+    chip.textContent=label;
+    chip.onclick=()=>{reveal(id);persist();};
+    recovery.querySelector('nav').append(chip);
+  }
   function persist() {
     if (loading) return;
-    root.classList.toggle('empty-desk',!dock.panels.length);
+    recovery.hidden=expert || dock.panels.length>0;
+    island.syncPanels();
     const entry = {name:current,mode:size,links:{...links},insets:borders.snapshot(),layout:dock.toJSON()};
     store.layouts = store.layouts.filter(item => item?.name !== current || item.mode !== size);
     store.layouts.push(entry);
@@ -212,9 +245,11 @@ export function mountWorkspace(root, panels, onLink) {
           Object.assign(item.layout.panels[id],{id,component:id,title:panels[id].title,renderer:'onlyWhenVisible'});
         }
         if(ids.length) dock.fromJSON(item.layout);
+        if(!expert && !dock.panels.length) throw Error('Empty layout');
       } else initial(current);
     } catch {
-      dock.clear(); current = first; links = {}; initial(first);
+      dock.clear(); borders.restore();dock.layout(root.clientWidth,root.clientHeight);
+      current = first; links = {}; initial(first);
     }
     for (const {node} of Object.values(panels)) if (!root.contains(node)) parked.append(node);
     loading = false;
@@ -311,23 +346,32 @@ export function mountWorkspace(root, panels, onLink) {
   }
   const standardTitle = document.title;
   const island = mountWorkspaceIsland({
-    panels, dock, reveal, menu, root,
-    place(id,zone,x,y){
-      const target=dock.panels.find(p=>p!==dock.getPanel(id) && p.api.location.type==='grid');
-      const panel=reveal(id);
-      if(zone==='float' && size!=='phone' && target){
-        const width=Math.min(510,root.clientWidth*.8),height=Math.min(380,root.clientHeight*.72);
-        dock.addFloatingGroup(panel,{width,height,x:Math.max(0,Math.min(root.clientWidth-width,x-width/2)),y:Math.max(0,Math.min(root.clientHeight-height,y-24))});
-      } else if(target && zone!=='float'){
-        panel.api.moveTo({group:target.api.group,position:zone});
+    panels, dock, root,
+    reveal(id){portal.terminal();reveal(id);},
+    menu(){portal.terminal();menu();},
+    place(id,slot,existing){
+      portal.terminal();
+      if(dock.getPanel(id) !== existing) return false;
+      if(dock.hasMaximizedGroup()) dock.exitMaximizedGroup();
+      if(slot.reset) {
+        borders.restore();
+        dock.layout(root.clientWidth,root.clientHeight);
       }
+      const {zone,width,height,x,y}=slot;
+      if(existing && zone==='float') dock.addFloatingGroup(existing,{width,height,x,y});
+      else if(zone==='float') add(id,null,null,{floating:{width,height,x,y}});
+      else if(zone==='center') reveal(id);
+      else add(id,null,null,{position:{direction:zone},initialWidth:width,initialHeight:height});
       persist();
+      return true;
     },
     switchMode(enabled) {
+      portal.leave();
       history.pushState(null,'',(enabled ? '/expert.html' : '/terminal.html')+location.search+location.hash);
       syncMode();
     }
   });
+  const portal=installWorkspacePortal(island);
   function syncMode() {
     if (expert !== isExpert()) {
       persist();
@@ -345,7 +389,11 @@ export function mountWorkspace(root, panels, onLink) {
     restore(current);
   }
   syncMode();
-  window.addEventListener('popstate',()=>{ if (expert !== isExpert()) syncMode(); });
+  function returnToWorkspace(){
+    if(!portal.active() && expert !== isExpert()) syncMode();
+  }
+  window.addEventListener('popstate',returnToWorkspace);
+  window.addEventListener('workspace-return',returnToWorkspace);
   dock.onDidRemovePanel(()=>focus(false));
   dock.onDidLayoutChange(()=>{
     if (loading) return;
@@ -365,6 +413,6 @@ export function mountWorkspace(root, panels, onLink) {
     ...Object.keys(terminalPresets).map(name=>({group:'Layouts',label:name,run:()=>restore(name)})),
     {group:'Layouts',label:'Save layout',run:persist}
   ]}));
-  return {menu,reveal,groupOf,maximize:id=>maximize(dock.getPanel(id) || reveal(id)),
+  return {menu,openIsland:island.open,reveal,groupOf,maximize:id=>maximize(dock.getPanel(id) || reveal(id)),
     get name(){return current;}, get compact(){return size==='phone';}};
 }

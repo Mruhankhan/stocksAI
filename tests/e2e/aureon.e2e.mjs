@@ -25,6 +25,10 @@ async function check(label,body) {
 try {
   await page.goto(url+'/terminal.html');
   await ready();
+  await one('.island-toggle').click();
+  await one('[aria-label="Manage layouts"]').click();
+  await page.getByRole('button',{name:'AUREON Command Center'}).click();
+  await one('.island-toggle').click();
   await check('Keyboard commands',async()=>{
     await page.keyboard.press('/'); await one('#shell-command-input').waitFor();
     await page.keyboard.press('Escape');
@@ -138,6 +142,7 @@ try {
     assert.equal(await groups.count(),count-1);
     for(const name of ['Minimal Chart','AUREON Command Center']){
       await one('.au-nav [data-desk=workspace]').click();
+      await one('[aria-label="Manage layouts"]').click();
       await page.getByRole('button',{name,exact:true}).click();
       await wait();
       assert.equal(await groups.count(),name==='Minimal Chart'?1:count-1);
@@ -171,7 +176,7 @@ try {
       await phone.setViewportSize({width:844,height:390});
       await phone.waitForFunction(()=>document.querySelector('#price-chart').clientWidth>650);
       await phone.locator('.au-nav [href*="portfolio"]').tap();
-      await phone.locator('#portfolio-run').waitFor({state:'attached'});
+      await phone.frameLocator('.workspace-route').locator('#portfolio-run').waitFor({state:'attached'});
     } finally {await phone.close();}
   });
   await check('Failed chart source shows a retry state without fabricated quotes',async()=>{

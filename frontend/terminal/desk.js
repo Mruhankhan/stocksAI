@@ -170,7 +170,8 @@ export function mountDesk(state, chart, load) {
     mountCorrelation(matrix,new Map(entries));
   });
   function action(key) {
-    if(key==='workspace') return desk.menu();
+    if(key==='workspace') return desk.openIsland();
+    if(key==='layouts') return desk.menu();
     if(key==='chart') return desk.maximize('chart');
     if(key==='settings') {
       desk.reveal('chart');

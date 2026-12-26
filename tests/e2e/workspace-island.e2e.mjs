@@ -40,6 +40,21 @@ try {
       await page.mouse.move(x+22+distance,y+22,{steps:8});
       await page.mouse.up();
     };
+    assert.equal(await island.locator('input[type=checkbox]').count(),0);
+    assert.equal(await island.locator('.expert-track span').textContent(),'AUREON EXPERT');
+    if(width===1440){
+      const {x,y}=await handle.boundingBox();
+      await page.mouse.move(x+22,y+22);await page.mouse.down();
+      await page.mouse.move(x+65,y+22);
+      assert.equal(await page.locator('.expert-gold-drops').count(),0);
+      await page.mouse.move(x+120,y+22);
+      await page.locator('.expert-gold-drops').waitFor();
+      const energy=()=>page.locator('.au-dock').evaluate(el=>Number(el.style.getPropertyValue('--tension')));
+      const light=await energy();
+      await page.mouse.move(x+250,y+22);
+      assert(light>0 && await energy()>light);
+      await page.mouse.up();await page.waitForTimeout(560);
+    }
     await drag(100);
     assert.equal(await handle.getAttribute('aria-valuenow'),'0');
     if(width===1440){
@@ -73,6 +88,7 @@ try {
     }
     await page.waitForURL('**/expert.html*');
     assert.equal(await page.title(),'stocksAI AUREON EXPERT');
+    assert.equal(await page.locator('.dv-groupview').count(),0);
     await shot('expert');
     await page.reload();
     await toggle.click();
@@ -87,7 +103,7 @@ try {
       await sector.waitFor({state:'detached'});
       await page.waitForTimeout(450);
       await page.reload();
-      await toggle.click();
+      assert.equal(await toggle.getAttribute('aria-expanded'),'true');
       assert.equal(await sector.count(),0);
       const tile=island.locator('[data-panel-id=sectors]');
       await page.waitForTimeout(560);
@@ -100,17 +116,7 @@ try {
       await page.waitForTimeout(450);
       await toggle.click();
       assert.equal(await tile.isVisible(),false);
-      await island.locator('input').uncheck();
-      await page.evaluate(()=>{
-        window.shaken=false;
-        new MutationObserver(()=>{if(document.querySelector(".au-dock").style.translate) window.shaken=true;})
-          .observe(document.querySelector(".au-dock"),{attributes:true,attributeFilter:['style']});
-      });
-      await handle.press('End');
-      await page.waitForURL('**/expert.html*');
-      await page.locator('.expert-arrival').waitFor({state:'detached'});
-      assert.equal(await page.evaluate(()=>window.shaken),false);
-      assert.equal(await page.evaluate(()=>localStorage.getItem('aureon.impact')),'off');
+      assert.equal(await toggle.getAttribute('aria-expanded'),'true');
     }
     assert.deepEqual(errors,[]);
     console.log('PASS',width);

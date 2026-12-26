@@ -1,3 +1,4 @@
+import { goldDrops } from './gold-drops.js';
 import { islandGestures,touchParking } from './island-gestures.js';
 import { gsap } from 'gsap';
 import { icon } from '#components/icons.js';
@@ -10,7 +11,7 @@ function mark() {
 }
 
 export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,place}) {
-  const viewport=root;
+  let viewport=root || document.querySelector('#app');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const island=document.createElement('aside');
   island.className='workspace-island';
@@ -22,37 +23,36 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,pl
         <button title="Minimize island" aria-label="Minimize island">${icon('close',16)}</button>
       </div>
       <div class="island-shortcuts"></div>
-      <div class="island-preferences"><span>AUREON EXPERT</span><label><input type="checkbox"> Screen shake</label></div>
       <div class="expert-track">
-        <canvas aria-hidden="true"></canvas><span>Slide to activate  ››</span>
+        <canvas aria-hidden="true"></canvas><span>AUREON EXPERT</span>
         <div class="expert-grip" tabindex="0" role="slider" aria-label="Activate AUREON Expert" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">${mark()}</div>
       </div>
       <button class="island-return">Return to Terminal</button>
     </div>`;
   document.body.append(island);
   const [toggle,content]=island.children;
-  const [heading,grid,preferences,track,back]=content.children;
+  const [heading,grid,track,back]=content.children;
   const [canvas,hint,handle]=track.children;
-  const shake=preferences.querySelector('input');
+  const drops=goldDrops(handle,motion);
+  const stateKey='stocksai.aureon.island.v1';
+  function readState(){
+    try {return JSON.parse(localStorage.getItem(stateKey)) || {};} catch {return {};}
+  }
   const draw=goldenTerrain(canvas,true);
   let expanded=false, expert=false, busy=false, pointer=null, progress=0, startX, width;
   let raf,last=0,dragPanel;
-  try {shake.checked=localStorage.getItem('aureon.impact')!=='off';} catch {shake.checked=true;}
-  shake.onchange=()=>{
-    try {localStorage.setItem('aureon.impact',shake.checked?'on':'off');} catch { /* Session only */ }
-  };
   const names={chart:'Chart',watchlist:'Watchlist',alerts:'Alerts',overview:'Markets',sectors:'Sectors',
     instrument:'Instrument',results:'Backtest',allocation:'Allocation',correlation:'Correlation',compare:'Compare'};
   const glyphs=['candle','list','bell','trend','layers','news','replay','portfolio','layers','chart'];
   Object.keys(names).forEach((id,i)=>{
     const button=document.createElement('button');
-    button.title=panels[id].title;
+    button.title=panels?.[id]?.title || names[id];
     button.dataset.panelId=id;
     button.innerHTML=icon(glyphs[i],15)+names[id];
-    button.onclick=()=>{ reveal(id); expand(false); };
+    button.onclick=()=>{reveal(id);syncPanels();};
     grid.append(button);
   });
-  const settle=islandGestures({island,toggle,expand,root,place,motion});
+  const settle=islandGestures({island,toggle,expand,root,place,motion,dragging:()=>dragPanel});
   function animate(time=0) {
     if (!expanded || expert || document.hidden || busy) return;
     if (!time || time-last>=32) {draw(time/1000); last=time;}
@@ -60,24 +60,29 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,pl
   }
   function refresh() {
     cancelAnimationFrame(raf);
-    shake.disabled=motion.matches;
+
     animate();
   }
   document.addEventListener('visibilitychange',refresh);
   motion.addEventListener('change',refresh);
   function position(value) {
     progress=Math.max(0,Math.min(1,value));
-    if(viewport && shake.checked && !motion.matches){
-      const energy=Math.max(0,progress*2-1);
+    const active=document.querySelector('.workspace-route') || root || document.querySelector('#app');
+    if(active!==viewport) viewport?.classList.remove('island-tension');
+    viewport=active;
+    drops(progress);
+    if(viewport && !motion.matches){
+      const energy=Math.max(0,(progress-.25)/.75)**1.65;
       viewport.classList.toggle('island-tension',energy>0);
       viewport.style.setProperty('--tension',energy);
       viewport.style.setProperty('--tremor',(135-energy*65)+'ms');
     }
     gsap.set(handle,{x:progress*width,rotation:360*progress});
-    hint.style.opacity=Math.max(0,1-progress*3);
+    hint.style.opacity=1-progress*.7;
     handle.setAttribute('aria-valuenow',Math.floor(progress*100));
   }
   function reset() {
+    drops(0);
     viewport?.classList.remove('island-tension');
     pointer=null;
     progress=0;
@@ -85,14 +90,22 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,pl
     gsap.to(handle,{x:0,rotation:0,duration:motion.matches?0:.48,ease:'back.out(1.35)',overwrite:true});
     gsap.to(hint,{opacity:1,duration:motion.matches?0:.25,overwrite:true});
   }
+  function syncPanels(){
+    let changed=false;
+    for(const button of grid.children){
+      const hidden=!!dock?.getPanel(button.dataset.panelId);
+      if(hidden!==button.hidden){button.hidden=hidden;changed=true;}
+    }
+    grid.hidden=![...grid.children].some(button=>!button.hidden);
+    if(changed && expanded && !busy) expand(true);
+  }
   function expand(open, switching=false) {
     if (busy && !switching) return;
     expanded=open;
     toggle.setAttribute('aria-expanded',open);
     content.inert=!open;
     if(!open) reset();
-    for(const button of grid.children) button.hidden=!!dock.getPanel(button.dataset.panelId);
-    grid.hidden=![...grid.children].some(button=>!button.hidden);
+    try{localStorage.setItem(stateKey,JSON.stringify({expanded:open,visible:true}));}catch{ /* session only */ }
     const duration=motion.matches ? 0 : open ? .53 : .34;
     gsap.to(island,{width:open?content.offsetWidth:52,height:open?content.offsetHeight:46,
       duration,ease:open?'back.out(1.18)':'power3.inOut',overwrite:true});
@@ -100,14 +113,11 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,pl
     refresh();
   }
   toggle.onclick=()=>expand(!expanded);
-  heading.children[1].onclick=()=>{expand(false);menu();};
+  heading.children[1].onclick=menu;
   heading.lastElementChild.onclick=()=>{expand(false);toggle.focus();};
-  back.onclick=()=>{expand(false);switchMode(false);};
-  document.addEventListener('pointerdown',e=>{
-    if(expanded && !island.contains(e.target) && pointer===null) expand(false);
-  });
+  back.onclick=()=>switchMode(false);
   window.addEventListener('keydown',e=>{
-    if(e.key==='Escape' && expanded && !busy) {expand(false);toggle.focus();}
+    if(e.key==='Escape' && expanded && island.contains(document.activeElement) && !busy) {expand(false);toggle.focus();}
   });
   window.addEventListener('resize',()=>{
     if(expanded && !busy) {reset();expand(true);}
@@ -135,6 +145,7 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,pl
     dragPanel=null;
     island.classList.remove('parking','magnetic');
     panel.api.close();
+    syncPanels();
     settle();
     expand(true);
   };
@@ -142,10 +153,10 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,pl
     if(busy || expert || !expanded) return;
     busy=true;
     pointer=null;
-    position(1);
+    if(progress<1) position(1);
     refresh();
     viewport.classList.remove('island-tension');
-    enterExpert(handle,{viewport,shake:shake.checked,reduced:motion.matches,switchMode,
+    enterExpert(handle,{viewport,reduced:motion.matches,switchMode,
       finish(){busy=false;expand(false);toggle.focus({preventScroll:true});}});
   }
   function measure() {
@@ -180,11 +191,12 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,pl
     if(progress===1) activate();
   };
   handle.onblur=()=>{if(!busy && pointer===null) reset();};
-  return {open:()=>expand(true),touchTab:(e,p,t)=>touchParking(e,p,t,island,park),setExpert(enabled){
+  return {syncPanels,open:()=>{expand(true);toggle.focus({preventScroll:true});},touchTab:(e,p,t)=>touchParking(e,p,t,island,park),setExpert(enabled){
     expert=enabled;
-    track.hidden=preferences.hidden=expert;
+    track.hidden=expert;
     back.hidden=!expert;
     heading.firstElementChild.textContent=expert?'AUREON Expert':'Workspace';
-    expand(false,true);
+    syncPanels();
+    expand(!busy && !expert && readState().expanded===true,true);
   }};
 }

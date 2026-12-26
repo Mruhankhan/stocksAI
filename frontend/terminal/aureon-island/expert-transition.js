@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import { goldenTerrain } from './golden-terrain.js';
 
-export function enterExpert(handle, {viewport, shake, reduced, switchMode, finish}) {
+export function enterExpert(handle, {viewport, reduced, switchMode, finish}) {
   if (reduced) {
     switchMode(true);
     finish();
@@ -31,7 +31,7 @@ export function enterExpert(handle, {viewport, shake, reduced, switchMode, finis
     .fromTo(ring,{opacity:.85,scale:.15},{opacity:0,scale:4.8,duration:.55,ease:'power2.out'},.18)
     .fromTo(rim,{opacity:0},{opacity:1,duration:.12},.09)
     .to(rim,{opacity:0,duration:.42},.23);
-  if (viewport && shake) {
+  if (viewport) {
     const origin=viewport.style.translate;
     for (const [i,offset] of ['4px -3px','-3px 2px','2px 1px','-1px -1px','0px 0px'].entries()) {
       timeline.to(viewport,{translate:offset,duration:.04,ease:'sine.inOut'},.2+i*.04);
