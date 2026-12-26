@@ -1,5 +1,12 @@
 # stocksAI AUREON implementation log
 
+## Guided tutorials
+
+- Five expandable categories organize 22 tutorials. All 194 steps show a brief instruction with optional Learn more and visible cautions. The initial lesson body averages 10 words, down from 40. The longest prompt including its caution is 22 words.
+- Search selection, interval changes, adding a watchlist symbol, island expansion and collapse, and Dockview panel moves advance on successful interaction. Reading steps keep Next. Skip leaves gaps for Resume. The original storage key now also stores individual completed step indexes so skipping cannot inflate the gold meters. Existing contiguous counts migrate on load.
+- Updated the browser checks for the new menu and automatic advancement. Production build, 117 unit tests, structure validation, panel border checks and guided Chrome flows passed, including mobile interval changes and resuming after a skipped step. The cross-workspace tutorial smoke test passed without the local market API running.
+- Remaining coverage includes physical phones, live-data-dependent steps and a manual walkthrough of every lesson. The copy audit covered all prompts. Browser checks covered representative interactions. Vite retains the existing large bundle warning.
+
 ## Expert slider gold cascade
 
 - At 25% travel, gold beads start falling across the full viewport width. The pile follows slider travel in both directions and clears on cancellation. The island remains above the animation. Reduced motion skips the effect.

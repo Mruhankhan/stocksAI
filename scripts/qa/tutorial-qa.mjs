@@ -34,16 +34,14 @@ try {
   await page.screenshot({ path: 'docs/tutorial-screenshots/watchlist-lesson.png' });
   await page.type('#watchlist-add-input', 'MSCI');
   await page.click('#watchlist-add-form button');
-  await page.waitForFunction(() => !document.querySelector('[data-tour-next]')?.disabled);
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('stocksai.watchlist')).includes('MSCI')));
-  await page.click('[data-tour-next]');
   await page.waitForFunction(() => document.querySelector('.driver-popover-title')?.textContent === 'Open a saved symbol');
   await page.click('[data-tour-back]');
   await page.waitForSelector('#watchlist-add-form');
   await page.click('[data-exit]');
   await page.waitForFunction(() => !document.querySelector('.stocks-tour-popover'));
   await page.click('[data-tour-help]');
-  await page.click('[data-resume="watchlist"]');
+  await page.click('[data-start="watchlist"]');
   await page.waitForSelector('.tour-lesson');
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('.tour-lesson');
@@ -61,6 +59,7 @@ try {
   }
   await page.goto(base + '/terminal.html', { waitUntil: 'domcontentloaded' });
   await page.click('[data-tour-help]');
+  await page.click('.lesson-scroll details:has([data-start="portfolio-basics"]) summary');
   await page.click('[data-start="portfolio-basics"]');
   await page.waitForFunction(() => location.pathname === '/portfolio.html');
   await page.waitForSelector('.tour-lesson');

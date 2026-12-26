@@ -395,6 +395,9 @@ export function mountWorkspace(root, panels, onLink) {
   window.addEventListener('popstate',returnToWorkspace);
   window.addEventListener('workspace-return',returnToWorkspace);
   dock.onDidRemovePanel(()=>focus(false));
+  dock.onDidMovePanel(()=>{
+    if(!loading) root.dispatchEvent(new Event('workspace-panel-moved',{bubbles:true}));
+  });
   dock.onDidLayoutChange(()=>{
     if (loading) return;
     clearTimeout(timer);

@@ -23,7 +23,7 @@ try{
  await wait();await p.locator('.tour-launcher').click();
  const menu=p.locator('.tour-menu');
  await menu.screenshot({path:'captures/island/tutorial-progress.png'});
- assert.equal(await menu.locator('.lesson-tube').count(),22);
+ assert.equal(await menu.locator('.lesson-tube').count(),23);
  await menu.locator('[data-start=beginner]').click();
  await p.waitForFunction(()=>JSON.parse(sessionStorage.getItem('stocksai.tutorial.active'))?.index===2);
  await p.keyboard.press('Escape');

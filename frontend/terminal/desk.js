@@ -185,6 +185,9 @@ export function mountDesk(state, chart, load) {
     if (Object.hasOwn(panels,key)) desk.reveal(key);
   }
   app.addEventListener('desk-action',event=>action(event.detail));
+  app.addEventListener('tutorial-reveal',({detail})=>{
+    if(Object.hasOwn(panels,detail)) desk.reveal(detail);
+  });
   const requested=new URLSearchParams(location.search).get('panel');
   if (requested) action(requested);
   return {select,desk,picks,tools,

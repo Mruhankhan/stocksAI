@@ -137,3 +137,32 @@
  .driver-overlay path { transition: none; }
  .tour-launcher, .tour-control-row button, .tour-menu button { transition: none; }
 }
+
+/* Compact guided steps */
+.stocks-tour-popover.driver-popover,.tour-fallback {
+ width:min(338px,calc(100vw - 24px));min-width:0;box-sizing:border-box;
+ padding:16px;border-radius:13px;background:#0b1018;color:#f3f5fa;
+ border:1px solid #594526;box-shadow:0 16px 55px #0009;
+ scrollbar-width:thin;scrollbar-color:#805e26 #0b1018;
+}
+.tour-step-header {display:grid;grid-template-columns:1fr auto auto;align-items:center;gap:8px 12px;margin-bottom:14px;color:#f5be41;font:600 12px/1.3 var(--font-body,system-ui)}
+.tour-step-header span:nth-child(2) {font:500 11px var(--font-mono,monospace);color:#cfdae9}
+.tour-step-header .lesson-tube {grid-column:1/-1;height:4px}
+.tour-step-header button[data-exit] {margin:0;background:none;border:0;color:#c9d2e1;font:20px/1 system-ui;cursor:pointer;padding:2px 5px}
+.tour-step-header button:hover {color:#f5be41}
+.tour-lesson .lesson-prompt {font-size:14px;color:#dde4ef;margin:5px 0 10px}
+.tour-lesson summary {color:#f5be41;font-weight:550;cursor:pointer;font-size:12px}
+.tour-lesson details p {color:#b4c1d3;margin-top:8px}
+.tour-action-status:empty {display:none}
+.tour-control-row {padding-top:12px;margin-top:14px;border-top:1px solid #28313d;gap:6px}
+.tour-control-row button {padding:7px 12px;min-height:34px;border-radius:7px}
+.tour-control-row [data-tour-skip] {background:transparent;border-color:transparent;margin-left:auto;color:#c6d0df}
+.tour-control-row [data-tour-next]:enabled {background:#f5be41;color:#090b0f;border-color:#f5be41;font-weight:600}
+.tour-control-row button:disabled {opacity:.55;cursor:default}
+body.shell-command-open .driver-layer {visibility:hidden}
+@media(prefers-reduced-motion:no-preference){
+ .driver-active-element {animation:tutorial-halo 2s ease-in-out infinite alternate}
+ .tour-lesson,.tour-step-header {animation:tutorial-appear .2s ease-out}
+ @keyframes tutorial-halo {from{outline-color:#b68124}to{outline-color:#ffdb76;box-shadow:0 0 14px #f5be413d}}
+ @keyframes tutorial-appear {from{opacity:0;transform:translateY(3px)}}
+}
