@@ -1,5 +1,9 @@
 # stocksAI AUREON implementation log
 
+## Tutorials menu cleanup
+
+Removed the learning-path chooser and its welcome dialog, handlers and styling. Kept all 21 tutorials and saved lesson positions. Production build and 117 unit tests passed. Chrome verified the chooser is absent, Escape closes the menu and Resume opens the saved lesson.
+
 ## Terminal rail and island panel parking
 
 - Retained the desktop left rail, brand, centered search, alerts, settings and guide. Removed repeated top navigation and visible status footer. Mobile rail scrolls horizontally.

@@ -8,10 +8,10 @@ const route = Object.keys(routes).find(key => location.pathname === routes[key])
 const KEY = 'stocksai.tutorial.v1', ACTIVE = 'stocksai.tutorial.active';
 const read = (store, key, fallback) => { try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (store, key, value) => { try { store.setItem(key, JSON.stringify(value)); } catch {} };
-const progress = read(localStorage, KEY, { onboarded: false, completed: [], positions: {} });
+const progress = read(localStorage, KEY, { completed: [], positions: {} });
 progress.completed ||= []; progress.positions ||= {};
 let active = read(sessionStorage, ACTIVE, null);
-let instance, menu, welcome, notice, trigger, observer, token = 0, cleanup = () => {};
+let instance, menu, notice, trigger, observer, token = 0, cleanup = () => {};
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const persist = () => write(localStorage, KEY, progress);
@@ -25,7 +25,6 @@ const visible = element => {
 };
 function closePanels() {
   menu?.remove(); menu = null;
-  welcome?.remove(); welcome = null;
   notice?.remove(); notice = null;
   document.querySelectorAll('[data-tour-help], [data-tour-help-mobile]').forEach(b => b.setAttribute('aria-expanded', 'false'));
 }
@@ -36,7 +35,6 @@ function finish(completed = false) {
       if (!progress.completed.includes(active.id)) progress.completed.push(active.id);
       delete progress.positions[active.id];
     }
-    if (['beginner', 'advanced'].includes(active.id)) progress.onboarded = true;
   }
   persist(); setActive(null);
   const old = instance; instance = null; old?.destroy();
@@ -236,30 +234,16 @@ function openMenu(button) {
   menu.innerHTML = `<header><strong>Tutorials</strong><button data-close aria-label="Close Tutorials">×</button></header>
     <p>Choose a workflow to learn in the application.</p>
     <h3>This workspace</h3>${local.map(row).join('') || '<p>No workspace-specific lessons.</p>'}
-    <details open><summary>All other tutorials</summary>${tours.filter(t => !local.includes(t)).map(row).join('')}</details>
-    <button class="tour-path-button" data-onboarding>Choose a learning path</button>`;
+    <details open><summary>All other tutorials</summary>${tours.filter(t => !local.includes(t)).map(row).join('')}</details>`;
   document.body.append(menu);
   button.setAttribute('aria-expanded', 'true');
   menu.onclick = event => {
     const b = event.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-close')) { closePanels(); button.focus(); }
-    if (b.hasAttribute('data-onboarding')) { showWelcome(); return; }
     if (b.dataset.start) start(b.dataset.start);
     if (b.dataset.resume) start(b.dataset.resume, progress.positions[b.dataset.resume] || 0);
   };
   menu.querySelector('button').focus();
-}
-function showWelcome() {
-  closePanels();
-  welcome = document.createElement('div'); welcome.className = 'tour-welcome-backdrop';
-  welcome.innerHTML = `<section class="tour-welcome" role="dialog" aria-modal="true" aria-labelledby="tour-welcome-title"><h2 id="tour-welcome-title">Welcome to StocksAI</h2><p>Learn to research markets, test strategies and assess portfolio risk in the actual workspaces.</p><div class="tour-welcome-choices"><button data-choice="beginner"><strong>Beginner</strong><span>Start with the terminal and core workflows</span></button><button data-choice="advanced"><strong>Advanced</strong><span>Build, test and validate a strategy</span></button></div><button data-skip-welcome>Skip onboarding</button></section>`;
-  document.body.append(welcome);
-  welcome.onclick = event => {
-    const choice = event.target.closest('[data-choice]')?.dataset.choice;
-    if (choice) { progress.onboarded = true; persist(); start(choice); }
-    else if (event.target.closest('[data-skip-welcome]')) { progress.onboarded = true; persist(); closePanels(); }
-  };
-  welcome.querySelector('button').focus();
 }
 function mount() {
   const button = document.createElement('button');
@@ -272,16 +256,9 @@ function mount() {
     if (menu && !menu.contains(event.target) && !button.contains(event.target)) closePanels();
   });
   document.addEventListener('keydown', event => {
-    if (welcome && event.key === 'Tab') {
-      const buttons = [...welcome.querySelectorAll('button')], first = buttons[0], last = buttons.at(-1);
-      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      return;
-    }
     if (event.key === 'Escape') {
       if (active) { event.preventDefault(); finish(); }
-      else if (menu || welcome || notice) {
-        if (welcome) { progress.onboarded = true; persist(); }
+      else if (menu || notice) {
         closePanels(); trigger?.focus();
       }
     } else if (active && ['ArrowLeft', 'ArrowRight'].includes(event.key) &&

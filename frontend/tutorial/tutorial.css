@@ -1,7 +1,7 @@
 /* Hallmark · shape: app screen · genre: atmospheric · theme: Solarized Dark (amber/gold institutional terminal) · density: professional chart workstation
- * surface: precision, warm near-black surfaces · signature: guided tours and onboarding
+ * surface: precision, warm near-black surfaces · signature: guided tours
  * scope: app · redesign: restyle · color: canonical tokens in frontend/styles/tokens.css · motion: state only */
-/* StocksAI guided tours, onboarding and tutorial surfaces.
+/* StocksAI guided tours and tutorial surfaces.
  * Solarized Dark institutional tokens only: surfaces, rules, ink and amber accent. */
 .stocks-tour-popover.driver-popover {
  background: var(--color-paper-2); color: var(--color-ink); border: 1px solid var(--color-rule-2);
@@ -50,7 +50,7 @@
 .stocks-tour-popover .driver-popover-arrow { border-color: var(--color-paper-2); }
 .tour-count { color: var(--color-muted); font-size: 12px; }
 .tour-extra { display: flex; justify-content: space-between; gap: var(--space-xs); margin-top: var(--space-xs); }
-.tour-extra button, .tour-menu button, .tour-welcome button, .tour-help {
+.tour-extra button, .tour-menu button, .tour-help {
  font: inherit; cursor: pointer;
 }
 .tour-extra button { background: none; border: 0; color: var(--color-accent); font-size: 12px; padding: var(--space-2xs) 0; }
@@ -90,7 +90,7 @@
 .tour-launcher:active { background: var(--color-paper); }
 .tour-launcher:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .home-page .tour-launcher { bottom: 18px; }
-.tour-menu, .tour-welcome {
+.tour-menu {
  background: var(--color-paper-2); color: var(--color-ink); border: 1px solid var(--color-rule-2);
  border-radius: var(--radius-card); box-shadow: 0 10px 20px var(--color-shadow-strong);
  font-family: var(--font-body); font-size: 14px; line-height: 1.5;
@@ -104,27 +104,17 @@
 .tour-menu header { display: flex; justify-content: space-between; align-items: center; font-size: 17px; }
 .tour-menu header { position: sticky; top: -16px; z-index: 1; background: var(--color-paper-2); padding: var(--space-xs) 0; }
 .tour-menu p { color: var(--color-ink-2); margin: var(--space-xs) 0; font-size: 12px; }
-.tour-menu button, .tour-welcome button {
+.tour-menu button {
  background: var(--color-paper-3); border: 1px solid var(--color-rule-2);
  border-radius: var(--radius-control); color: var(--color-ink); padding: var(--space-xs) var(--space-xs);
 }
 .tour-menu button:hover { background: var(--color-paper); border-color: var(--color-accent); color: var(--color-accent); }
 .tour-menu button:active { background: var(--color-paper-2); }
-.tour-menu .tour-path-button { width: 100%; margin-top: var(--space-xs); color: var(--color-accent); }
 .tour-menu-row { display: flex; gap: var(--space-2xs); margin: var(--space-2xs) 0; }
 .tour-menu-row button:first-child { flex: 1; text-align: left; }
 .tour-menu details { margin: var(--space-sm) 0; }
 .tour-menu summary { cursor: pointer; color: var(--color-accent); }
-.tour-welcome-backdrop { position: fixed; inset: 0; z-index: 10001; background: var(--color-overlay); display: grid; place-items: center; padding: var(--space-md); }
-.tour-welcome { width: 100%; max-width: 440px; padding: var(--space-lg); }
-.tour-welcome h2 { font-family: var(--font-display); font-size: 23px; margin: 0; text-wrap: balance; }
-.tour-welcome p { color: var(--color-ink-2); }
-.tour-welcome-choices { display: grid; gap: var(--space-xs); margin: var(--space-md) 0; }
-.tour-welcome-choices button { text-align: left; }
-.tour-welcome-choices button:hover { border-color: var(--color-accent); color: var(--color-accent); }
-.tour-welcome-choices button:active { background: var(--color-paper); }
-.tour-welcome-choices span { display: block; color: var(--color-muted); font-size: 12px; }
-.tour-menu button:focus-visible, .tour-welcome button:focus-visible, .stocks-tour-popover button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.tour-menu button:focus-visible, .stocks-tour-popover button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 600px) {
  .tour-launcher, .home-page .tour-launcher { right: var(--space-sm); bottom: 34px; }
  .tour-menu, .home-page .tour-menu { top: 10px; right: var(--space-sm); bottom: 86px; }
@@ -132,5 +122,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
  .driver-overlay path { transition: none; }
- .tour-launcher, .tour-control-row button, .tour-menu button, .tour-welcome button { transition: none; }
+ .tour-launcher, .tour-control-row button, .tour-menu button { transition: none; }
 }
