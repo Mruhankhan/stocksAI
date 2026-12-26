@@ -1,3 +1,4 @@
+import { islandGestures,touchParking } from './island-gestures.js';
 import { gsap } from 'gsap';
 import { icon } from '#components/icons.js';
 import { goldenTerrain } from './golden-terrain.js';
@@ -8,7 +9,8 @@ function mark() {
   return `<svg aria-hidden="true" viewBox="0 0 34 34"><path fill="white" d="M2 30V19l8-3v14zM24 30V5l8-3v28z"/><path fill="#f5c451" d="M13 30V11l8-3v22z"/></svg>`;
 }
 
-export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode}) {
+export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,place}) {
+  const viewport=root;
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
   const island=document.createElement('aside');
   island.className='workspace-island';
@@ -50,6 +52,7 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode}) {
     button.onclick=()=>{ reveal(id); expand(false); };
     grid.append(button);
   });
+  const settle=islandGestures({island,toggle,expand,root,place,motion});
   function animate(time=0) {
     if (!expanded || expert || document.hidden || busy) return;
     if (!time || time-last>=32) {draw(time/1000); last=time;}
@@ -64,11 +67,18 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode}) {
   motion.addEventListener('change',refresh);
   function position(value) {
     progress=Math.max(0,Math.min(1,value));
+    if(viewport && shake.checked && !motion.matches){
+      const energy=Math.max(0,progress*2-1);
+      viewport.classList.toggle('island-tension',energy>0);
+      viewport.style.setProperty('--tension',energy);
+      viewport.style.setProperty('--tremor',(135-energy*65)+'ms');
+    }
     gsap.set(handle,{x:progress*width,rotation:360*progress});
     hint.style.opacity=Math.max(0,1-progress*3);
     handle.setAttribute('aria-valuenow',Math.floor(progress*100));
   }
   function reset() {
+    viewport?.classList.remove('island-tension');
     pointer=null;
     progress=0;
     handle.setAttribute('aria-valuenow',0);
@@ -81,7 +91,8 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode}) {
     toggle.setAttribute('aria-expanded',open);
     content.inert=!open;
     if(!open) reset();
-    for(const button of grid.children) button.classList.toggle('docked',!!dock.getPanel(button.dataset.panelId));
+    for(const button of grid.children) button.hidden=!!dock.getPanel(button.dataset.panelId);
+    grid.hidden=![...grid.children].some(button=>!button.hidden);
     const duration=motion.matches ? 0 : open ? .53 : .34;
     gsap.to(island,{width:open?content.offsetWidth:52,height:open?content.offsetHeight:46,
       duration,ease:open?'back.out(1.18)':'power3.inOut',overwrite:true});
@@ -101,16 +112,30 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode}) {
   window.addEventListener('resize',()=>{
     if(expanded && !busy) {reset();expand(true);}
   });
-  dock.onWillDragPanel(({panel})=>{dragPanel=panel;island.classList.add('parking');});
-  document.addEventListener('dragend',()=>{dragPanel=null;island.classList.remove('parking');});
-  island.ondragover=e=>{if(dragPanel) e.preventDefault();};
-  island.ondrop=e=>{
-    if (!dragPanel || dock.panels.length<2) return;
+  function startParking(panel){
+    if(!panel) return;
+    dragPanel=panel;
+    island.classList.add('parking');
+  }
+  dock?.onWillDragPanel(({panel})=>startParking(panel));
+  dock?.onWillDragGroup(({group})=>startParking(group.activePanel));
+  document.addEventListener('dragend',()=>{dragPanel=null;island.classList.remove('parking','magnetic');});
+  island.ondragover=e=>{
+    if(!dragPanel) return;
     e.preventDefault();
-    const panel=dragPanel;
+    island.classList.add('magnetic');
+  };
+  island.ondragleave=()=>island.classList.remove('magnetic');
+  island.ondrop=e=>{
+    if (!dragPanel) return;
+    e.preventDefault();
+    park(dragPanel);
+  };
+  function park(panel){
     dragPanel=null;
-    island.classList.remove('parking');
+    island.classList.remove('parking','magnetic');
     panel.api.close();
+    settle();
     expand(true);
   };
   function activate() {
@@ -119,7 +144,8 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode}) {
     pointer=null;
     position(1);
     refresh();
-    enterExpert(handle,{shake:shake.checked,reduced:motion.matches,switchMode,
+    viewport.classList.remove('island-tension');
+    enterExpert(handle,{viewport,shake:shake.checked,reduced:motion.matches,switchMode,
       finish(){busy=false;expand(false);toggle.focus({preventScroll:true});}});
   }
   function measure() {
@@ -154,7 +180,7 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode}) {
     if(progress===1) activate();
   };
   handle.onblur=()=>{if(!busy && pointer===null) reset();};
-  return {open:()=>expand(true),setExpert(enabled){
+  return {open:()=>expand(true),touchTab:(e,p,t)=>touchParking(e,p,t,island,park),setExpert(enabled){
     expert=enabled;
     track.hidden=preferences.hidden=expert;
     back.hidden=!expert;

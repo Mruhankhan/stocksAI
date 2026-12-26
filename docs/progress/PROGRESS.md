@@ -1,6 +1,12 @@
 # stocksAI AUREON implementation log
 
-## AUREON workspace island and Expert entry
+## Terminal rail and island panel parking
+
+- Retained the desktop left rail, brand, centered search, alerts, settings and guide. Removed repeated top navigation and visible status footer. Mobile rail scrolls horizontally.
+- X closes a whole Dockview group. Right-click the header for advanced options. Only absent panels appear in the island, including after reload. Drag a tab into the island or drag a tile out to float or dock. Existing Expert layouts and the shake preference remain available with the slider animation.
+- Verified production build, structure, 117 unit tests, offline Chrome checks at six widths and the grouped close/restore test. Offline tests do not verify live feeds. Physical-device QA remains open.
+
+## AUREON workspace island and Expert entry (prior iteration)
 
 - The terminal header plus is replaced by a bottom-left island. Open it for panel shortcuts, layouts, the shake preference and the embedded Expert slider. Drag a Dockview tab onto the island to close it into its shortcut. Restoring uses the active group.
 - Full travel or keyboard End/Enter starts one GSAP transition. The logo rotates with travel. A 200 ms impact moves the body up to 5 px. Reduced motion bypasses the cinematic. A separate persisted preference disables only shake.

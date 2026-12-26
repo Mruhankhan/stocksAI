@@ -94,7 +94,7 @@ try {
     assert.equal(await one('#quote-symbol').innerText(),'MSFT');
   });
   await check('Independent instrument stays on the prior symbol',async()=>{
-    await one('.dv-groupview:has([data-panel=instrument]) [aria-label="Panel options"]').click();
+    await one('.dv-groupview:has([data-panel=instrument]) .dv-active-tab').click({button:'right'});
     await page.getByRole('button',{name:'Independent',exact:true}).click();
     await one('[data-watch-symbol=SPY]').click();await ready();
     assert.equal(await one('.au-instrument strong').innerText(),'MSFT');
@@ -137,7 +137,7 @@ try {
     await page.reload();await ready();
     assert.equal(await groups.count(),count-1);
     for(const name of ['Minimal Chart','AUREON Command Center']){
-      await one('#desk-layout').click();
+      await one('.au-nav [data-desk=workspace]').click();
       await page.getByRole('button',{name,exact:true}).click();
       await wait();
       assert.equal(await groups.count(),name==='Minimal Chart'?1:count-1);

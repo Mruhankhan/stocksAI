@@ -2,7 +2,7 @@
 /* Hallmark · pre-emit critique: P4 H4 E4 S5 R3 V4 · weakest: restraint, light only the current workspace and action */
 :root:has(body.terminal-page) {
   --shell-rail-width: 68px;
-  --shell-status-height: 28px;
+  --shell-status-height: 0px;
   --aureon-top: 52px;
   --au-edge: inset 0 -2px var(--color-accent), inset 0 -5px 12px -6px var(--color-accent);
 }
@@ -32,12 +32,12 @@ body.shell-mounted.terminal-page #shell-rail {
 }
 .au-header :is(a,button) { height: 36px; min-width: 32px; padding: 0 6px; }
 .au-header nav > :is(a,button) { font-size: clamp(13px,.96vw,16px); font-weight: 540; padding-inline: clamp(10px,1.3vw,28px); color: var(--color-ink); }
-.au-header .au-brand { gap: 13px; font: 700 24px/.94 var(--font-display); color: var(--color-ink); letter-spacing: -.05em; margin-right: clamp(12px,4vw,95px); }
+.au-header .au-brand { gap: 13px; font: 700 24px/.94 var(--font-display); color: var(--color-ink); letter-spacing: -.05em; margin-right:auto; }
 .au-brand svg { filter: drop-shadow(0 0 7px var(--color-glow)); }
 .au-header button:active, .au-nav button:active { background:var(--color-hover); }
 .au-brand b, .au-brand small { color: var(--color-accent); }
 .au-brand small { display: block; text-align: center; font: 600 11px/1.2 var(--font-body); letter-spacing: normal; }
-.au-header .au-find { margin-left: auto; margin-right: 10px; gap: 10px; padding-inline: 10px; background: var(--color-chart); border-color: var(--color-rule); width: min(25%,420px); font-size: 13px; font-weight: 400; }
+.au-header .au-find { position:absolute; left:50%; transform:translateX(-50%); gap: 10px; padding-inline: 10px; background: var(--color-chart); border-color: var(--color-rule); width:min(45vw,460px); font-size: 13px; font-weight: 400; }
 .au-find span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .au-find kbd { margin-left: auto; background: var(--color-paper-3); border-radius: 4px; padding: 2px 5px; font: 500 11px var(--font-body); color: var(--color-ink); }
 .au-nav { display: grid; gap: 4px; padding: 12px 2px; }
@@ -50,25 +50,31 @@ body.shell-mounted .tour-launcher span { display: none; }
 .au-command-row .shell-command-item { flex: 1; min-width: 0; }
 .au-command-row button[aria-pressed] { padding: 9px; }
 .au-command-row button[aria-pressed=true] svg { color: var(--color-accent); fill: currentColor; }
-body.shell-mounted .shell-status { background: var(--color-rail); font: 450 12px var(--font-body); color: var(--color-ink-2); }
+body.shell-mounted.terminal-page .shell-status {display:none}
 #desk-layout { font: inherit; padding: 1px 6px; color: var(--color-accent); }
 body.shell-mounted :is(button,input,a,select,[tabindex]):focus-visible { outline: 2px solid var(--color-ice); outline-offset: -2px; }
 @media(max-width: 75rem) {
-  .au-header .au-brand { margin-right: 3px; gap: 5px; font-size: 20px; }
+  .au-header .au-brand { gap: 5px; font-size: 20px; }
   .au-header nav > :is(a,button) { padding-inline: 7px; }
-  .au-header .au-find { width: auto; }
-  .au-find span { display: none; }
+
 }
 @media(max-width: 60rem) {
   :root:has(body.terminal-page) { --shell-rail-width: 0px; --shell-status-height: calc(55px + env(safe-area-inset-bottom)); --aureon-top: 49px; }
   body.shell-mounted.terminal-page #shell-rail { inset: auto 0 0; height: var(--shell-status-height); width: 100%; border-top: 1px solid var(--color-rule); z-index: var(--z-shell-rail); }
   body.shell-mounted .shell-status, .au-header nav, .au-find kbd, .au-header [data-desk=workspace] { display: none; }
   .au-header { gap: 2px; padding: 0 46px 0 6px; }
-  .au-header .au-find { margin-right: 0; border: 0; background: transparent; }
+  .au-header .au-find { width:min(45vw,420px); height:36px; }
   .au-header button { width: 40px; height: 44px; }
   body.shell-mounted .tour-launcher { right: 7px; top: 7px; }
-  .au-nav { padding: 1px 3px; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 2px; }
-  .au-nav > :is(:nth-child(2),:nth-child(3),:nth-child(7),:nth-child(8)) { display: none; }
+  .au-nav { padding:1px 3px; grid-template-columns:repeat(8,minmax(66px,1fr));gap:2px;overflow-x:auto;scrollbar-width:none }
   .au-nav :is(a,button) { height: 50px; font-size: 11px; }
 }
 @media(max-width: 23rem) { .au-header .au-brand { font-size: 18px; } .au-header button { width: 35px; } }
+
+
+@media(max-width:640px){
+  .au-header .au-brand .au-brand-name {display:none}
+  .au-header .au-brand {max-width:42px;margin-right:4px}
+  .au-header .au-find {position:static;transform:none;flex:1;min-width:0;gap:5px;padding-inline:6px;justify-content:flex-start}
+  .au-find span {font-size:12px}
+}

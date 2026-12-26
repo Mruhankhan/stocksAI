@@ -27,6 +27,10 @@ try {
     await handle.waitFor();
     await page.waitForTimeout(width===1440?620:70);
     await shot('expanded',island);
+    assert.equal(await island.locator('[data-panel-id=chart]').isVisible(),false);
+    assert.equal(await page.locator('.shell-status').isVisible(),false);
+    const search=await page.locator('.au-find').boundingBox();
+    if(width>640) assert(Math.abs(search.x+search.width/2-width/2)<2);
     const bounds=await island.boundingBox();
     assert(bounds.x>=0 && bounds.x+bounds.width<=width && bounds.y>0);
     const drag=async distance=>{
@@ -43,7 +47,7 @@ try {
       await page.evaluate(()=>{
         window.offsets=[];
         const sample=()=>{
-          window.offsets.push(getComputedStyle(document.body).translate);
+          window.offsets.push(getComputedStyle(document.querySelector(".au-dock")).translate);
           if (window.offsets.length<90) requestAnimationFrame(sample);
         };
         sample();
@@ -85,15 +89,22 @@ try {
       await page.reload();
       await toggle.click();
       assert.equal(await sector.count(),0);
-      await island.locator('[data-panel-id=sectors]').click();
+      const tile=island.locator('[data-panel-id=sectors]');
+      await page.waitForTimeout(560);
+      const pos=await tile.boundingBox();
+      await page.mouse.move(pos.x+20,pos.y+15);
+      await page.mouse.down();
+      await page.mouse.move(820,330,{steps:12});
+      await page.mouse.up();
       await sector.waitFor();
       await page.waitForTimeout(450);
       await toggle.click();
+      assert.equal(await tile.isVisible(),false);
       await island.locator('input').uncheck();
       await page.evaluate(()=>{
         window.shaken=false;
-        new MutationObserver(()=>{if(document.body.style.translate) window.shaken=true;})
-          .observe(document.body,{attributes:true,attributeFilter:['style']});
+        new MutationObserver(()=>{if(document.querySelector(".au-dock").style.translate) window.shaken=true;})
+          .observe(document.querySelector(".au-dock"),{attributes:true,attributeFilter:['style']});
       });
       await handle.press('End');
       await page.waitForURL('**/expert.html*');

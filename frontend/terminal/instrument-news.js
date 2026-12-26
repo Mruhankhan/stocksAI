@@ -127,12 +127,9 @@ export function mountNewsDrawer(app,state) {
   const close=button(header,'×',hide,'Close news panel');
   const nav=add(drawer,'div',null,'inst-drawer-tabs');
   const scroll=add(drawer,'div',null,'inst-drawer-body');
-  const bar=app.querySelector('.au-header');
-  const trigger=button(bar,'',()=>drawer.hidden?open():hide(),'Toggle news panel');
-  trigger.innerHTML=icon('news');
-  trigger.setAttribute('aria-controls',drawer.id); trigger.setAttribute('aria-expanded','false');
-  trigger.className='inst-trigger';
-  bar.querySelector('[data-desk="alerts"]')?.before(trigger);
+  const trigger=app.querySelector('.au-nav [data-desk="news"]');
+  trigger.setAttribute('aria-controls',drawer.id);
+  trigger.setAttribute('aria-expanded','false');
   const tabs=['Symbol','Markets','Watchlist','Events'];
   let tab=localStorage.getItem('stocksai.news.view');
   if(!tabs.includes(tab)) tab=state.symbol?'Symbol':'Markets';

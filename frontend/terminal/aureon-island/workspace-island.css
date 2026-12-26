@@ -58,10 +58,29 @@ body:has(.desk-focus) .workspace-island {display:none}
   body:has(.workspace-island) #shell-rail .au-nav {padding-bottom:68px}
 }
 @media(max-width:60rem){
-  body:has(.workspace-island) #shell-rail .au-nav {padding-left:max(66px,calc(env(safe-area-inset-left) + 58px));grid-template-columns:repeat(4,minmax(0,1fr))}
+  body:has(.workspace-island) #shell-rail .au-nav {margin-left:max(66px,calc(env(safe-area-inset-left) + 58px));grid-template-columns:repeat(8,minmax(66px,1fr))}
   .workspace-island {bottom:calc(4px + env(safe-area-inset-bottom))}
   .expert-workspace .au-brand small:after {content:' EXPERT'}
 }
 @media(max-height:420px){
   .island-shortcuts {max-height:max(48px,calc(100dvh - 203px))}
+}
+
+
+.workspace-island .island-shortcuts button[hidden],.workspace-island .island-shortcuts[hidden] {display:none}
+.au-dock .dv-default-tab-action {display:none}
+.workspace-island .island-shortcuts button,.workspace-island .island-toggle {touch-action:none}
+.island-lifted {opacity:.38}
+.island-drag-ghost,.island-drop-zone {position:fixed;pointer-events:none;z-index:1200;top:0;left:0;color:#ffe39a;font:550 13px system-ui;border:1px dashed #f5be41;border-radius:10px;background:#0b1018;padding:10px 16px;box-shadow:0 6px 20px #b8862b55;max-width:280px}
+.island-drop-zone {max-width:none;padding:0;background:#f5be4114;z-index:315;box-sizing:border-box}
+.au-dock.empty-desk:after {content:'Drop panels here';position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#8794a8;font:500 13px var(--font-body)}
+.workspace-island.magnetic {outline:2px dashed #ffe39a;outline-offset:3px}
+.au-dock .dv-active-tab {touch-action:none}
+.workspace-island.island-right {left:auto;right:max(8px,env(safe-area-inset-right))}
+.workspace-island .island-heading strong {touch-action:none;cursor:grab}
+.workspace-island .island-heading strong:active {cursor:grabbing}
+@media(prefers-reduced-motion:no-preference){
+  .island-tension {animation:island-strain var(--tremor) linear infinite}
+  .island-tension:after {content:'';position:absolute;inset:49% 0 0;pointer-events:none;z-index:30;opacity:var(--tension);background:repeating-linear-gradient(transparent 0 3px,#f5be4115 3px 4px);box-shadow:inset 2px 1px #e85d7550,inset -2px -1px #22caff55;backdrop-filter:contrast(1.08)}
+  @keyframes island-strain {25%{translate:calc(3px * var(--tension)) calc(-1px * var(--tension))}75%{translate:calc(-3px * var(--tension)) calc(1.5px * var(--tension))}}
 }

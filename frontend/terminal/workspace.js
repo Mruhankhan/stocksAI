@@ -72,9 +72,30 @@ export function mountWorkspace(root, panels, onLink) {
     createRightHeaderActionComponent(group) {
       const element = document.createElement('div');
       element.className = 'desk-actions';
-      element.innerHTML = `<button title="Panel options" aria-label="Panel options">${icon('more',16)}</button><button title="Maximize or restore" aria-label="Maximize or restore">${icon('expand',14)}</button>`;
-      const [more, zoom] = element.children;
-      more.onclick = () => panelOptions(group.activePanel);
+      element.innerHTML = `<button title="Close panel group" aria-label="Close panel group">${icon('close',15)}</button><button title="Maximize or restore" aria-label="Maximize or restore">${icon('expand',14)}</button>`;
+      const [close, zoom] = element.children;
+      close.onclick = () => {
+        focus(false);
+        if (dock.hasMaximizedGroup()) dock.exitMaximizedGroup();
+        group.api.close();
+        persist();
+      };
+      const listeners=new AbortController();
+      queueMicrotask(()=>{
+        const header=element.closest('.dv-tabs-and-actions-container');
+        if(!header) return;
+        const opts={capture:true,signal:listeners.signal};
+        header.addEventListener('contextmenu',e=>{e.preventDefault();panelOptions(group.activePanel);},opts);
+        header.addEventListener('keydown',e=>{
+          if(e.shiftKey && e.key==='F10'){e.preventDefault();panelOptions(group.activePanel);}
+        },opts);
+        header.addEventListener('pointerdown',e=>{
+          const tab=e.target.closest('.dv-active-tab');
+          if(tab && e.pointerType==='touch' && e.isPrimary && !e.target.closest('button,input')){
+            island.touchTab(e,group.activePanel,tab);
+          }
+        },opts);
+      });
       zoom.onclick = () => maximize(group.activePanel);
       // Mobile Chrome may suppress the compatibility click after a pinch.
       let touch;
@@ -88,7 +109,7 @@ export function mountWorkspace(root, panels, onLink) {
         event.preventDefault();
         zoom.click();
       },{passive:false});
-      return {element,init(){},dispose(){}};
+      return {element,init(){},dispose(){listeners.abort();}};
     }
   });
   const focus = enabled => app.classList.toggle('desk-focus',enabled);
@@ -159,7 +180,8 @@ export function mountWorkspace(root, panels, onLink) {
     dock.getPanel('chart')?.api.setActive();
   }
   function persist() {
-    if (loading || !dock.panels.length) return;
+    if (loading) return;
+    root.classList.toggle('empty-desk',!dock.panels.length);
     const entry = {name:current,mode:size,links:{...links},layout:dock.toJSON()};
     store.layouts = store.layouts.filter(item => item?.name !== current || item.mode !== size);
     store.layouts.push(entry);
@@ -180,12 +202,12 @@ export function mountWorkspace(root, panels, onLink) {
     try {
       if (item) {
         const ids = Object.keys(item.layout.panels);
-        if (!ids.length || ids.some(id=>!Object.hasOwn(panels,id)) || item.layout.popoutGroups?.length) throw Error();
+        if (ids.some(id=>!Object.hasOwn(panels,id)) || item.layout.popoutGroups?.length) throw Error();
         for (const id of ids) {
           if (colors.includes(item.links?.[id])) links[id] = item.links[id];
           Object.assign(item.layout.panels[id],{id,component:id,title:panels[id].title,renderer:'onlyWhenVisible'});
         }
-        dock.fromJSON(item.layout);
+        if(ids.length) dock.fromJSON(item.layout);
       } else initial(current);
     } catch {
       dock.clear(); current = first; links = {}; initial(first);
@@ -285,7 +307,18 @@ export function mountWorkspace(root, panels, onLink) {
   }
   const standardTitle = document.title;
   const island = mountWorkspaceIsland({
-    panels, dock, reveal, menu,
+    panels, dock, reveal, menu, root,
+    place(id,zone,x,y){
+      const target=dock.panels.find(p=>p!==dock.getPanel(id) && p.api.location.type==='grid');
+      const panel=reveal(id);
+      if(zone==='float' && size!=='phone' && target){
+        const width=Math.min(510,root.clientWidth*.8),height=Math.min(380,root.clientHeight*.72);
+        dock.addFloatingGroup(panel,{width,height,x:Math.max(0,Math.min(root.clientWidth-width,x-width/2)),y:Math.max(0,Math.min(root.clientHeight-height,y-24))});
+      } else if(target && zone!=='float'){
+        panel.api.moveTo({group:target.api.group,position:zone});
+      }
+      persist();
+    },
     switchMode(enabled) {
       history.pushState(null,'',(enabled ? '/expert.html' : '/terminal.html')+location.search+location.hash);
       syncMode();
