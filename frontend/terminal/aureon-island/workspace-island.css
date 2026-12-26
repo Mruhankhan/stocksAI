@@ -28,6 +28,8 @@
 .island-shortcuts .docked svg {color:#f5c451}
 .island-preferences {display:flex;align-items:center;justify-content:space-between;padding:0 6px;height:40px;font-size:11px;color:#bac4d1}
 .island-preferences span,.expert-signature span {color:#f5c451;font-weight:650;letter-spacing:.16em}
+.island-preferences label {display:flex;align-items:center;gap:5px;height:100%;cursor:pointer}
+.island-preferences input {accent-color:#f5c451;margin:0}
 .expert-track,.workspace-island .island-return {position:relative;display:grid;place-items:center;height:54px;border-radius:30px;overflow:hidden;border:1px solid #b8862b87;background:black;color:#ffe39a}
 .workspace-island .island-return {width:100%; margin-top:10px}
 .expert-track canvas,.expert-landscape canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -44,53 +46,22 @@
 .expert-signature strong {font-size:clamp(30px,5vw,64px);letter-spacing:.22em;padding-left:.22em}
 .expert-signature span {font-size:16px;letter-spacing:.55em;padding-left:.55em}
 .expert-workspace .au-dock {background:#030509}
+.expert-workspace .au-header .au-brand:after {content:'EXPERT';color:#f5c451;letter-spacing:.16em;font-size:10px;margin-left:8px}
 @media(pointer:coarse){.island-shortcuts button{min-height:44px}}
+@media(max-width:640px){.expert-workspace .au-header .au-brand:after{display:none}}
+
 .expert-track canvas {mask-image:linear-gradient(90deg,#000 12%,#0003 33%,#0003 67%,#000 88%)}
 .expert-signature:before {content:'';position:absolute;inset:-45%;background:radial-gradient(ellipse,#030509d9,transparent 69%);z-index:-1}
 .expert-signature {isolation:isolate}
-body.shell-mounted.terminal-page #shell-rail,body.shell-mounted.terminal-page .shell-status,body.shell-mounted .au-header .inst-trigger {display:none}
-body.shell-mounted.terminal-page #app .terminal-app.shell-ready {padding:var(--aureon-top) 0 0}
-body.shell-mounted .au-header .au-find {width:min(480px,100%);margin:auto;background:#0b1018;border:1px solid #253141}
-body.shell-mounted .au-header .au-find span {display:block;white-space:nowrap}
-.workspace-island {bottom:max(8px,env(safe-area-inset-bottom));background:linear-gradient(145deg,#10151d,#070a0f 57%);view-transition-name:aureon-island}
-.workspace-island .island-heading .island-page {color:#f5be41;font-size:12px;width:52px;border-radius:12px}
-.workspace-island .island-preferences button {min-height:34px;padding-inline:4px}
-.workspace-island .island-shortcuts button[hidden] {display:none}
-.workspace-island .island-shortcuts button span {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.workspace-island .island-shortcuts .wide-tool {grid-column:1/-1;min-height:44px}
-.workspace-island .wide-tool span {white-space:normal}
-.workspace-island .island-shortcuts {grid-template-columns:repeat(2,minmax(0,1fr));max-height:calc(100dvh - 190px)}
-.workspace-island .island-shortcuts button,.workspace-island .island-toggle {touch-action:none}
-.island-lifted {opacity:.38}
-.island-drag-ghost,.island-drop-zone {position:fixed;pointer-events:none;z-index:1200;top:0;left:0;color:#ffe39a;font:550 13px system-ui;border:1px dashed #f5be41;border-radius:10px;background:#0b1018;padding:10px 16px;box-shadow:0 6px 20px #b8862b55;max-width:280px}
-.island-drop-zone {max-width:none;padding:0;background:#f5be4114;z-index:315;box-sizing:border-box}
-.island-tool-panel {display:grid;place-items:center;height:100%;color:#f5be41}
-.island-tool-panel button {padding:8px 14px;background:#0b1018;color:#ffe39a;border:1px solid #614315;border-radius:7px}
-.au-dock.empty-desk:after {content:'Drop panels here';position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;color:#8794a8;font:500 13px var(--font-body)}
-.expert-workspace .au-dock.empty-desk:after {content:'';background:#070a0f}
-.au-dock .dv-default-tab-action {display:none!important}
-.au-dock .is-folded > .dv-content-container {display:none}
-.au-dock .is-folded {max-height:calc(var(--dv-tabs-and-actions-container-height) + 2px)}
-.au-dock .is-folding .desk-actions button:first-child {color:#f5be41}
-.au-dock .desk-actions button {cursor:pointer}
-@media(prefers-reduced-motion:no-preference){
-  .au-dock .dv-content-container {transition:opacity .17s}
-  .au-dock .is-folding > .dv-content-container {opacity:0}
-  .island-tension {animation:island-strain var(--tremor) linear infinite}
-  .island-tension:after {content:'';position:absolute;inset:49% 0 0;pointer-events:none;z-index:30;opacity:var(--tension);background:repeating-linear-gradient(transparent 0 3px,#f5be4115 3px 4px);box-shadow:inset 2px 1px #e85d7550,inset -2px -1px #22caff55;backdrop-filter:contrast(1.08)}
-  @keyframes island-strain {25%{translate:calc(3px * var(--tension)) calc(-1px * var(--tension))}75%{translate:calc(-3px * var(--tension)) calc(1.5px * var(--tension))}}
+body:has(.desk-focus) .workspace-island {display:none}
+@media(min-width:60.01rem){
+  body:has(.workspace-island) #shell-rail .au-nav {padding-bottom:68px}
 }
-@media(max-width:640px){.workspace-island .island-heading strong{font-size:12px}.workspace-island .island-shortcuts button{min-height:38px}}
-@view-transition {navigation:auto}
-
-
-.workspace-island.magnetic {outline:2px dashed #ffe39a;outline-offset:3px}
-.au-dock .dv-active-tab {touch-action:none}
-.au-dock .dv-tab:active {cursor:grabbing}
-.au-dock .dv-groupview.is-folded .dv-tabs-and-actions-container {flex-shrink:0}
-@media(max-width:640px){.au-dock .dv-groupview.is-folded {max-height:40px}}
-
-
-.workspace-island.island-right {left:auto;right:max(8px,env(safe-area-inset-right))}
-.workspace-island .island-heading strong {touch-action:none;cursor:grab}
-.workspace-island .island-heading strong:active {cursor:grabbing}
+@media(max-width:60rem){
+  body:has(.workspace-island) #shell-rail .au-nav {padding-left:max(66px,calc(env(safe-area-inset-left) + 58px));grid-template-columns:repeat(4,minmax(0,1fr))}
+  .workspace-island {bottom:calc(4px + env(safe-area-inset-bottom))}
+  .expert-workspace .au-brand small:after {content:' EXPERT'}
+}
+@media(max-height:420px){
+  .island-shortcuts {max-height:max(48px,calc(100dvh - 203px))}
+}

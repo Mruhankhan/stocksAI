@@ -1,7 +1,7 @@
 import { gsap } from 'gsap';
 import { goldenTerrain } from './golden-terrain.js';
 
-export function enterExpert(handle, {viewport, reduced, switchMode, finish}) {
+export function enterExpert(handle, {shake, reduced, switchMode, finish}) {
   if (reduced) {
     switchMode(true);
     finish();
@@ -31,12 +31,13 @@ export function enterExpert(handle, {viewport, reduced, switchMode, finish}) {
     .fromTo(ring,{opacity:.85,scale:.15},{opacity:0,scale:4.8,duration:.55,ease:'power2.out'},.18)
     .fromTo(rim,{opacity:0},{opacity:1,duration:.12},.09)
     .to(rim,{opacity:0,duration:.42},.23);
-  if (viewport) {
-    const origin=viewport.style.translate;
+  if (shake) {
+    // Translate the page including the rail, status bar and header as a unit.
+    const origin=document.body.style.translate;
     for (const [i,offset] of ['4px -3px','-3px 2px','2px 1px','-1px -1px','0px 0px'].entries()) {
-      timeline.to(viewport,{translate:offset,duration:.04,ease:'sine.inOut'},.2+i*.04);
+      timeline.to(document.body,{translate:offset,duration:.04,ease:'sine.inOut'},.2+i*.04);
     }
-    timeline.call(()=>{viewport.style.translate=origin;},[],.4);
+    timeline.call(()=>{document.body.style.translate=origin;},[],.4);
   }
   timeline.fromTo(scene,{opacity:0},{opacity:1,duration:.36},.28)
     .to(camera,{distance:1,duration:1.96,ease:'power2.inOut',

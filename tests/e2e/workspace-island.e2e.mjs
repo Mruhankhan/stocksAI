@@ -43,7 +43,7 @@ try {
       await page.evaluate(()=>{
         window.offsets=[];
         const sample=()=>{
-          window.offsets.push(getComputedStyle(document.querySelector('.au-dock')).translate);
+          window.offsets.push(getComputedStyle(document.body).translate);
           if (window.offsets.length<90) requestAnimationFrame(sample);
         };
         sample();
@@ -69,8 +69,6 @@ try {
     }
     await page.waitForURL('**/expert.html*');
     assert.equal(await page.title(),'stocksAI AUREON EXPERT');
-    assert.equal(await toggle.getAttribute('aria-expanded'),'false');
-    assert.equal(await page.locator('.dv-groupview').count(),0);
     await shot('expert');
     await page.reload();
     await toggle.click();
@@ -91,10 +89,17 @@ try {
       await sector.waitFor();
       await page.waitForTimeout(450);
       await toggle.click();
-      assert.equal(await island.locator('input[type=checkbox]').count(),0);
-      await island.getByText('Reset layout').click();
-      await page.waitForTimeout(400);
-      assert.equal(await page.locator('.dv-groupview').count(),before);
+      await island.locator('input').uncheck();
+      await page.evaluate(()=>{
+        window.shaken=false;
+        new MutationObserver(()=>{if(document.body.style.translate) window.shaken=true;})
+          .observe(document.body,{attributes:true,attributeFilter:['style']});
+      });
+      await handle.press('End');
+      await page.waitForURL('**/expert.html*');
+      await page.locator('.expert-arrival').waitFor({state:'detached'});
+      assert.equal(await page.evaluate(()=>window.shaken),false);
+      assert.equal(await page.evaluate(()=>localStorage.getItem('aureon.impact')),'off');
     }
     assert.deepEqual(errors,[]);
     console.log('PASS',width);
