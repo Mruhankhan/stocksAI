@@ -1,8 +1,9 @@
 import { createDockview, themeDark } from 'dockview';
 import 'dockview/dist/styles/dockview.css';
 import { icon } from '#components/icons.js';
+import { mountWorkspaceIsland } from './aureon-island/workspace-island.js';
 
-const presets = {
+const terminalPresets = {
   'AUREON Command Center': [['watchlist','overview','sectors'],['chart','results'],['instrument','allocation','correlation']],
   'Technical Research': [['watchlist','sectors'],['chart'],['instrument','results']],
   'Multi-Chart Analysis': [['watchlist','overview'],['chart','compare']],
@@ -13,11 +14,12 @@ const presets = {
   'Minimal Chart': [['chart']],
   'Custom Workspace': [['chart','results']]
 };
-const first = Object.keys(presets)[0];
+const expertName = 'AUREON Expert';
+const expertPreset = [['overview','sectors'],['chart','compare'],['allocation','correlation']];
 const colors = ['Gold','Cyan','Violet','Emerald','Independent'];
-const key = 'stocksai.aureon.workspace.v1';
+const isExpert = () => location.pathname === '/expert.html';
 const mode = () => innerWidth <= 640 || (innerWidth <= 960 && innerHeight <= 500) ? 'phone' : innerWidth <= 1100 ? 'tablet' : 'desktop';
-const read = () => {
+const read = key => {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
     if (saved?.version === 1 && Array.isArray(saved.layouts) && saved.layouts.length <= 80) return saved;
@@ -29,7 +31,11 @@ export function mountWorkspace(root, panels, onLink) {
   const parked = document.createElement('div');
   parked.hidden = true;
   app.append(parked);
-  const store = read();
+  let expert = isExpert();
+  const presets = {...terminalPresets};
+  const storageKey = () => expert ? 'stocksai.aureon.expert.v1' : 'stocksai.aureon.workspace.v1';
+  const defaultLayout = () => expert ? expertName : Object.keys(presets)[0];
+  let key = storageKey(), first = defaultLayout(), store = read(key);
   let size = mode(), current = store.current?.[size] || first, loading = false, timer;
   let links = {};
   const saved = name => store.layouts.find(item => item?.name === name && item.mode === size);
@@ -277,7 +283,32 @@ export function mountWorkspace(root, panels, onLink) {
       input.click();
     });
   }
-  restore(current);
+  const standardTitle = document.title;
+  const island = mountWorkspaceIsland({
+    panels, dock, reveal, menu,
+    switchMode(enabled) {
+      history.pushState(null,'',(enabled ? '/expert.html' : '/terminal.html')+location.search+location.hash);
+      syncMode();
+    }
+  });
+  function syncMode() {
+    if (expert !== isExpert()) {
+      persist();
+      expert = isExpert();
+      key = storageKey();
+      first = defaultLayout();
+      store = read(key);
+      current = store.current?.[size] || first;
+    }
+    if (expert) presets[expertName] = expertPreset;
+    else delete presets[expertName];
+    document.title = expert ? 'stocksAI AUREON EXPERT' : standardTitle;
+    document.body.classList.toggle('expert-workspace',expert);
+    island.setExpert(expert);
+    restore(current);
+  }
+  syncMode();
+  window.addEventListener('popstate',()=>{ if (expert !== isExpert()) syncMode(); });
   dock.onDidRemovePanel(()=>focus(false));
   dock.onDidLayoutChange(()=>{
     if (loading) return;
@@ -292,8 +323,9 @@ export function mountWorkspace(root, panels, onLink) {
   window.addEventListener('resize',resize);
   window.addEventListener('pagehide',persist);
   app.dispatchEvent(new CustomEvent('desk-commands',{detail:[
+    {group:'Panels',label:'Open AUREON Island',run:island.open},
     ...Object.entries(panels).map(([id,p])=>({group:'Panels',label:'Show '+p.title,run:()=>reveal(id)})),
-    ...Object.keys(presets).map(name=>({group:'Layouts',label:name,run:()=>restore(name)})),
+    ...Object.keys(terminalPresets).map(name=>({group:'Layouts',label:name,run:()=>restore(name)})),
     {group:'Layouts',label:'Save layout',run:persist}
   ]}));
   return {menu,reveal,groupOf,maximize:id=>maximize(dock.getPanel(id) || reveal(id)),

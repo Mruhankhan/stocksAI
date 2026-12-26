@@ -733,6 +733,7 @@ def create_app():
         built = ROOT / "dist" / name
         return FileResponse(built if built.is_file() else ROOT / name, media_type="text/html")
 
+    @app.get("/expert.html")
     @app.get("/terminal")
     async def terminal():
         return page("terminal.html")

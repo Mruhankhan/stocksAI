@@ -1,0 +1,67 @@
+.workspace-island {
+  position:fixed; z-index:320; left:max(8px,env(safe-area-inset-left)); bottom:calc(var(--shell-status-height,28px) + 8px);
+  width:52px; height:46px; border-radius:24px; overflow:hidden; isolation:isolate;
+  background:linear-gradient(145deg,#10151d,#030509 57%); color:#fff;
+  box-shadow:inset 0 0 0 1px #b8862b85,0 9px 30px #0009;
+  font:500 13px var(--font-body,system-ui); user-select:none;
+}
+.workspace-island [hidden] { display:none }
+.workspace-island button { display:flex; align-items:center; justify-content:center; border:0; padding:0; color:inherit; background:transparent; cursor:pointer; font:inherit }
+.workspace-island button:hover,.workspace-island .docked:hover {color:#ffe39a;background:#f5c45112}
+.workspace-island :focus-visible {outline:2px solid #ffe39a;outline-offset:-3px}
+.workspace-island.parking {box-shadow:inset 0 0 0 2px #f5c451,0 0 22px #f5c45170}
+.workspace-island .island-toggle { position:absolute; top:0; left:0; width:52px; height:46px; border-radius:24px; z-index:1 }
+.island-toggle svg,.expert-grip svg {width:24px; height:24px; filter:drop-shadow(0 1px 5px #f5c45140)}
+@media(prefers-reduced-motion:no-preference){
+  .island-toggle svg {animation:island-breathe 4s ease-in-out infinite; transition:transform .55s}
+  .island-toggle:hover svg {transform:rotateY(360deg)}
+}
+@keyframes island-breathe {50%{translate:0 -2px}}
+#island-content {box-sizing:border-box;width:min(368px,calc(100vw - 22px - env(safe-area-inset-left))); padding:0 12px 12px;opacity:0}
+#island-content[inert] {pointer-events:none}
+.island-heading {display:flex;align-items:center;height:46px;padding-left:38px}
+.island-heading strong {font-size:14px;margin-right:auto}
+.island-heading button {width:40px;height:40px;border-radius:50%;color:#c4ccd5}
+.island-shortcuts {display:grid;grid-template-columns:repeat(2,1fr);gap:4px;max-height:max(48px,calc(100dvh - 238px));overflow:auto}
+.island-shortcuts button {background:#ffffff06;border:1px solid #ffffff0f;border-radius:9px;font-size:12px;justify-content:flex-start;padding:0 10px;gap:8px;min-height:37px;color:#c7d2e2}
+.island-shortcuts svg {color:#99a4b3}
+.island-shortcuts .docked svg {color:#f5c451}
+.island-preferences {display:flex;align-items:center;justify-content:space-between;padding:0 6px;height:40px;font-size:11px;color:#bac4d1}
+.island-preferences span,.expert-signature span {color:#f5c451;font-weight:650;letter-spacing:.16em}
+.island-preferences label {display:flex;align-items:center;gap:5px;height:100%;cursor:pointer}
+.island-preferences input {accent-color:#f5c451;margin:0}
+.expert-track,.workspace-island .island-return {position:relative;display:grid;place-items:center;height:54px;border-radius:30px;overflow:hidden;border:1px solid #b8862b87;background:black;color:#ffe39a}
+.workspace-island .island-return {width:100%; margin-top:10px}
+.expert-track canvas,.expert-landscape canvas {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.expert-track span {position:relative;font-size:13px;letter-spacing:.045em;font-weight:600;text-shadow:0 0 6px black,0 0 10px black,0 2px 3px black}
+.expert-grip {position:absolute;left:4px;top:50%;margin-top:-22px;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;background:radial-gradient(at 30% 0,#453518,#080808 68%);box-shadow:inset 0 0 0 1px #ffe39a99,0 0 18px #f5c45169;touch-action:none;cursor:grab}
+.expert-grip:active {cursor:grabbing}
+.expert-arrival,.expert-impact,.expert-landscape {position:fixed;inset:0;overflow:hidden;z-index:9999}
+.expert-impact {box-shadow:inset 0 0 2px 2px #ffe39acc,inset 0 0 38px #f5c45155;opacity:0}
+.expert-impact i,.expert-impact b {position:absolute;width:200px;height:200px;border-radius:50%;background:radial-gradient(#fff2bf,#f5c45188 22%,transparent 70%)}
+.expert-impact b {background:none;border:1px solid #ffe39a;box-shadow:0 0 12px #b8862b66}
+.expert-landscape {display:grid;place-items:center;background:#030509;opacity:0}
+.expert-signature {position:relative;display:grid;justify-items:center;gap:10px;color:white;text-shadow:0 3px 16px black,0 0 40px black;font-family:system-ui}
+.expert-signature svg {width:74px;filter:drop-shadow(0 0 18px #b8862b99)}
+.expert-signature strong {font-size:clamp(30px,5vw,64px);letter-spacing:.22em;padding-left:.22em}
+.expert-signature span {font-size:16px;letter-spacing:.55em;padding-left:.55em}
+.expert-workspace .au-dock {background:#030509}
+.expert-workspace .au-header .au-brand:after {content:'EXPERT';color:#f5c451;letter-spacing:.16em;font-size:10px;margin-left:8px}
+@media(pointer:coarse){.island-shortcuts button{min-height:44px}}
+@media(max-width:640px){.expert-workspace .au-header .au-brand:after{display:none}}
+
+.expert-track canvas {mask-image:linear-gradient(90deg,#000 12%,#0003 33%,#0003 67%,#000 88%)}
+.expert-signature:before {content:'';position:absolute;inset:-45%;background:radial-gradient(ellipse,#030509d9,transparent 69%);z-index:-1}
+.expert-signature {isolation:isolate}
+body:has(.desk-focus) .workspace-island {display:none}
+@media(min-width:60.01rem){
+  body:has(.workspace-island) #shell-rail .au-nav {padding-bottom:68px}
+}
+@media(max-width:60rem){
+  body:has(.workspace-island) #shell-rail .au-nav {padding-left:max(66px,calc(env(safe-area-inset-left) + 58px));grid-template-columns:repeat(4,minmax(0,1fr))}
+  .workspace-island {bottom:calc(4px + env(safe-area-inset-bottom))}
+  .expert-workspace .au-brand small:after {content:' EXPERT'}
+}
+@media(max-height:420px){
+  .island-shortcuts {max-height:max(48px,calc(100dvh - 203px))}
+}

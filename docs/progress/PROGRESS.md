@@ -1,5 +1,14 @@
 # stocksAI AUREON implementation log
 
+## AUREON workspace island and Expert entry
+
+- The terminal header plus is replaced by a bottom-left island. Open it for panel shortcuts, layouts, the shake preference and the embedded Expert slider. Drag a Dockview tab onto the island to close it into its shortcut. Restoring uses the active group.
+- Full travel or keyboard End/Enter starts one GSAP transition. The logo rotates with travel. A 200 ms impact moves the body up to 5 px. Reduced motion bypasses the cinematic. A separate persisted preference disables only shake.
+- The perspective point grid uses batched Canvas 2D drawing, capped pixel density and a 30 fps slider loop that stops when closed or hidden. The fullscreen camera runs only during activation.
+- /expert.html shares the terminal entry via Vite, FastAPI and Vercel. History navigation keeps mounted panel nodes and switches independent Dockview stores. The Expert layout combines two charts, markets, sectors, allocation and correlation. Use Return to Terminal in the island to restore the prior layout.
+- Verification: production build, repository structure and 117 frontend unit tests passed. Run node tests/e2e/workspace-island.e2e.mjs after building for offline Chrome checks at 360, 390, 430, 768, 1440 and 1920 px. Screenshots are ignored under captures/island/.
+- Remaining QA: physical iOS Safari, low-end hardware frame pacing, live feeds and deployed routing. This pass reuses existing analytics. Additional research engines, custom shortcut stacks and exact original dock placement on restore remain outside this interaction pass.
+
 ## Restricted symbol news
 
 When direct headlines are missing, supported company names can discover

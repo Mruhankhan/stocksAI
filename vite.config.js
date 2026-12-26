@@ -1,7 +1,15 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 
+function expertRoute(server) {
+  server.middlewares.use((req, res, next) => {
+    req.url = req.url.replace(/^\/expert\.html(?=\?|$)/, '/terminal.html');
+    next();
+  });
+}
+
 export default defineConfig({
+  plugins: [{name:'aureon-expert-route', configureServer:expertRoute, configurePreviewServer:expertRoute}],
   resolve: {
     alias: {
       '#app': resolve(import.meta.dirname, 'frontend/app'),

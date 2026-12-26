@@ -20,7 +20,7 @@ export function mountNavigation(app, workspace, routes, rail, openCommand, help)
   header.className = 'au-header';
   header.innerHTML = `<a class="au-brand" href="/" aria-label="stocksAI AUREON">${brandMarkup()}</a>
     <nav aria-label="Workspaces">${link('terminal','Terminal')}${link('backtest','Backtesting')}${link('portfolio','Portfolio')}${link('maritime','Maritime')}</nav>
-    <button data-desk="workspace" aria-label="Manage workspaces" title="Manage workspaces">${icon('plus')}</button>
+    ${workspace === 'terminal' ? '' : '<button data-desk="workspace" aria-label="Manage workspaces" title="Manage workspaces">'+icon('plus')+'</button>'}
     <button class="au-find" data-desk="search" aria-label="Search symbols and commands">${icon('search',17)}<span>Search symbols, commands, or data…</span><kbd>${/Mac/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd></button>
     <button data-desk="alerts" aria-label="Price alerts" title="Price alerts">${icon('bell')}</button>
     <button data-desk="settings" aria-label="Chart settings" title="Chart settings">${icon('settings')}</button>`;

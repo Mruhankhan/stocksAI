@@ -137,7 +137,7 @@ try {
     await page.reload();await ready();
     assert.equal(await groups.count(),count-1);
     for(const name of ['Minimal Chart','AUREON Command Center']){
-      await one('.au-header [data-desk=workspace]').click();
+      await one('#desk-layout').click();
       await page.getByRole('button',{name,exact:true}).click();
       await wait();
       assert.equal(await groups.count(),name==='Minimal Chart'?1:count-1);
