@@ -33,7 +33,7 @@ export function mountWorkspaceIsland({panels,dock,reveal,menu,switchMode,root,pl
   const [toggle,content]=island.children;
   const [heading,grid,track,back]=content.children;
   const [canvas,hint,handle]=track.children;
-  const drops=goldDrops(handle,motion);
+  const drops=goldDrops(motion);
   const stateKey='stocksai.aureon.island.v1';
   function readState(){
     try {return JSON.parse(localStorage.getItem(stateKey)) || {};} catch {return {};}

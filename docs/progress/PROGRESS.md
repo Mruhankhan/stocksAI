@@ -1,5 +1,11 @@
 # stocksAI AUREON implementation log
 
+## Expert slider gold cascade
+
+- At 25% travel, gold beads start falling across the full viewport width. The pile follows slider travel in both directions and clears on cancellation. The island remains above the animation. Reduced motion skips the effect.
+- A cached texture draws the settled layer. Only airborne beads and the surface are animated individually. The pile height follows slider progress independently of frame rate and particle count.
+- Production build and Chrome island tests passed. Desktop checks sample the canvas at three heights during forward and reverse drags. The mobile test profiles use reduced motion. Physical device performance remains unverified.
+
 ## Terminal recovery, navigation and Expert activation
 
 - First launch uses the six-panel Multi-Market Terminal preset. Valid standard v1 layouts migrate to stocksai.aureon.workspace.v3. Empty or corrupt standard layouts recover on boot. Closing the last panel exposes a restore card and six quick additions. Expert has its own stocksai.aureon.expert.v3 layout and starts empty.

@@ -50,11 +50,30 @@ try {
       await page.mouse.move(x+120,y+22);
       await page.locator('.expert-gold-drops').waitFor();
       const energy=()=>page.locator('.au-dock').evaluate(el=>Number(el.style.getPropertyValue('--tension')));
+      const coverage=async()=>page.locator('.expert-gold-drops').evaluate(canvas=>{
+        const ctx=canvas.getContext('2d');
+        return [.03,.48,.95].map(fraction=>{
+          const pixels=ctx.getImageData(0,Math.floor(canvas.height*fraction),canvas.width,1).data;
+          let count=0;
+          for(let i=3;i<pixels.length;i+=4) if(pixels[i]>0) count++;
+          return count/canvas.width;
+        });
+      });
+      await page.waitForTimeout(900);
+      const [top,middle,bottom]=await coverage();
+      assert(top>0 && middle<.5 && bottom>.95);
       const light=await energy();
       await page.mouse.move(x+250,y+22);
       assert(light>0 && await energy()>light);
+      await page.waitForTimeout(680);
+      assert((await coverage())[1]>.95);
+      await shot('gold-rain');
+      await page.mouse.move(x+120,y+22);
+      await page.waitForTimeout(550);
+      assert((await coverage())[1]<.5);
       await page.mouse.up();await page.waitForTimeout(560);
     }
+    assert.equal(await page.locator('.expert-gold-drops').count(),0);
     await drag(100);
     assert.equal(await handle.getAttribute('aria-valuenow'),'0');
     if(width===1440){
