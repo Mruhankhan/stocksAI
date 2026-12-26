@@ -73,7 +73,6 @@
 .tour-fallback button { cursor: pointer; }
 .tour-fallback [data-exit] { margin-top: var(--space-xs); }
 .tour-menu h3 { font-size: 12px; color: var(--color-muted); margin: var(--space-sm) 0 var(--space-2xs); }
-.tour-menu-row small { display: block; font-size: 11px; color: var(--color-muted); }
 .driver-overlay path { transition: d .25s ease; }
 .driver-active-element { outline: 2px solid var(--color-accent) !important; outline-offset: 3px; }
 .tour-launcher {
@@ -90,34 +89,48 @@
 .tour-launcher:active { background: var(--color-paper); }
 .tour-launcher:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 3px; }
 .home-page .tour-launcher { bottom: 18px; }
-.tour-menu {
- background: var(--color-paper-2); color: var(--color-ink); border: 1px solid var(--color-rule-2);
- border-radius: var(--radius-card); box-shadow: 0 10px 20px var(--color-shadow-strong);
- font-family: var(--font-body); font-size: 14px; line-height: 1.5;
+#stocksai-tutorials-panel {
+ position:fixed; z-index:10000; top:56px; bottom:14px; right:12px; display:flex; flex-direction:column;
+ width:min(394px,calc(100vw - 24px)); background:#070a0f; color:#f0f3f9; border:1px solid #293444;
+ border-radius:6px; padding-bottom:7px; overflow:hidden; box-shadow:0 18px 56px #000a; font:500 14px/1.4 var(--font-body,system-ui);
 }
-.tour-menu {
- position: fixed; z-index: 10000; top: 14px; right: 18px; bottom: 94px;
- width: 100%; max-width: 370px; overflow: auto; overscroll-behavior: contain;
- padding: var(--space-md); border-color: var(--color-rule-2); border-radius: var(--radius-card);
+.home-page #stocksai-tutorials-panel {top:14px;bottom:68px}
+#stocksai-tutorials-panel header {display:flex;align-items:center;justify-content:space-between;padding:10px 14px 10px 18px;font-size:18px;background:#0b1018;border-bottom:1px solid #27303e}
+#stocksai-tutorials-panel [data-close] {height:32px;width:32px;line-height:1;padding:0;font-size:22px;color:#dfe6ef;border:0;border-radius:7px;background:transparent}
+#stocksai-tutorials-panel [data-close]:hover {color:#f5be41;background:#f5be4110}
+.lesson-summary {display:grid;grid-template-columns:1fr auto;gap:9px;padding:15px 18px 12px;color:#cad3df;font-size:12px}
+.lesson-summary strong {color:#f5be41;font-weight:550;font-variant-numeric:tabular-nums}
+.lesson-summary .lesson-tube {grid-column:1/-1;height:7px}
+.lesson-scroll {overflow:auto;overscroll-behavior:contain;min-height:0;padding:0 13px 14px;scrollbar-width:thin;scrollbar-color:#8a692c #0b1018}
+#stocksai-tutorials-panel :is(h3,summary) {font:600 11px/1.5 var(--font-body,system-ui);letter-spacing:.1em;text-transform:uppercase;color:#98a6ba;margin:6px 4px 10px}
+#stocksai-tutorials-panel summary {margin-top:18px;cursor:pointer;color:#f5be41}
+#stocksai-tutorials-panel .tour-menu-row {
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;width:100%;padding:12px 13px;margin:0 0 8px;
+ text-align:left;color:#e6edf7;background:#0b1018;border:1px solid #232e3c;border-radius:9px;
 }
-.home-page .tour-menu { bottom: 72px; }
-.tour-menu header { display: flex; justify-content: space-between; align-items: center; font-size: 17px; }
-.tour-menu header { position: sticky; top: -16px; z-index: 1; background: var(--color-paper-2); padding: var(--space-xs) 0; }
-.tour-menu p { color: var(--color-ink-2); margin: var(--space-xs) 0; font-size: 12px; }
-.tour-menu button {
- background: var(--color-paper-3); border: 1px solid var(--color-rule-2);
- border-radius: var(--radius-control); color: var(--color-ink); padding: var(--space-xs) var(--space-xs);
+.lesson-title {font-size:14px;font-weight:550}
+.lesson-level {grid-column:1;display:flex;align-items:center;gap:9px;color:#b3bfd0;font:500 11px/1.2 var(--font-mono,monospace);white-space:nowrap}
+.lesson-resume {grid-column:2;grid-row:1/3;border:1px solid #bd8d3066;padding:6px 10px;border-radius:20px;background:#f5be4110;color:#ffcf68;font-size:12px}
+#stocksai-tutorials-panel [data-state=started] {border-color:#735421;background:linear-gradient(115deg,#201b10,#0b1018 72%)}
+#stocksai-tutorials-panel .tour-menu-row:is([aria-current],:hover,:focus-visible) {border-color:#f5be41;color:#ffce62;box-shadow:inset 0 0 12px #f5be410a}
+.lesson-check {display:grid;place-items:center;border-radius:50%;width:16px;height:16px;color:#151009;background:#f5be41;font-weight:800}
+.lesson-tube {display:block;position:relative;flex:1;height:9px;overflow:hidden;border-radius:20px;background:linear-gradient(#020305,#181d25);box-shadow:0 0 0 1px #f5be4126,inset 0 2px 3px #000b}
+.lesson-tube>span {display:block;height:100%;position:relative;overflow:hidden;border-radius:inherit;background:linear-gradient(#ffe699,#f5be41 33%,#eab308 56%,#ae6a02 91%,#ffc859);transform-origin:left}
+.lesson-tube:after {content:'';position:absolute;inset:1px 2px auto;height:1px;background:linear-gradient(90deg,#fff1,#fff4,#fff1);border-radius:inherit}
+.lesson-tube>span:after {content:'';position:absolute;inset:0 0 0 auto;width:4px;border-radius:50%;background:#fff3b6;box-shadow:0 0 7px 2px #ffec91}
+[data-state=complete] .lesson-tube {box-shadow:0 0 9px #eab30855}
+@media(prefers-reduced-motion:no-preference){
+ .tour-menu-row {transition:transform .16s,filter .16s,border-color .16s}
+ .tour-menu-row:hover {transform:translateY(-1px);filter:brightness(1.1)}
+ [data-state=started] .lesson-tube>span:after {animation:lesson-crest 3.2s ease-in-out infinite}
+ .tour-menu-row:hover .lesson-tube>span {animation:lesson-wave .58s ease-out}
+ @keyframes lesson-wave {35%{transform:scaleX(.96) skewX(-12deg)}70%{transform:skewX(10deg)}}
+ @keyframes lesson-crest {50%{opacity:.55;transform:skewX(18deg)}}
 }
-.tour-menu button:hover { background: var(--color-paper); border-color: var(--color-accent); color: var(--color-accent); }
-.tour-menu button:active { background: var(--color-paper-2); }
-.tour-menu-row { display: flex; gap: var(--space-2xs); margin: var(--space-2xs) 0; }
-.tour-menu-row button:first-child { flex: 1; text-align: left; }
-.tour-menu details { margin: var(--space-sm) 0; }
-.tour-menu summary { cursor: pointer; color: var(--color-accent); }
 .tour-menu button:focus-visible, .stocks-tour-popover button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 600px) {
  .tour-launcher, .home-page .tour-launcher { right: var(--space-sm); bottom: 34px; }
- .tour-menu, .home-page .tour-menu { top: 10px; right: var(--space-sm); bottom: 86px; }
+ #stocksai-tutorials-panel {top:10px;bottom:12px}
  .stocks-tour-popover.driver-popover { padding: var(--space-sm); }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -1,5 +1,11 @@
 # stocksAI AUREON implementation log
 
+## Panel boundaries and tutorial progress
+
+- Six-pixel edge detection feeds Dockview's own floating and grid divider interactions. The outer frame stores margins with the layout. CSS grid workspaces store track sizes by viewport, and the News and Tutorials drawers save their geometry separately. No visible grips were added.
+- Tutorial cards and the overall workspace meter use completed lesson counts in stocksai.tutorial.v1. Existing saved positions and finished tour IDs initialize the counts. Going back does not subtract progress. Completed cards restart for review.
+- Verification includes the production build, 117 unit tests, structure validation and offline Chrome checks in tests/e2e/panel-borders.e2e.mjs and tests/e2e/grid-borders.e2e.mjs. The browser checks cover cursors and dimension changes in eight directions, lesson progress, and layout restoration. Recheck splitter selectors on Dockview upgrades. Physical devices and live market providers were outside these checks.
+
 ## Tutorials menu cleanup
 
 Removed the learning-path chooser and its welcome dialog, handlers and styling. Kept all 21 tutorials and saved lesson positions. Production build and 117 unit tests passed. Chrome verified the chooser is absent, Escape closes the menu and Resume opens the saved lesson.

@@ -1,3 +1,4 @@
+import { resizeDrawer } from '#components/panel-edges.js';
 import {dataset} from '#services/instrument-data.js';
 import {icon} from '#components/icons.js';
 import {instrumentType} from './instruments.js';
@@ -119,6 +120,7 @@ export function mountNews(host,{symbol='',asset='',market=false}={}) {
 export function mountNewsDrawer(app,state) {
   const drawer=add(app,'aside',null,'au-news-drawer');
   drawer.hidden=true;
+  resizeDrawer(drawer,'news');
   drawer.id='terminal-news';
   drawer.setAttribute('aria-label','Market news and events');
   const header=add(drawer,'div',null,'inst-drawer-title');

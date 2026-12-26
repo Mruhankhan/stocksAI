@@ -1,3 +1,4 @@
+import { mountGridResizing } from '#components/grid-panel-resize.js';
 // Maritime research workspace.
 //
 // Data honesty contract:
@@ -541,3 +542,6 @@ window.addEventListener('pageshow', event => {
 startFeed();
 document.fonts.ready.then(renderMap);
 refreshIntel();
+
+
+mountGridResizing(document.querySelector('.marine-desk'));

@@ -1,3 +1,4 @@
+import { mountGridResizing } from '#components/grid-panel-resize.js';
 // StocksAI Backtesting Terminal — controller.
 // Owns the shared state (strategy, loaded data, last result) and wires the
 // eight workspaces together so a configuration flows from the builder to the
@@ -422,3 +423,6 @@ if (matchMedia('(max-width: 900px)').matches) $('#bt-rail-details').open = false
 switchTab(state.tab);
 loadData();
 setInterval(() => { if (!document.hidden) refreshQuote(); }, 60000);
+
+
+mountGridResizing(document.querySelector('#panel-strategy'));

@@ -1,3 +1,4 @@
+import { enablePanelBorders } from './panel-borders.js';
 import { createDockview, themeDark } from 'dockview';
 import 'dockview/dist/styles/dockview.css';
 import { icon } from '#components/icons.js';
@@ -45,6 +46,7 @@ export function mountWorkspace(root, panels, onLink) {
   document.body.append(dialog);
   dialog.onclick = event => { if (event.target === dialog) dialog.close(); };
   const dock = createDockview(root, {
+    disableAutoResizing:true,
     theme:{...themeDark, gap:5},
     floatingGroupBounds:'boundedWithinViewport',
     createComponent({id}) {
@@ -112,6 +114,7 @@ export function mountWorkspace(root, panels, onLink) {
       return {element,init(){},dispose(){listeners.abort();}};
     }
   });
+  const borders=enablePanelBorders(root,dock,persist);
   const focus = enabled => app.classList.toggle('desk-focus',enabled);
   const focused = () => app.classList.contains('desk-focus');
   window.addEventListener('keydown',event=>{
@@ -182,7 +185,7 @@ export function mountWorkspace(root, panels, onLink) {
   function persist() {
     if (loading) return;
     root.classList.toggle('empty-desk',!dock.panels.length);
-    const entry = {name:current,mode:size,links:{...links},layout:dock.toJSON()};
+    const entry = {name:current,mode:size,links:{...links},insets:borders.snapshot(),layout:dock.toJSON()};
     store.layouts = store.layouts.filter(item => item?.name !== current || item.mode !== size);
     store.layouts.push(entry);
     store.current = {...store.current,[size]:current};
@@ -198,6 +201,7 @@ export function mountWorkspace(root, panels, onLink) {
     current = item || Object.hasOwn(presets,name) ? name : first;
     links = {};
     dock.clear();
+    borders.restore(item?.insets);
     dock.layout(root.clientWidth,root.clientHeight);
     try {
       if (item) {

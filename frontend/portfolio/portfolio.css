@@ -55,7 +55,7 @@ body.terminal-page #app .pf-app.shell-ready { display: grid; grid-template: minm
   border-radius: 8px;
   min-width: 0;
   overflow: hidden;
-  resize: vertical;
+  resize: none;
   min-height: 110px;
   container-type: inline-size;
 }

@@ -85,7 +85,9 @@ export function mountDesk(state, chart, load) {
   const alert=part('au-alert');
   alert.append(watch.querySelector('#alert-form'));
   const root=part('au-dock');
-  app.append(root);
+  const frame=part('panel-frame');
+  frame.append(root);
+  app.append(frame);
   const panels = {};
   function panel(id,title,node=part('au-'+id),link=false) {panels[id]={title,node,link}; return node;}
   panel('chart','Price chart',center,true);

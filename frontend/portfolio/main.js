@@ -1,3 +1,4 @@
+import { mountGridResizing } from '#components/grid-panel-resize.js';
 // Portfolio research workspace: allocation, risk and correlation analytics
 // computed from REAL daily candles fetched through the unified market-data
 // engine (fetchMarketChart, /api/chart?interval=1D). Statistics come from frontend/lib/portfolio.js
@@ -404,3 +405,6 @@ for (const input of [$('#portfolio-capital'), $('#portfolio-range'), $('#portfol
 }
 renderAllocations();
 buildReport().catch(error => setStatus(error.message));
+
+
+mountGridResizing(document.querySelector('.pf-grid'));

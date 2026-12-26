@@ -318,3 +318,6 @@ body:has(.desk-focus) :is(.au-header,.tour-launcher,#shell-rail.shell-rail) { di
   #app .au-price .rail-button { height:38px; }
   .au-dock .dv-tab { font-size:12px; }
 }
+
+
+.panel-frame {height:100%;box-sizing:border-box;display:flow-root}

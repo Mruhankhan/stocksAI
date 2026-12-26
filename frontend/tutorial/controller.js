@@ -1,21 +1,31 @@
+import { resizeDrawer } from '#components/panel-edges.js';
 import { driver } from 'driver.js';
 import 'driver.js/dist/driver.css';
+import '#components/grid-panel-resize.css';
 import './tutorial.css';
 import { tours } from './tours.js';
 
 const routes = { terminal: '/terminal.html', backtest: '/backtest.html', portfolio: '/portfolio.html', maritime: '/maritime.html', home: '/' };
-const route = Object.keys(routes).find(key => location.pathname === routes[key]) || 'home';
+const route = ['/expert.html','/terminal'].includes(location.pathname) ? 'terminal' : Object.keys(routes).find(key => location.pathname === routes[key]) || 'home';
 const KEY = 'stocksai.tutorial.v1', ACTIVE = 'stocksai.tutorial.active';
 const read = (store, key, fallback) => { try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; } };
 const write = (store, key, value) => { try { store.setItem(key, JSON.stringify(value)); } catch {} };
 const progress = read(localStorage, KEY, { completed: [], positions: {} });
 progress.completed ||= []; progress.positions ||= {};
+progress.completedLessons ||= {};
+// Older versions saved only the next lesson index and finished tour IDs.
+for(const {id,steps} of tours){
+  const legacy=progress.completed.includes(id)?steps.length:progress.positions[id];
+  const count=progress.completedLessons[id] ?? legacy;
+  progress.completedLessons[id]=Number.isInteger(count)?Math.max(0,Math.min(count,steps.length)):0;
+}
 let active = read(sessionStorage, ACTIVE, null);
-let instance, menu, notice, trigger, observer, token = 0, cleanup = () => {};
+let releaseDrawer, instance, menu, notice, trigger, observer, token = 0, cleanup = () => {};
 const $ = selector => document.querySelector(selector);
 const escape = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
 const persist = () => write(localStorage, KEY, progress);
 const setActive = value => { active = value; write(sessionStorage, ACTIVE, value); };
+persist();
 const find = id => tours.find(t => t.id === id);
 const destination = (tour, index) => tour.steps[index]?.route || tour.routes[0];
 const visible = element => {
@@ -24,6 +34,7 @@ const visible = element => {
   return rect.width > 1 && rect.height > 1 && getComputedStyle(element).visibility !== 'hidden';
 };
 function closePanels() {
+  releaseDrawer?.(); releaseDrawer=null;
   menu?.remove(); menu = null;
   notice?.remove(); notice = null;
   document.querySelectorAll('[data-tour-help], [data-tour-help-mobile]').forEach(b => b.setAttribute('aria-expanded', 'false'));
@@ -47,7 +58,10 @@ function start(id, index = 0) {
   if (active?.id !== id || destination(tour, index) !== route) {
     const old = instance; instance = null; old?.destroy();
   }
-  setActive({ id, index }); progress.positions[id] = index; persist();
+  setActive({ id, index });
+  progress.lastTour=id;
+  progress.positions[id]=index;
+  persist();
   const nextRoute = destination(tour, index);
   if (route !== nextRoute) { location.assign(routes[nextRoute]); return; }
   showStep();
@@ -55,6 +69,10 @@ function start(id, index = 0) {
 function move(delta) {
   if (!active) return;
   const tour = find(active.id), index = active.index + delta;
+  // Only moving forward earns credit. Revisiting a step never counts twice.
+  if (delta>0) {
+    progress.completedLessons[active.id]=Math.max(progress.completedLessons[active.id],index);
+  }
   if (index >= tour.steps.length) return finish(true);
   if (index >= 0) start(active.id, index);
 }
@@ -230,18 +248,38 @@ function openMenu(button) {
   menu = document.createElement('section'); menu.className = 'tour-menu'; menu.id = 'stocksai-tutorials-panel';
   menu.setAttribute('role', 'dialog'); menu.setAttribute('aria-label', 'Tutorials');
   const local = tours.filter(t => t.routes.includes(route));
-  const row = t => `<div class="tour-menu-row"><button data-start="${escape(t.id)}">${escape(t.name)}<small>${t.steps.length} lessons</small></button>${Number.isInteger(progress.positions[t.id]) ? `<button data-resume="${escape(t.id)}">Resume</button>` : ''}</div>`;
+  const selected=local.find(t=>t.id===progress.lastTour) || local.find(t=>progress.completedLessons[t.id]<t.steps.length);
+  const tube=(done,total)=>`<span class="lesson-tube" role="progressbar" aria-label="Lessons completed" aria-valuemin="0" aria-valuenow="${done}" aria-valuemax="${total}">
+    <span style="width:${100*done/total}%"></span></span>`;
+  const row = ({id,name,steps}) => {
+    const done=progress.completedLessons[id], total=steps.length;
+    const complete=done===total;
+    const resume=!complete && (done>0 || Number.isInteger(progress.positions[id]));
+    return `<button class="tour-menu-row" data-start="${escape(id)}" data-state="${complete?'complete':resume?'started':'new'}"
+        ${selected?.id===id?'aria-current="step"':''}>
+      <span class="lesson-title">${escape(name)}</span>
+      ${resume?'<span class="lesson-resume">Resume</span>':''}
+      <span class="lesson-level">${tube(done,total)}<span>${done} / ${total}</span>
+        ${complete?'<span class="lesson-check" aria-label="Completed">✓</span>':''}</span>
+    </button>`;
+  };
+  const scope=local.length?local:tours;
+  const total=scope.reduce((n,t)=>n+t.steps.length,0);
+  const done=scope.reduce((n,t)=>n+progress.completedLessons[t.id],0);
   menu.innerHTML = `<header><strong>Tutorials</strong><button data-close aria-label="Close Tutorials">×</button></header>
-    <p>Choose a workflow to learn in the application.</p>
-    <h3>This workspace</h3>${local.map(row).join('') || '<p>No workspace-specific lessons.</p>'}
-    <details open><summary>All other tutorials</summary>${tours.filter(t => !local.includes(t)).map(row).join('')}</details>`;
+    <div class="lesson-summary"><span>Workspace progress</span><strong>${done} / ${total} lessons</strong>${tube(done,total)}</div>
+    <div class="lesson-scroll">
+      <h3>This workspace</h3>${local.map(row).join('') || '<p>No workspace-specific lessons.</p>'}
+      <details open><summary>All other tutorials</summary>${tours.filter(t => !local.includes(t)).map(row).join('')}</details>
+    </div>`;
   document.body.append(menu);
+  releaseDrawer=resizeDrawer(menu,'tutorials');
   button.setAttribute('aria-expanded', 'true');
   menu.onclick = event => {
     const b = event.target.closest('button'); if (!b) return;
     if (b.hasAttribute('data-close')) { closePanels(); button.focus(); }
-    if (b.dataset.start) start(b.dataset.start);
-    if (b.dataset.resume) start(b.dataset.resume, progress.positions[b.dataset.resume] || 0);
+    const tour=find(b.dataset.start);
+    if(tour) start(tour.id,progress.completedLessons[tour.id] % tour.steps.length);
   };
   menu.querySelector('button').focus();
 }

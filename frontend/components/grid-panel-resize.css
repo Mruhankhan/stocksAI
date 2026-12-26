@@ -1,0 +1,4 @@
+.at-panel-edge,.at-panel-edge * {cursor:var(--border-cursor)!important}
+body.resizing-panels,body.resizing-panels * {user-select:none!important;-webkit-user-select:none!important}
+.pf-grid .pf-stack.sized-grid > .pf-panel:not(.pf-closed) {align-self:stretch;height:auto;min-height:0}
+.marine-desk .sized-grid > .marine-panel,.marine-desk.sized-grid > .marine-intel {min-height:0;overflow:auto}
