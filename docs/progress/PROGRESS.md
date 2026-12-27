@@ -1,5 +1,11 @@
 # stocksAI AUREON implementation log
 
+## Fullscreen Expert wave
+
+- Render the wave on an OffscreenCanvas worker independently of workspace loading. Reuse a pixel buffer capped at 1.25 MP for the fullscreen dots. Use the same renderer on the main thread if worker setup fails. The slider retains its miniature canvas and reduced motion still skips the effect.
+- At 1869 × 788, Chrome recorded 38 browser callbacks during the wave before this change and 115–116 afterward. Maximum gap fell from 167 ms to 33–50 ms. The worker test sampled 103 canvas paints with a 20 ms p95 gap. These offline measurements do not guarantee physical display rates.
+- Production build and six island viewports passed. Inspected the rendered 1440 px wave. Run `node tests/e2e/expert-motion.e2e.mjs` with and without `--fallback` after building. Both paths passed. Physical mobile and live-feed profiling remain open.
+
 ## Expert slider handoff
 
 - Paint the first wave before the fade, keep the workspace on a compositor layer during impact, and stop drawing rain when the gold surface fills the viewport. Cap the terrain buffer at about 2.1 megapixels and use area-matched squares for distant dots. Keep the original animation duration and reduced-motion path.

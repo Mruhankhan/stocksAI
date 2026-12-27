@@ -1,6 +1,44 @@
 import { gsap } from 'gsap';
 import { goldenTerrain } from './golden-terrain.js';
 
+function fullscreenWave(canvas){
+  let worker,draw,time=.28,distance=0;
+  const viewport=()=>({width:canvas.clientWidth,height:canvas.clientHeight,dpr:devicePixelRatio});
+  const resize=()=>worker?.postMessage({viewport:viewport()});
+  function dispose(){
+    window.removeEventListener('resize',resize);
+    worker?.terminate();
+    worker=null;
+  }
+  function fallback(){
+    dispose();
+    if(!canvas.isConnected) return;
+    const replacement=document.createElement('canvas');
+    canvas.replaceWith(replacement);
+    draw=goldenTerrain(replacement);
+    draw(time,distance);
+  }
+  try {
+    if(!canvas.transferControlToOffscreen || !window.Worker) fallback();
+    else {
+      worker=new Worker(new URL('./expert-wave.worker.js',import.meta.url),{type:'module'});
+      worker.onerror=fallback;
+      const surface=canvas.transferControlToOffscreen();
+      worker.postMessage({canvas:surface,viewport:viewport()},[surface]);
+      window.addEventListener('resize',resize);
+    }
+  } catch { fallback(); }
+  return {
+    update(t,d){
+      time=t;
+      distance=d;
+      draw?.(t,d);
+    },
+    start(t){worker?.postMessage({time:t});},
+    dispose
+  };
+}
+
 export function enterExpert(handle, {viewport, reduced, switchMode, finish}) {
   if (reduced) {
     switchMode(true);
@@ -20,11 +58,10 @@ export function enterExpert(handle, {viewport, reduced, switchMode, finish}) {
   const [pulse,ring]=rim.children;
   const [canvas,title]=scene.children;
   gsap.set([pulse,ring],{left:rect.left+rect.width/2,top:rect.top+rect.height/2,xPercent:-50,yPercent:-50});
-  const draw=goldenTerrain(canvas);
-  // Allocate and paint the first frame while the scene is still transparent.
-  draw(.28);
+  const wave=fullscreenWave(canvas);
   const camera={distance:0};
   const timeline=gsap.timeline({onComplete(){
+    wave.dispose();
     stage.remove();
     finish();
   }});
@@ -46,7 +83,8 @@ export function enterExpert(handle, {viewport, reduced, switchMode, finish}) {
   }
   timeline.fromTo(scene,{opacity:0},{opacity:1,duration:.36},.28)
     .to(camera,{distance:1,duration:1.96,ease:'power2.inOut',
-      onUpdate(){draw(timeline.time(),camera.distance);}},.28)
+      onStart(){wave.start(timeline.time());},
+      onUpdate(){wave.update(timeline.time(),camera.distance);}},.28)
     .call(()=>switchMode(true),[],.85)
     .fromTo(title,{opacity:0,y:16},{opacity:1,y:0,duration:.44},.98)
     .from(title.querySelector('svg'),{rotationY:-270,scale:.52,duration:.72,ease:'power3.out'},.96)
