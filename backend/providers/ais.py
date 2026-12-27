@@ -1,8 +1,8 @@
 """AIS vessel tracking (aisstream.io) — optional live maritime layer.
 
 Data honesty contract:
-- Without AISSTREAM_API_KEY the maritime map stays EMPTY. StocksAI never
-  fabricates ship positions; there is no demo fleet and no synthetic traffic.
+- Without AISSTREAM_API_KEY the map requests regional Fintraffic snapshots
+  separately. The AISstream cache never mixes in regional or demo positions.
 - With a key, positions come exclusively from the aisstream.io WebSocket
   (wss://stream.aisstream.io/v0/stream) PositionReport / ShipStaticData
   messages, cached in memory with a 6-hour TTL and a 500-point history cap.
@@ -49,7 +49,7 @@ def ais_status():
             "Live AIS vessel positions stream from aisstream.io using AISSTREAM_API_KEY."
             if configured else
             "Set AISSTREAM_API_KEY to stream live vessel positions from aisstream.io. "
-            "StocksAI never fabricates ship traffic; without a key the maritime map stays empty."
+            "StocksAI never fabricates ship traffic. Regional snapshots use Fintraffic."
         ),
     }
 

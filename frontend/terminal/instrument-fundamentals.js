@@ -73,17 +73,33 @@ async function fund(host,ctx) {
 }
 
 async function distributions(slot,ctx){
-  const [history,dates]=await Promise.all([dataset(ctx.symbol,'archive',{refresh:slot.parentElement.dataset.refresh==='true'}),dataset(ctx.symbol,'dividends',{refresh:slot.parentElement.dataset.refresh==='true'})]);
+  const options={asset:ctx.asset,refresh:slot.parentElement.dataset.refresh==='true'};
+  const [history,dates]=await Promise.all([dataset(ctx.symbol,'archive',options),dataset(ctx.symbol,'dividends',options)]);
   slot.querySelector('.inst-state')?.remove();
-  evidence(slot.parentElement,history);
   const data=history.rows?.[0];
+  if(!dates.rows.length){
+    if(dates.status==='empty'){
+      const start=data?.prices?.[0]?.time;
+      const range=start && data.asOf?' from '+new Date(start*1000).toISOString().slice(0,10)+' through '+data.asOf:'';
+      add(slot,'p','No cash dividends reported for '+ctx.symbol+range+'.');
+    } else {
+      add(slot,'p','Dividend records could not be verified for '+ctx.symbol+'.');
+      if(ctx.asset==='stock') link(slot,'Search SEC filings ↗','https://www.sec.gov/edgar/browse/?CIK='+encodeURIComponent(ctx.symbol));
+    }
+    return evidence(slot,dates);
+  }
+  if(data && dates.provider!==history.provider) evidence(slot.parentElement,history);
   const info=distributionStats(data?.actions||[],lastPrice(ctx.quote),data?.prices?.at(-1)?.time,data?.currency);
   const latest=dates.rows?.find(r=>r.paymentDate);
-  facts(slot,[['12M per share',info.annual],['3M per share',info.quarter],['Trailing yield',pct(info.yieldPct)],
-    ['12M growth',pct(info.growth,true)],['Last ex-date',info.exDate],['Payment date',latest?.paymentDate]]);
+  const fields=[['12M per share',info.annual],['3M per share',info.quarter],
+    ['Trailing yield',finite(info.yieldPct)?pct(info.yieldPct):null],
+    ['12M growth',finite(info.growth)?pct(info.growth,true):null],['Last ex-date',info.exDate],['Payment date',latest?.paymentDate]]
+    .filter(([,value])=>value!=null);
+  if(fields.length) facts(slot,fields);
   if(data) add(slot,'small','Trailing amounts use Yahoo Finance ex-dates through '+data.asOf+' · '+(data.currency||'Currency unavailable'));
-  if(data && dates.status!=='ok') return evidence(slot,dates);
-  present(slot,dates,(_,rows)=>table(slot,['Ex-date','Amount','Paid'],rows.slice(0,24).map(r=>[r.exDate||r.date,r.amount??r.dividend,r.paymentDate])));
+  const paid=dates.rows.some(r=>r.paymentDate);
+  present(slot,dates,(_,rows)=>table(slot,paid?['Ex-date','Amount','Paid']:['Ex-date','Amount'],
+    rows.slice(0,24).map(r=>[r.exDate||r.date,r.amount??r.dividend,...(paid?[r.paymentDate]:[])])));
 }
 
 async function indexMeasures(slot,symbol,overview) {
@@ -199,12 +215,19 @@ function estimates(host,symbol) {
   ]) loadOptional(host,symbol,resource,name,render);
 }
 
-function loadOptional(host,symbol,key,name,render) {
+function loadOptional(host,symbol,key,name,render,{supplement=false}={}) {
   const slot=section(host,name);
   notice(slot,'loading');
   dataset(symbol,key,{refresh:host.dataset.refresh==='true'}).then(data=>{
     slot.querySelector('.inst-state')?.remove();
-    present(slot,data,(r,rows)=>render(slot,r,rows));
+    if(supplement && data.status==='unconfigured'){
+      slot.hidden=true;
+      return;
+    }
+    if(supplement && data.rows.length){
+      render(slot,data.rows[0],data.rows);
+      if(!slot.hidden) evidence(slot,data);
+    } else present(slot,data,(r,rows)=>render(slot,r,rows));
   });
 }
 
@@ -263,18 +286,21 @@ export function mountFundamentals(host,ctx) {
     });
     if(name==='Reports') retry=mountStatements(content,symbol,refresh);
     if(name==='Dividends') {
-      const slot=section(content,'Dividend history');notice(slot,'loading');distributions(slot,ctx);
+      const slot=section(content,'Dividend history');
+      notice(slot,'loading');
+      distributions(slot,ctx);
       loadOptional(content,symbol,'statements','Annual payout history',(el,_,rows)=>{
         const actual=rows.filter(r=>finite(r.payoutRatio));
-        if(!actual.length) return notice(el,'unavailable');
+        if(!actual.length) {el.hidden=true;return;}
         table(el,['Period end','Payout ratio'],actual.map(r=>[r.date,pct(r.payoutRatio*100)]));
         add(el,'small','Calculated from cash dividends paid and positive net income.');
-      });
+      },{supplement:true});
       loadOptional(content,symbol,'ratios','Reported ratios',(el,r)=>{
         const ratio=r.dividendPayoutRatioTTM??r.payoutRatioTTM;
         const yieldPct=finite(r.dividendYieldTTM)?r.dividendYieldTTM*100:r.dividendYieldIndicatedAnnual;
-        facts(el,[['Payout ratio',pct(finite(ratio)?ratio*100:null)],['Dividend yield',pct(yieldPct)]]);
-      });
+        if(!finite(ratio) && !finite(yieldPct)) {el.hidden=true;return;}
+        facts(el,[...(finite(ratio)?[['Payout ratio',pct(ratio*100)]]:[]),...(finite(yieldPct)?[['Dividend yield',pct(yieldPct)]]:[])]);
+      },{supplement:true});
     }
     if(name==='Analysts'){
       add(content,'p','Consensus and target prices are analyst estimates. Actual EPS is reported separately.');

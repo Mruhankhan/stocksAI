@@ -25,6 +25,11 @@ class Response:
 
 
 class InstrumentTests(IsolatedAsyncioTestCase):
+    def test_finnhub_profile_preserves_units(self):
+        profile = rows_for("profile", {"marketCapitalization": 15.5, "shareOutstanding": 2.1}, True)[0]
+        self.assertEqual(profile["marketCap"], 15500000)
+        self.assertEqual(profile["sharesOutstanding"], 2100000)
+
     def test_provider_names(self):
         for ticker in ("^VIX", "^RUT", "DX-Y.NYB", "NG=F", "JPY=X"):
             self.assertEqual(yahoo_symbol(ticker), ticker)

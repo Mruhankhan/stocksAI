@@ -1,5 +1,13 @@
 # stocksAI AUREON implementation log
 
+## Regional maritime observations and stock coverage
+
+- Without an AISstream key, Maritime uses filtered [Fintraffic / Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) reports for Finnish waters ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Select Finland AIS. Positions refresh once a minute and metadata every 15 minutes per instance. Tracks hold at most 12 distinct fixes within an hour. Reference routes remain static. No historical archive is connected.
+- Live local Chrome check showed 583 recent vessels, 556 named, and observed counts around Helsinki, Turku and Oulu. The wider AISstream feed still requires AISSTREAM_API_KEY on a persistent backend. No key was available for testing it.
+- Stock Overview uses available trailing, quarterly and annual reports and distinguishes period-end P/E and estimated capitalization. Dividend history separates verified empty periods from failed requests. Chrome showed ALAB’s covered period without dividends and populated AAPL and NVDA histories. No diluted EPS was returned for ALAB in the local Yahoo sample.
+- Both SEC endpoints returned HTTP 403 locally. Check SEC_USER_AGENT and authorized provider configuration in docs/architecture/INSTRUMENT_INTELLIGENCE.md. Hosted access remains unverified. Display permission checks are unchanged.
+- Production build, repository validation, 56 backend tests, 17 frontend tests and targeted Chrome checks for Maritime, linked symbols, restricted data and empty dividends passed.
+
 ## Fullscreen Expert wave
 
 - Render the wave on an OffscreenCanvas worker independently of workspace loading. Reuse a pixel buffer capped at 1.25 MP for the fullscreen dots. Use the same renderer on the main thread if worker setup fails. The slider retains its miniature canvas and reduced motion still skips the effect.

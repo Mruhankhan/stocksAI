@@ -30,7 +30,8 @@ Adapters for every external data source plus the orchestration layer.
 
 | File | Role |
 |---|---|
-| `ais.py` | `AisCache` + `AisStreamClient` (aisstream.io) + `ais_status` — optional live vessel layer; without `AISSTREAM_API_KEY` the maritime page honestly reports AIS unavailable |
+| `ais.py` | Optional AISstream WebSocket for broader coverage. Set `AISSTREAM_API_KEY` in the repository root `.env` and restart the persistent backend. |
+| `digitraffic.py` | Keyless Finnish waterways fallback. [Fintraffic / Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Normalizes locations and vessel metadata, retains up to 12 distinct observations per vessel within an hour per backend instance. |
 
 ## Adding a provider
 

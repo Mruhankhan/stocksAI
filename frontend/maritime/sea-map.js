@@ -10,7 +10,7 @@ import {haversineNm,positionFreshness} from './geo.js';
 const points=PORTS.map(describePort);
 const latlng=p=>[p.latitude,p.longitude];
 const jumps=[
-  ['Global'],['Strait of Hormuz','Strait of Hormuz'],['Suez / Red Sea','Suez Canal'],
+  ['Global'],['Finland AIS','Helsinki'],['Strait of Hormuz','Strait of Hormuz'],['Suez / Red Sea','Suez Canal'],
   ['Strait of Malacca','Strait of Malacca'],['Panama Canal','Panama Canal'],
   ['Rotterdam / North Sea','Rotterdam'],['Houston / US Gulf','Houston'],['East Asia','Shanghai']
 ];
@@ -151,7 +151,7 @@ export function mountSeaMap(el,selectVessel){
       const track=vessel.positions.map(latlng);
       if(!track.length) continue;
       const color=demo?'#e6ad53':selected===vessel.mmsi?'#fff':'#13dca4';
-      L.polyline(track,{color,weight:2,interactive:false}).addTo(vesselLayer);
+      if(track.length>1) L.polyline(track,{color,weight:2,interactive:false}).addTo(vesselLayer);
       const pin=L.circleMarker(track.at(-1),{radius:5,color,fillOpacity:.95}).addTo(vesselLayer);
       const text=document.createElement('span');
       text.textContent=demo?'Simulated vessel':'MMSI '+vessel.mmsi;

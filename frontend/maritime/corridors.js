@@ -1,5 +1,8 @@
 // 2024 annual container lifts (million TEU), separately scaled from oil flows.
 const cargo={
+  FIHEL:['Passenger · Freight','Gulf of Finland ferry and freight gateway.'],
+  FITKU:['Passenger · Freight','Ferry routes through the Archipelago Sea toward Sweden.'],
+  FIOUL:['Freight','Northern Gulf of Bothnia cargo port.'],
   CNSHA:['Container · Dry bulk','Yangtze River gateway to East Asian manufacturing.',51.51],
   SGSIN:['Container · Refined fuels · LNG','Transshipment and bunkering hub at the eastern exit of Malacca.',41.12],
   NLRTM:['Crude · LNG · Container','North Sea gateway to the Rhine industrial corridor.',13.82],

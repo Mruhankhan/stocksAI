@@ -13,6 +13,13 @@ try{
  await p.route('**/api/**',r=>{
    const url=new URL(r.request().url());
    if(url.searchParams.has('refresh')) retries++;
+   if(url.pathname==='/api/ais/status') return r.fulfill({json:{configured:false}});
+   if(url.pathname==='/api/ais/regional') return r.fulfill({json:{mode:'regional',positions:[
+     {mmsi:'123456789',positions:[{latitude:60.15,longitude:24.96,timestamp:Date.now()/1000}]}
+   ]}});
+   if(url.pathname==='/api/instrument/dividends' && url.searchParams.get('symbol')==='CADL'){
+     return r.fulfill({json:{provider:'Fixture',status:'empty',rows:[]}});
+   }
    if(url.pathname==='/api/chart'){
      const timestamp=Array.from({length:50},(_,i)=>1700000000+86400*i);
      const prices=timestamp.map((_,i)=>100+Math.sin(i+url.searchParams.get('symbol').length));
@@ -35,6 +42,9 @@ try{
  const el=s=>p.locator(s).first();
  const shot=name=>p.screenshot({path:'captures/island/'+name+'.png'});
  await go('maritime.html');
+ await el('#port-activity tbody').waitFor();
+ assert.match(await el('#port-activity').innerText(),/Helsinki/);
+ assert.equal(await el('#ais-state').textContent(),'Finland only');
  await el('.sea-marker').waitFor();
  await p.getByText('2012 routes',{exact:false}).waitFor();
  await shot('sea-world');
@@ -92,6 +102,10 @@ try{
    await el('[aria-label="Fundamentals section"]').selectOption(name);
    await el(bar).waitFor();
    assert.equal(await p.locator(bar).count(),1);
+   if(name==='Dividends'){
+     await p.getByText(/Dividend records could not be verified/).waitFor();
+     assert.equal(await p.locator('.inst-block').filter({hasText:'Dividend history'}).locator('dl').count(),0);
+   }
  }
  const windowSize=el('[aria-label="Return period in shared sessions"]');
  await windowSize.selectOption('21');
@@ -114,6 +128,8 @@ try{
    assert.equal(await el('[aria-label="Reporting period"]').inputValue(),'ttm');
  }
  console.log('Provider states and linked matrix passed');
+ await el('[aria-label="Fundamentals section"]').selectOption('Dividends');
+ await p.getByText(/No cash dividends reported for CADL/).waitFor();
  await go('backtest.html?tab=paper');
  await el('#pp-ticket input[name=symbol]').fill('AAPL');
  await el('#pp-ticket input[name=qty]').fill('89898');

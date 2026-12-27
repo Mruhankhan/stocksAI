@@ -14,6 +14,7 @@ from dotenv import load_dotenv
 
 from .ai_gateway import analyze_chart, gateway_models, gateway_status
 from .providers.ais import AisCache, AisStreamClient, ais_status
+from .providers.digitraffic import RegionalAIS
 from .providers.base import ProviderError, make_session, normalize_symbol, utc_now
 from .providers.manager import ProviderManager
 from .providers.instruments import InstrumentData
@@ -702,6 +703,12 @@ def create_app():
     @app.get("/api/ais/status")
     async def ais_state():
         return await handle_ais_status(app.state.store)
+
+    @app.get("/api/ais/regional")
+    async def regional_positions():
+        feed = app.state.store.setdefault("regional_ais", RegionalAIS())
+        snapshot = await feed.snapshot()
+        return JSONResponse(snapshot, status_code=503 if snapshot["failed"] and not snapshot["positions"] else 200)
 
     @app.get("/api/ais/positions")
     async def ais_positions(request: Request):

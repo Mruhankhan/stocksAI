@@ -74,8 +74,11 @@ def rows_for(resource, payload, finn):
     if resource == "holdings":
         rows.sort(key=lambda row: float(row.get("weightPercentage") or row.get("weight") or 0), reverse=True)
         return rows[:10]
-    if resource == "profile" and finn and rows and rows[0].get("marketCapitalization"):
-        rows[0]["marketCap"] = rows[0]["marketCapitalization"] * 1_000_000
+    if resource == "profile" and finn and rows:
+        for key, field in (("marketCapitalization", "marketCap"), ("shareOutstanding", "sharesOutstanding")):
+            value = rows[0].get(key)
+            if isinstance(value, (float, int)) and value > 0:
+                rows[0][field] = value * 1_000_000
     if resource == "news":
         rows = [row for row in rows if row.get("title") or row.get("headline")]
     if resource in INTERNAL:

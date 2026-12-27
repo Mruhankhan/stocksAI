@@ -2,9 +2,7 @@ import { mountGridResizing } from '#components/grid-panel-resize.js';
 // Maritime research workspace.
 //
 // Data honesty contract:
-// - Live vessel positions come ONLY from the backend AIS cache fed by
-//   aisstream.io (AISSTREAM_API_KEY). Without a key the page says exactly
-//   that and the map stays empty of traffic — no synthetic vessels.
+// - AISstream and Fintraffic regional reports are kept separate.
 // - A "Demo fleet (simulated)" toggle OFF by default renders clearly-badged
 //   synthetic vessels for layout testing. It is never mixed with live data.
 // - Market intelligence quotes come from the existing provider chain and are
@@ -64,7 +62,7 @@ app.innerHTML = `
           <span id="map-note" data-tour="map-note">Published routes · 2024 volumes · Not for navigation</span>
         </div>
         <footer class="marine-status">
-          <span id="ais-count">No vessel data loaded.</span>
+          <span id="ais-count">Checking vessel reports...</span>
           <span id="ais-freshness"></span>
           <span id="ais-refresh"></span>
         </footer>
@@ -73,9 +71,11 @@ app.innerHTML = `
       <aside class="marine-side" aria-label="Coverage and activity">
         <section class="marine-panel">
           <header class="marine-head"><h2>AIS capability</h2><span id="ais-state" role="status">Checking AIS provider…</span></header>
-          <div class="marine-provider"><span>${AIS_PROVIDER_INFO.provider}</span><span id="ais-mode"></span></div>
+          <div class="marine-provider"><span id="ais-provider"></span><span id="ais-mode"></span></div>
           <dl id="ais-capabilities"></dl>
-          <div class="marine-note"><p id="ais-message">Checking AIS provider capability…</p><p id="ais-setup-note"></p></div>
+          <div class="marine-note"><p id="ais-message">Checking AIS provider capability…</p><p id="ais-setup-note"></p>
+            <p id="ais-credit" hidden>Filtered reports · <a href="https://www.digitraffic.fi/en/marine-traffic/">Fintraffic / Digitraffic</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
+            <button id="ais-retry" hidden>Retry</button></div>
         </section>
         <section class="marine-panel">
           <header class="marine-head"><h2>Port activity</h2><span>Within 60 NM</span></header>
@@ -148,18 +148,25 @@ function renderAisStatus() {
   const { configured, capabilities = {}, unavailable } = feedStatus;
   const connection = snapshot?.connection || feedStatus.cache?.connection;
   const connected = connection === 'live' && !unavailable;
-  const mode = unavailable ? 'Feed unreachable' : configured ? (connection || 'Configured') : 'No API key';
-  $('#ais-state').textContent = demoMode ? 'Simulated' : connected ? 'AIS connected' : configured && !unavailable ? 'AIS configured' : 'AIS unavailable';
+  const regional = snapshot?.mode === 'regional';
+  $('#ais-credit').hidden = !regional;
+  $('#ais-retry').hidden = !(unavailable || snapshot?.failed);
+  $('#ais-provider').textContent = regional ? 'Fintraffic' : unavailable ? 'AIS' : AIS_PROVIDER_INFO.provider;
+  $('#ais-state').textContent = demoMode ? 'Simulated' : regional ? 'Finland only' :
+    connected ? 'AIS connected' : unavailable ? 'Offline' : 'Connecting';
   $('#ais-state').classList.toggle('connected', connected && !demoMode);
-  $('#ais-mode').textContent = mode;
-  $('#ais-message').textContent = unavailable
-    ? 'AIS data could not be retrieved. Retrying automatically.'
-    : configured
-      ? 'Positions are cached in memory and reset when the backend restarts.'
-      : `Set ${AIS_PROVIDER_INFO.envKey} in the backend .env to enable live tracking.`;
-  $('#ais-setup-note').textContent = 'No historical AIS archive is connected.';
-  const available = enabled => unavailable ? 'Unknown' : enabled ? 'Available' : 'Unavailable';
-  const rows = [
+  $('#ais-mode').textContent = regional ? snapshot.failed ? 'Cached' : 'Regional AIS' : connection || '';
+  $('#ais-message').textContent = unavailable ? 'Could not retrieve vessel reports. Retrying automatically.' :
+    regional ? 'Finnish waterways only. Select Finland AIS to inspect reports. Tracks build from recent observations.' :
+    'Positions reset when the backend restarts.';
+  $('#ais-setup-note').textContent = !configured && !unavailable ?
+    'For broader coverage, set AISSTREAM_API_KEY in the project root .env and restart the backend.' : '';
+  const available = enabled => enabled ? 'Available' : 'Unavailable';
+  const rows = demoMode ? [] : regional ? [
+    ['Reporting vessels',vessels.length],
+    ['Named vessels',vessels.filter(v=>v.static?.name).length],
+    ['Multi-fix tracks',vessels.filter(v=>v.positions.length>1).length]
+  ] : unavailable ? [] : [
     ['Live positions', connected ? available(capabilities.livePositions) : 'Unavailable'],
     ['Vessel identity (static)', available(capabilities.staticData || capabilities.vesselStaticData)],
     ['Position history', (capabilities.history || capabilities.positionHistory) && snapshot ? 'Session cache' : 'Unavailable'],
@@ -176,7 +183,7 @@ function renderAisStatus() {
     ? `${demoFleet().length} simulated vessels`
     : vessels.length
       ? `${vessels.length} vessel${vessels.length === 1 ? '' : 's'} in cache${messages ? `, ${messages} AIS messages` : ''}`
-      : connected ? 'Waiting for the first position report.' : 'No vessel data. AIS unavailable.';
+      : regional ? 'No regional fixes in the last hour.' : unavailable ? 'Reference map' : 'Waiting for position reports...';
   $('#ais-freshness').textContent = !demoMode && freshness
     ? `Newest fix ${Math.round(freshness.ageSeconds / 60)} min ago (${freshness.label})`
     : '';
@@ -234,10 +241,10 @@ canvas.addEventListener('keydown', event => {
 
 function renderPortActivity() {
   const holder = $('#port-activity');
+  holder.closest('section').hidden = !demoMode && !vessels.length;
   if (demoMode || !vessels.length) {
-    holder.innerHTML = `<p class="marine-note">${demoMode
-      ? 'Demo vessels are excluded. Port counts require real AIS positions.'
-      : 'No AIS positions available. Port counts use only observed vessels within 60 nautical miles.'}</p>`;
+    holder.replaceChildren();
+    if(demoMode) holder.textContent='Demo vessels are excluded from port counts.';
     return;
   }
   const rows = PORTS.filter(port => port.locode).map(port => {
@@ -329,6 +336,8 @@ function renderFeed() {
 }
 
 async function refreshAis() {
+  clearTimeout(refreshTimer);
+  feedRequest?.abort();
   feedRequest = new AbortController();
   const signal = AbortSignal.any([feedRequest.signal, AbortSignal.timeout(20000)]);
   async function load(path) {
@@ -338,7 +347,7 @@ async function refreshAis() {
   }
   try {
     const status = await load('/api/ais/status');
-    const data = status.configured ? await load('/api/ais/positions') : null;
+    const data = await load(status.configured ? '/api/ais/positions' : '/api/ais/regional');
     vessels = (data?.positions || []).map(vessel => {
       const positions = buildTrack(vessel.positions);
       return { ...vessel, positions, latest: positions.at(-1) };
@@ -354,8 +363,9 @@ async function refreshAis() {
     $('#ais-refresh').textContent = 'Check failed';
   }
   renderFeed();
-  refreshTimer = setTimeout(refreshAis, 30000);
+  refreshTimer = setTimeout(refreshAis, snapshot?.mode === 'regional' ? 60000 : 30000);
 }
+$('#ais-retry').addEventListener('click',refreshAis);
 
 $('#demo-toggle').addEventListener('change', event => {
   demoMode = event.target.checked;

@@ -6,6 +6,9 @@
  */
 
 export const PORTS = [
+  { name: 'Helsinki', locode: 'FIHEL', latitude: 60.16, longitude: 24.96, country: 'Finland' },
+  { name: 'Turku', locode: 'FITKU', latitude: 60.44, longitude: 22.23, country: 'Finland' },
+  { name: 'Oulu', locode: 'FIOUL', latitude: 65.00, longitude: 25.42, country: 'Finland' },
   { name: 'Shanghai', locode: 'CNSHA', latitude: 31.23, longitude: 121.47, country: 'China' },
   { name: 'Singapore', locode: 'SGSIN', latitude: 1.29, longitude: 103.85, country: 'Singapore' },
   { name: 'Rotterdam', locode: 'NLRTM', latitude: 51.92, longitude: 4.48, country: 'Netherlands' },

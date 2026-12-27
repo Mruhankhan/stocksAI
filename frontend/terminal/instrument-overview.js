@@ -14,6 +14,7 @@ function technical(host,bars,benchmark,archive,stats) {
   const returns=section(host,'Price performance');
   const grid=add(returns,'div',null,'inst-returns');
   for(const point of performance(bars,archive.rows?.[0]?.prices)) {
+    if(!finite(point.value)) continue;
     const cell=add(grid,'div');
     add(cell,'small',point.label);
     add(cell,'strong',pct(point.value,true),tone(point.value));
@@ -38,7 +39,34 @@ function technical(host,bars,benchmark,archive,stats) {
 
 export function mountOverview(host,ctx,historyFor) {
   const {symbol,asset}=ctx;
-  let stats,profile,statement,ratios,about;
+  let stats,profile,statement,ratios,about,reported=[],loading=false,revision=0;
+  async function loadCompany(refresh=false){
+    const id=++revision;
+    loading=true;
+    update();
+    const get=period=>dataset(symbol,'statements',{asset,period,refresh});
+    const [company,metrics,trailing]=await Promise.all([
+      dataset(symbol,'profile',{asset,refresh}),dataset(symbol,'ratios',{asset,refresh}),get('ttm')
+    ]);
+    if(id!==revision) return;
+    profile=company;
+    ratios=metrics.rows[0];
+    statement=trailing.rows[0];
+    reported=[];
+    update();
+    if(!finite(statement?.sharesOutstanding) || !finite(statement?.epsDiluted)){
+      const quarterly=await get('quarterly');
+      if(id!==revision) return;
+      reported=quarterly.rows.slice(0,4);
+      if(!finite(reported[0]?.epsDiluted) || !reported.some(r=>r.sharesOutstanding>0)){
+        const annual=await get('annual');
+        if(id!==revision) return;
+        reported.push(...annual.rows.slice(0,1));
+      }
+    }
+    loading=false;
+    update();
+  }
   const top=add(host,'div',null,'inst-top');
   const more=add(host,'details');
   add(more,'summary',asset==='etf'?'Fund summary':'Instrument summary');
@@ -77,10 +105,12 @@ export function mountOverview(host,ctx,historyFor) {
     const stamp=add(top,'small',[meta?.provider,meta?.stale?'Stale':meta?.delayed?'Delayed':meta?.freshness,
       q?.regular_market_time && localTime(q.regular_market_time)].filter(Boolean).join(' · ') || (meta?'Quote unavailable':'Loading quote…'));
     stamp.title=meta?.fetchedAt?'Retrieved '+localTime(meta.fetchedAt):'Retrieval time unavailable';
-    const shares=statement?.sharesOutstanding ?? info.sharesOutstanding;
+    const balance=[statement,...reported].filter(r=>r?.sharesOutstanding>0)
+      .sort((a,b)=>b.date.localeCompare(a.date))[0];
+    const shares=balance?.sharesOutstanding ?? info.sharesOutstanding;
     const cap=info.marketCap??q?.market_cap;
     const estimate=!finite(cap)&&finite(shares)&&finite(current)&&currency &&
-      (!statement?.reportedCurrency||statement.reportedCurrency===currency)?current*shares:null;
+      (!balance?.reportedCurrency||balance.reportedCurrency===currency)?current*shares:null;
     const capLabel=finite(estimate)?'Market cap (est.)':'Market cap';
     const summary=[
       ['Open',price(q?.regular_market_open,asset)],['Prev. close',price(previous,asset)],
@@ -113,22 +143,31 @@ export function mountOverview(host,ctx,historyFor) {
       ['Relative volume',reportedVolume && stats?.average>0?num(volume/stats.average)+'×':null]]);
     if(asset==='stock') {
       const company=section(metrics,'Company metrics');
-      facts(company,[[capLabel,cap??estimate],['Shares outstanding',shares],
-        ['Trailing P/E',ratios?.peTTM??ratios?.priceToEarningsRatioTTM??q?.trailing_pe??statement?.pe],
-        ['Diluted EPS',ratios?.epsTTM??q?.eps??statement?.epsDiluted]]);
-      if(finite(estimate)) add(company,'small','Estimate uses the current quote and reported share count'+(statement?.date?' from '+statement.date:'')+'.');
-      if(statement) evidence(company,statement,'Reported period · '+statement.provider);
+      const epsReport=reported.filter(r=>finite(r.epsDiluted)).sort((a,b)=>b.date.localeCompare(a.date))[0];
+      const trailing=statement?.epsDiluted??ratios?.epsTTM??q?.eps;
+      const pe=ratios?.peTTM??ratios?.priceToEarningsRatioTTM??q?.trailing_pe;
+      const rows=[[capLabel,cap??estimate],['Shares outstanding',shares],
+        finite(pe)?['Trailing P/E',pe]:['Period-end P/E',statement?.pe],
+        finite(trailing)?[finite(statement?.epsDiluted)?'Diluted EPS (TTM)':'EPS (TTM)',trailing]:
+          ['Diluted EPS ('+(epsReport?.period==='annual'?'FY':'quarter')+')',epsReport?.epsDiluted]
+      ].filter(([,value])=>finite(value));
+      if(rows.length) facts(company,rows);
+      else if(loading) notice(company,'loading');
+      else {
+        add(company,'p','No company figures returned by the connected sources.');
+        link(company,'Search SEC filings ↗','https://www.sec.gov/edgar/browse/?CIK='+encodeURIComponent(symbol));
+        add(company,'button','Retry').onclick=()=>loadCompany(true);
+      }
+      if(finite(estimate)) add(company,'small','Estimate uses the current quote and reported share count'+(balance?.date?' from '+balance.date:'')+'.');
+      for(const report of new Set([statement,balance,!finite(trailing)&&epsReport])){
+        if(report) evidence(company,report,'Reported period · '+report.provider);
+      }
     }
     if(asset==='future'||asset==='commodity') facts(activity,[['Settlement',q?.settlement],['Expiration',q?.expiration?dateOf(q.expiration):null]]);
   }
   update();
-  if(['stock','etf'].includes(asset)){
-    dataset(symbol,asset==='etf'?'fund':'profile').then(data=>{profile=data;update();});
-    if(asset==='stock'){
-      dataset(symbol,'statements',{period:'ttm'}).then(data=>{statement=data.rows?.[0];update();});
-      dataset(symbol,'ratios').then(data=>{ratios=data.rows?.[0];update();});
-    }
-  }
+  if(asset==='stock') loadCompany();
+  if(asset==='etf') dataset(symbol,'fund').then(data=>{profile=data;update();});
   Promise.all([historyFor(symbol).catch(()=>[]),historyFor('^GSPC').catch(()=>[]),dataset(symbol,'archive')])
     .then(([bars,benchmark,archive])=>{
       details.replaceChildren();
