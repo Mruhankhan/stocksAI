@@ -78,3 +78,8 @@ body.shell-mounted :is(button,input,a,select,[tabindex]):focus-visible { outline
   .au-header .au-find {position:static;transform:none;flex:1;min-width:0;gap:5px;padding-inline:6px;justify-content:flex-start}
   .au-find span {font-size:12px}
 }
+
+#shell-rail .au-nav :is(a,button) {align-items:center;justify-content:center;min-width:0;padding:3px 1px;white-space:nowrap;line-height:1.25;gap:5px}
+#shell-rail .au-nav :is(a,button):not(:hover,[aria-current=page]) {color:#cbd6e5}
+#shell-rail .au-nav svg {flex:none;display:block}
+@media(max-width:60rem){body:has(.workspace-island) #shell-rail nav.au-nav,#shell-rail nav.au-nav {grid-template-columns:repeat(7,minmax(66px,1fr))}}

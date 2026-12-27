@@ -8,7 +8,7 @@ import { expandTerminal } from './terminal-details.js';
 const lesson = (target, title, what, why, how, look, extra = {}) => ({ target, title, what, why, how, look, ...extra });
 const navigation = {
   id: 'navigation', name: 'Find your way around', routes: ['terminal'], steps: [
-    lesson('.au-nav', 'Workspace navigation', 'The navigation bar links your workspaces.', 'The gold highlight marks your current view.', 'Find the highlighted workspace in the navigation bar.', 'Use Workspace to open the floating island.'),
+    lesson('.au-nav', 'Workspace navigation', 'The navigation bar links your workspaces.', 'The gold highlight marks your current view.', 'Find the highlighted workspace in the navigation bar.', 'Select the floating logo to open the island.'),
     lesson('[data-shell-command]', 'Search the command palette', 'Command opens a searchable list of symbols, workspaces and available actions.', 'It saves time when you know the action or ticker but not its location.', 'Select Command or press Ctrl/Command + K. Type a ticker or action. Use the arrow keys to move through results and Enter to run the highlighted result, or select it with the pointer. Escape closes the palette.', 'Results change as you type. A workspace result navigates there, while a supported tool result opens its panel.'),
     lesson('[data-shell-help]', 'Keyboard shortcuts', 'Shortcuts lists keyboard commands for the current workspace.', 'Keyboard navigation can speed up repeated tasks.', 'Open Shortcuts or press ?. Use G then T, B, P, M or H to navigate where supported.', 'The shortcut reference shows the available keys.'),
     lesson('[data-tour-help]', 'Return to Tutorials', 'Tutorials opens the learning panel on the right side of every workspace.', 'You can revisit a specific workflow whenever you need it.', 'Select Tutorials at the upper right, then choose a lesson. Expand a category to see its tutorials.', 'The panel lists relevant lessons and any saved progress. Close it with the × button or Escape.')
@@ -42,7 +42,7 @@ const advanced = {
 const workspace = {
   id:'workspace', name:'Arrange your workspace', routes:['terminal'], steps:[
     {target:'.workspace-island',title:'Open the island',how:'Select the island logo to show your panel shortcuts.',what:'The island holds panels you can add to the workspace.',action:{event:'click',selector:'.island-toggle',kind:'expand'}},
-    {target:'.workspace-island',title:'Minimize the island',how:'Select the logo again to tuck the shortcuts away.',what:'You can reopen the island from Workspace or with Alt+I.',action:{event:'click',selector:'.island-toggle',kind:'collapse'}},
+    {target:'.workspace-island',title:'Minimize the island',how:'Select the logo again to tuck the shortcuts away.',what:'Select the logo or press Alt+I to reopen the island.',action:{event:'click',selector:'.island-toggle',kind:'collapse'}},
     {target:'.au-dock',title:'Move a panel',how:'Drag a panel tab to a different highlighted slot.',what:'Use the center to group tabs or an edge to split the space.',action:{event:'workspace-panel-moved',kind:'dock'}}
   ]
 };

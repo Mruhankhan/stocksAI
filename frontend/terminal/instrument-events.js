@@ -1,5 +1,5 @@
 import {dataset} from '#services/instrument-data.js';
-import {add,button,select,evidence,facts,format,link,localTime,notice,finite,pct,table} from './instrument-ui.js';
+import {add,button,select,sourcePanel,evidence,facts,format,link,localTime,notice,finite,pct,table} from './instrument-ui.js';
 
 const dates=new Intl.DateTimeFormat('en-CA',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 const monthFormat=new Intl.DateTimeFormat('en-US',{month:'long',year:'numeric',timeZone:'UTC'});
@@ -46,15 +46,15 @@ function timeline(parent,records) {
   }
 }
 
-function mountReadings(parent) {
+function mountReadings(parent,refresh) {
   const block=add(parent,'details',null,'inst-readings');
   add(block,'summary','Latest US economic readings');
   block.ontoggle=async()=>{
     if(!block.open || block.childElementCount>1) return;
     const pending=notice(block,'loading');
-    const data=await dataset('','readings');
+    const data=await dataset('','readings',{refresh});
     pending.remove();
-    if(data.status!=='ok') return notice(block,data.status);
+    if(data.status!=='ok') return evidence(block,data);
     const display=(value,unit)=>unit==='thousand'?(finite(value)?format(value)+'K':'—'):pct(value,unit==='MoM');
     const grid=table(block,['Indicator','Prior','Latest'],data.rows.map(r=>[
       r.name,display(r.previous,r.unit),display(r.actual,r.unit)]));
@@ -78,8 +78,9 @@ export function mountEvents(host,symbol='',asset='',refresh=false) {
   if(corporate) select(controls,'Event scope',['All events',symbol,'Economic'],scope,v=>{scope=v;reset();});
   const category=select(controls,'Event category',[impact],impact,v=>{impact=v;reset();});
   select(controls,'Importance',[level,...importance],level,v=>{level=v;reset();});
-  mountReadings(host);
   const meta=add(host,'div');
+  sourcePanel(meta,()=>{host.replaceChildren();mountEvents(host,symbol,asset,true);});
+  mountReadings(meta,refresh);
   const content=add(host,'div',null,'inst-timeline');
   let waiting=corporate?2:1;
 
@@ -116,10 +117,21 @@ export function mountEvents(host,symbol='',asset='',refresh=false) {
     const past=rows.filter(e=>!isUpcoming(e,todayDate)).reverse();
     const groups=mode==='Calendar'?[['Calendar',calendar(rows)]]:mode==='Timeline'?
       [['Upcoming',future.slice(0,4)],['Historical',past]]:[[mode,mode==='Upcoming'?future:past]];
+    if(!groups.some(([,list])=>list.length)){
+      if(waiting) return notice(content,'loading');
+      notice(content,'empty',events.length?'No events match your filters.':'No events available.');
+      button(content,'Reset filters',()=>{
+        mode='Timeline';scope='All events';impact='All categories';level='Any importance';
+        for(const el of controls.querySelectorAll('select')) el.selectedIndex=0;
+        cursor=newMonth(new Date(today+'T00:00:00Z'),0);
+        reset();
+      });
+      return;
+    }
     for(const [name,list] of groups) {
+      if(!list.length) continue;
       add(content,'h4',name);
       timeline(content,list.slice(0,limit));
-      if(!list.length) notice(content,'empty',events.length?'No sourced events match this view.':'No event records available.');
       if(list.length>limit) button(content,'Show more',()=>{limit+=14;render();});
     }
   }
@@ -131,8 +143,7 @@ export function mountEvents(host,symbol='',asset='',refresh=false) {
     for(const value of new Set(events.map(e=>e.impact||e.type))) {
       if(!seen.has(value)) add(category,'option',value);
     }
-    if(data.status!=='ok') notice(meta,data.status);
-    const source=evidence(meta,{...data,asOf:null},label);
+    const source=evidence(add(meta,'div'),{...data,asOf:null},label);
     if(data.rows.some(r=>r.schedule)) link(source,'New York Fed · terms of use ↗','https://www.newyorkfed.org/privacy/termsofuse');
     render();
   }

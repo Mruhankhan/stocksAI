@@ -91,9 +91,40 @@ export function notice(slot,status,detail) {
   return line;
 }
 
+const states=new WeakMap();
+export function sourcePanel(host,retry,annotate=()=>{}){
+  const bar=add(host,'div',null,'inst-source-state');
+  bar.hidden=true;
+  host.classList.add('inst-source-panel');
+  const parts=new Map();
+  states.set(host,(key,data)=>{
+    parts.set(key,data);
+    const feeds=[...parts.values()];
+    const problems=feeds.flatMap(d=>[d,...(d.issues||[])]).filter(d=>d.status && !['ok','empty','unsupported'].includes(d.status));
+    bar.hidden=!problems.length;
+    bar.replaceChildren();
+    annotate(problems.length?'Limited provider coverage':'');
+    if(!problems.length) return;
+    const names=[...new Set(problems.flatMap(d=>(d.provider||'Data feed').split(' / ')))];
+    const labels={restricted:'Restricted',unconfigured:'Key required',rate_limited:'Rate limited',timeout:'Timed out'};
+    const status=feeds.some(d=>d.rows?.length)?'Partial coverage':labels[problems[0].status]||'Unavailable';
+    const stamp=feeds.map(d=>d.fetched||d.fetchedAt).filter(Boolean).sort().at(-1);
+    const text=add(bar,'span',status+' · '+names.slice(0,2).join(' / ')+(names.length>2?' +'+(names.length-2):''));
+    text.title=[...new Set(problems.map(p=>(p.provider||'Data feed')+' · '+(labels[p.status]||'Unavailable')))].join(', ');
+    text.setAttribute('role','status');
+    button(bar,'Retry',e=>{e.currentTarget.disabled=true;retry();});
+    add(bar,'small',[feeds.some(d=>d.stale)?'Stale':feeds.some(d=>d.delayed)?'Delayed':'',
+      stamp?'Checked '+localTime(stamp):'Time unavailable'].filter(Boolean).join(' · '));
+  });
+}
+
 export function evidence(parent,data,label) {
   if(!data) return;
-  const issues=(data.issues || []).filter(i=>i.status!=='empty');
+  const report=states.get(parent.closest('.inst-source-panel'));
+  report?.(parent,data);
+  if(report && data.status && !['ok','empty','unsupported'].includes(data.status) && !data.rows?.length)
+    return document.createElement('details');
+  const issues=report?[]:(data.issues || []).filter(i=>i.status!=='empty');
   const details=add(parent,'details',null,'inst-evidence');
   const asOf=finite(data.asOf)?dateOf(data.asOf):data.asOf && String(data.asOf).slice(0,10);
   const text=[label || data.provider, asOf, data.stale?'Stale':data.delayed?'Delayed':null,

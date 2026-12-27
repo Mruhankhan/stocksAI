@@ -2,10 +2,13 @@ import {dataset,exposures,fundSectors} from '#services/instrument-data.js';
 import {mountStatements} from './financial-statements.js';
 import {lastPrice} from './instrument-overview.js';
 import {distributionStats} from './instrument-metrics.js';
-import {add,select,section,notice,evidence,finite,facts,pct,table,link,num,localTime,trend} from './instrument-ui.js';
+import {add,select,sourcePanel,section,notice,evidence,finite,facts,pct,table,link,num,localTime,trend} from './instrument-ui.js';
 
 function present(el,data,render) {
   if(data.status==='ok') render(data.rows[0],data.rows);
+  else if(el.closest('.inst-source-panel') && !['empty','unsupported'].includes(data.status)){
+    el.hidden=!el.querySelector('.inst-facts, .inst-table, strong');
+  }
   else notice(el,data.status);
   evidence(el,data);
 }
@@ -52,7 +55,7 @@ async function fund(host,ctx) {
     slot.querySelector('.inst-state')?.remove();
     present(slot,data,render);
   }
-  dataset(symbol,'fund').then(data=>complete(info,data,item=>{
+  dataset(symbol,'fund',{refresh:host.dataset.refresh==='true'}).then(data=>complete(info,data,item=>{
     if(item.name) add(info,'strong',item.name);
     if(item.description) add(info,'p',item.description);
     facts(info,[['Issuer',item.etfCompany||item.fundFamily],['Tracks',item.trackingIndex||item.benchmark],
@@ -64,26 +67,28 @@ async function fund(host,ctx) {
     link(info,'Issuer disclosure ↗',item.url||item.website);
     add(info,'small','Dashes indicate fields the issuer or data provider did not supply.');
   }));
-  fundSectors(symbol).then(data=>complete(sectors,data,()=>allocation(sectors,data)));
-  dataset(symbol,'holdings').then(data=>complete(top,data,(_,rows)=>holdings(top,rows)));
+  fundSectors(symbol,host.dataset.refresh==='true').then(data=>complete(sectors,data,()=>allocation(sectors,data)));
+  dataset(symbol,'holdings',{refresh:host.dataset.refresh==='true'}).then(data=>complete(top,data,(_,rows)=>holdings(top,rows)));
   distributions(dist,ctx);
 }
 
 async function distributions(slot,ctx){
-  const [history,dates]=await Promise.all([dataset(ctx.symbol,'archive'),dataset(ctx.symbol,'dividends')]);
+  const [history,dates]=await Promise.all([dataset(ctx.symbol,'archive',{refresh:slot.parentElement.dataset.refresh==='true'}),dataset(ctx.symbol,'dividends',{refresh:slot.parentElement.dataset.refresh==='true'})]);
   slot.querySelector('.inst-state')?.remove();
+  evidence(slot.parentElement,history);
   const data=history.rows?.[0];
   const info=distributionStats(data?.actions||[],lastPrice(ctx.quote),data?.prices?.at(-1)?.time,data?.currency);
   const latest=dates.rows?.find(r=>r.paymentDate);
   facts(slot,[['12M per share',info.annual],['3M per share',info.quarter],['Trailing yield',pct(info.yieldPct)],
     ['12M growth',pct(info.growth,true)],['Last ex-date',info.exDate],['Payment date',latest?.paymentDate]]);
   if(data) add(slot,'small','Trailing amounts use Yahoo Finance ex-dates through '+data.asOf+' · '+(data.currency||'Currency unavailable'));
+  if(data && dates.status!=='ok') return evidence(slot,dates);
   present(slot,dates,(_,rows)=>table(slot,['Ex-date','Amount','Paid'],rows.slice(0,24).map(r=>[r.exDate||r.date,r.amount??r.dividend,r.paymentDate])));
 }
 
 async function indexMeasures(slot,symbol,overview) {
   const pending=notice(slot,'loading');
-  const data=await dataset(symbol,'index-stats');
+  const data=await dataset(symbol,'index-stats',{refresh:slot.parentElement.dataset.refresh==='true'});
   pending.remove();
   const values=data.rows.filter(r=>r.symbol===symbol && !r.proxy && r.section==='valuation');
   const breadth=data.rows.find(r=>r.symbol===symbol && !r.proxy && r.section==='breadth');
@@ -125,7 +130,7 @@ async function indexView(host,ctx) {
   const exposure=section(host,'Composition');
   indexMeasures(section(host,'Index-level coverage'),symbol,overview);
   notice(exposure,'loading');
-  const data=await dataset(symbol,'index');
+  const data=await dataset(symbol,'index',{refresh:host.dataset.refresh==='true'});
   exposure.querySelector('.inst-state')?.remove();
   if(data.proxySymbol) {
     add(exposure,'strong',data.proxySymbol+' · ETF proxy','inst-proxy');
@@ -158,7 +163,7 @@ async function context(host,ctx){
     facts(slot,[['Base currency',pair.slice(0,3)],['Quote currency',pair.slice(3)],['Exchange rate',num(lastPrice(quote),5)]]);
   }
   notice(slot,'loading');
-  const data=await dataset(symbol,'context',{asset});
+  const data=await dataset(symbol,'context',{asset,refresh:host.dataset.refresh==='true'});
   slot.querySelector('.inst-state')?.remove();
   present(slot,data,(item,rows)=>{
     if(asset==='crypto'){
@@ -197,7 +202,7 @@ function estimates(host,symbol) {
 function loadOptional(host,symbol,key,name,render) {
   const slot=section(host,name);
   notice(slot,'loading');
-  dataset(symbol,key).then(data=>{
+  dataset(symbol,key,{refresh:host.dataset.refresh==='true'}).then(data=>{
     slot.querySelector('.inst-state')?.remove();
     present(slot,data,(r,rows)=>render(slot,r,rows));
   });
@@ -230,15 +235,33 @@ function ownership(host,symbol){
 
 export function mountFundamentals(host,ctx) {
   const {asset,symbol}=ctx;
-  if(asset==='etf') return fund(host,ctx);
-  if(asset==='index') return indexView(host,ctx);
-  if(asset!=='stock') return context(host,ctx);
+  if(asset!=='stock'){
+    const slot=add(host,'div');
+    function load(refresh=false){
+      const content=document.createElement('div');
+      content.dataset.refresh=String(refresh);
+      slot.replaceChildren(content);
+      sourcePanel(content,()=>load(true));
+      const render=asset==='etf'?fund:asset==='index'?indexView:context;
+      render(content,ctx);
+    }
+    return load();
+  }
   const sections=add(host,'div',null,'inst-controls');
   const pane=add(host,'div');
-  function show(name){
+  function show(name,refresh=false){
     const content=document.createElement('div');
     pane.replaceChildren(content);
-    if(name==='Reports') mountStatements(content,symbol);
+    content.dataset.refresh=String(refresh);
+    let retry=()=>show(name,true);
+    sourcePanel(content,()=>retry(),message=>{
+      if(content.parentElement!==pane) return;
+      const option=Array.from(picker.options).find(o=>o.value===name);
+      option.title=message;
+      option.textContent=name+(message?' · Limited':'');
+      picker.title=message || 'Fundamentals section';
+    });
+    if(name==='Reports') retry=mountStatements(content,symbol,refresh);
     if(name==='Dividends') {
       const slot=section(content,'Dividend history');notice(slot,'loading');distributions(slot,ctx);
       loadOptional(content,symbol,'statements','Annual payout history',(el,_,rows)=>{
@@ -262,11 +285,11 @@ export function mountFundamentals(host,ctx) {
       loadOptional(content,symbol,'ratios','Latest trailing ratios',(el,r)=>facts(el,[['P/E',r.peTTM??r.priceToEarningsRatioTTM],
         ['P/B',r.pbQuarterly??r.priceToBookRatioTTM],['P/S',r.psTTM??r.priceToSalesRatioTTM],['EPS',r.epsTTM],
         ['Price / FCF',r.priceToFreeCashFlowRatioTTM],['EV / EBITDA',r.enterpriseValueMultipleTTM]]));
-      mountStatements(content,symbol);
+      mountStatements(content,symbol,refresh);
       const search=content.querySelector('input');
       search.value='Valuation';search.oninput();
     }
   }
-  select(sections,'Fundamentals section',['Reports','Valuation','Dividends','Ownership','Analysts'],'Reports',show);
+  const picker=select(sections,'Fundamentals section',['Reports','Valuation','Dividends','Ownership','Analysts'],'Reports',show);
   show('Reports');
 }

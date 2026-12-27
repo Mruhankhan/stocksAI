@@ -141,7 +141,7 @@ try {
     await page.reload();await ready();
     assert.equal(await groups.count(),count-1);
     for(const name of ['Minimal Chart','AUREON Command Center']){
-      await one('.au-nav [data-desk=workspace]').click();
+      await page.keyboard.press('Alt+i');
       await one('[aria-label="Manage layouts"]').click();
       await page.getByRole('button',{name,exact:true}).click();
       await wait();

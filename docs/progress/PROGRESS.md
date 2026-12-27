@@ -1,5 +1,14 @@
 # stocksAI AUREON implementation log
 
+## Market panels and Maritime map
+
+- Filter malformed candles and duplicate updates before aggregation and drawing. Flat candles use centered ticks. The crosshair is clipped separately from axis labels. Single-timestamp equity histories use a centered point and one date.
+- Removed Workspace from the navigation rail. The floating island and Alt+I remain. The embedded workspace binds navigation when its rail mounts, without waiting for tile requests. The paper ticket checks estimated buy cost before submitting to the simulator.
+- Events, news and fundamentals consolidate provider issues and support retries. Calendar filters can reset. Reports keep the selected period on retry. Matrix data follows the linked instrument and watchlist while retaining filters, time window and triangle mode.
+- Local provider checks returned 5 annual, 7 quarterly and 2 TTM Yahoo Finance records for GOLD, and 5 annual, 5 quarterly and 2 TTM for CADL. SEC EDGAR returned restricted. The hosted deployment was not tested. Use an accurate SEC_USER_AGENT contact and check applicable display permissions before enabling a provider in production. Retry respects upstream throttling and negative caches.
+- The Leaflet implementation and source/configuration notes are in [Maritime data](../Maritime-data.md). Published route classes are historical. No operating-status feed is connected. Optional AIS positions and tracks remain separate from the demo fleet.
+- Production build and 119 frontend tests passed. Python ran 188 tests with one skipped. Chrome checks covered the seven rail items, delayed tile navigation, island persistence, workspace recovery, map jumps, mobile drawer, source restrictions and partial coverage, CSV and matrix changes, and oversized simulated orders. Market browser regressions use fixtures. Live AIS and a licensed CARTO key remain unverified. Vite warned about bundle size and Python emitted socket cleanup warnings.
+
 ## Guided tutorials
 
 - Five expandable categories organize 22 tutorials. All 194 steps show a brief instruction with optional Learn more and visible cautions. The initial lesson body averages 10 words, down from 40. The longest prompt including its caution is 22 words.

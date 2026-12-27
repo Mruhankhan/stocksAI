@@ -321,3 +321,9 @@ body:has(.desk-focus) :is(.au-header,.tour-launcher,#shell-rail.shell-rail) { di
 
 
 .panel-frame {height:100%;box-sizing:border-box;display:flow-root}
+
+#app .au-chart .quote-header {align-items:center;min-width:0;gap:clamp(6px,1cqw,12px);white-space:nowrap}
+#app .au-chart .quote-header>* {flex:none;position:static;min-width:0}
+#app .au-chart .quote-header :is(.quote-price,.quote-identity,.quote-ohlc div){align-items:center;gap:6px;flex-wrap:nowrap}
+#app .au-chart .quote-header :is(#quote-name,#exchange,.au-compact-source) {overflow:hidden;text-overflow:ellipsis;max-width:clamp(65px,13cqw,130px)}
+#app .au-chart .quote-header *, .au-instrument :is(td,dd,strong) {font-variant-numeric:tabular-nums}

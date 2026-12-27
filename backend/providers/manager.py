@@ -38,7 +38,7 @@ import time
 from .base import (
     DataEnvelope, INTERVAL_SECONDS, NON_HEALTH_KINDS, ProviderError, aggregate_calendar,
     aggregate_candles, align_daily_candles, normalize_symbol, session_allows_trading,
-    us_session_key, utc_now,
+    us_session_key, utc_now, validate_candle,
 )
 from .yahoo import YahooProvider
 from .nasdaq import NasdaqProvider
@@ -218,7 +218,9 @@ class ProviderManager:
     def _normalize_payload(payload, symbol, interval):
         payload["symbol"] = symbol
         payload["interval"] = interval
-        candles = payload.get("candles") or []
+        # Discard malformed revisions before selecting the last valid update.
+        unique = {bar["time"]: bar for bar in payload.get("candles") or [] if validate_candle(bar)}
+        candles = [unique[t] for t in sorted(unique)]
         if interval in {"10m", "4h"}:
             # Sources serve 5m/1h for these; aggregation is idempotent when a
             # provider already returned the native interval.
@@ -227,8 +229,6 @@ class ProviderManager:
             candles = align_daily_candles(candles)
             if interval != "1D":
                 candles = aggregate_calendar(candles, interval)
-        else:
-            candles = sorted({candle["time"]: candle for candle in candles}.values(), key=lambda item: item["time"])
         payload["candles"] = candles
         payload.setdefault("capabilities", {})
         if isinstance(payload.get("summary"), dict):
@@ -377,7 +377,7 @@ class ProviderManager:
             name: {"failures": state["failures"], "open": self._breaker_open(name)}
             for name, state in self.breakers.items()
         }
-        return {
+        report = {
             "session": us_session_key(),
             "keylessReady": True,
             "providers": {
@@ -392,3 +392,8 @@ class ProviderManager:
             "breakers": breakers,
             "offlineHook": self.offline,
         }
+
+        for name, provider in report["providers"].items():
+            provider["status"] = ("unconfigured" if not provider["configured"] else
+                                  "unavailable" if breakers.get(name, {}).get("open") else "configured")
+        return report

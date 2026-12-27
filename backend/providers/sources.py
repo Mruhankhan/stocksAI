@@ -58,7 +58,9 @@ def result(provider, rows=(), *, status=None, fetched=None, delayed=True, url=No
         records.append({"provider": provider, "fetched": fetched, "delayed": delayed, "proxy": False,
                         **row, "asOf": date, "estimate": row.get("estimate") is True or bool(row.get("estimates"))})
     dates = [str(row["asOf"]) for row in records if row["asOf"]]
-    return {"status": status or ("ok" if records else "unavailable"), "provider": provider,
+    state = status or ("ok" if records else "unavailable")
+    return {"status": state, "provider": provider,
+            "retryable": state in ("restricted", "unavailable", "timeout", "rate_limited") or bool(extra.get("issues")),
             "asOf": max(dates, default=None), "fetched": fetched, "delayed": delayed,
             "estimate": any(r["estimate"] for r in records), "proxy": any(r["proxy"] for r in records),
             "sourceUrl": web_link(url), "rows": records, **extra}
@@ -75,6 +77,7 @@ def combined(sources, rows=None):
     if rows is None:
         rows = [row for part in sources for row in part["rows"]]
     names = list(dict.fromkeys(name for item in (rows or sources) for name in item["provider"].split(" / ")))
+    issues = list({(i["provider"], i["status"]): i for i in issues}.values())
     statuses = {i["status"] for i in issues}
     status = "ok" if rows else next((s for s in ("rate_limited", "restricted", "timeout", "unavailable",
                                                 "unconfigured", "unsupported", "empty") if s in statuses), "unavailable")

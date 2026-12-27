@@ -265,8 +265,8 @@ function pairPlots(host,a,b,series,times,date) {
 
 export function mountCorrelation(container, candlesBySymbol) {
   const { root, bar, expand, cleanup } = view(container, 'correlation matrix', 'au-matrix');
-  const entries = [...(candlesBySymbol ?? [])];
-  const selected = new Set(entries.map(([symbol]) => symbol));
+  let entries = [...(candlesBySymbol ?? [])];
+  const excluded = new Set();
   const period = element('select');
   period.setAttribute('aria-label', 'Return period in shared sessions');
   for (const [label, limit] of [['All', Infinity], ['21 days', 21], ['63 days', 63], ['126 days', 126], ['252 days', 252]]) {
@@ -279,18 +279,21 @@ export function mountCorrelation(container, candlesBySymbol) {
     filter.setAttribute('aria-expanded', String(!filters.hidden));
   });
   filter.setAttribute('aria-expanded', 'false');
-  for (const [symbol] of entries) {
-    const check = element('input');
-    check.type = 'checkbox';
-    check.checked = true;
-    check.onchange = () => {
-      if (check.checked) selected.add(symbol);
-      else selected.delete(symbol);
-      render();
-    };
-    const label = element('label');
-    label.append(check, symbol);
-    filters.append(label);
+  function syncFilters(){
+    filters.replaceChildren();
+    for (const [symbol] of entries) {
+      const check = element('input');
+      check.type = 'checkbox';
+      check.checked = !excluded.has(symbol);
+      check.onchange = () => {
+        if (check.checked) excluded.delete(symbol);
+        else excluded.add(symbol);
+        render();
+      };
+      const label = element('label');
+      label.append(check, symbol);
+      filters.append(label);
+    }
   }
   const exportButton = action('Export correlation CSV', 'CSV');
   const sample = element('span', 'au-sample');
@@ -316,7 +319,7 @@ export function mountCorrelation(container, candlesBySymbol) {
   };
 
   function render() {
-    const active = entries.filter(([symbol]) => selected.has(symbol));
+    const active = entries.filter(([symbol]) => !excluded.has(symbol));
     const { times, observations, bySymbol, symbols, startTime } = alignedDailyReturns(active, Number(period.value));
     const date = time => new Date(time * 1000).toISOString().slice(0, 10);
     const dates = observations ? date(startTime) + ' – ' + date(times.at(-1)) : '';
@@ -388,6 +391,12 @@ export function mountCorrelation(container, candlesBySymbol) {
     };
   }
   period.onchange = render;
+  syncFilters();
+  cleanup.update = next => {
+    entries = [...next];
+    syncFilters();
+    render();
+  };
   render();
   return cleanup;
 }

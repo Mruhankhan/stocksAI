@@ -36,6 +36,7 @@ export function mountPaper(panel, app) {
           <label data-for="stop" hidden>Stop price<input name="stopPrice" type="number" min="0" step="any" inputmode="decimal"></label>
           <label>Stop-loss<input name="stopLoss" type="number" min="0" step="any" inputmode="decimal" placeholder="optional"></label>
           <label>Take-profit<input name="takeProfit" type="number" min="0" step="any" inputmode="decimal" placeholder="optional"></label>
+          <p id="pp-budget" role="alert" hidden></p>
           <p class="bt-note" id="pp-ticket-note"></p>
           <button class="bt-button bt-primary" type="submit">Submit simulated order</button>
         </form>`)}
@@ -98,12 +99,27 @@ export function mountPaper(panel, app) {
     updateTicketNote();
   }
 
+  function checkBudget(data,symbol) {
+    const warning=$('#pp-budget',panel);
+    const unit=['limit','stop-limit'].includes(data.type)?Number(data.limitPrice):
+      data.type==='stop'?Math.max(Number(data.stopPrice),account.quotes[symbol]?.price||0):account.quotes[symbol]?.price;
+    const held=account.book.positions[symbol]?.qty || 0;
+    const cost=Math.max(0,Number(data.qty)+Math.min(0,held))*unit;
+    const available=summary(account).buyingPower;
+    const over=side==='buy' && cost>available+1e-8;
+    warning.hidden=!over;
+    warning.textContent=over?'Estimated cost '+money(cost,2)+' exceeds buying power of '+money(available,2)+'. Reduce quantity.':'';
+    $('#pp-ticket',panel).qty.setAttribute('aria-invalid',String(over));
+    return !over;
+  }
+
   function updateTicketNote() {
     const form = $('#pp-ticket', panel);
     const type = form.type.value;
     form.querySelector('[data-for="limit"]').hidden = !['limit', 'stop-limit'].includes(type);
     form.querySelector('[data-for="stop"]').hidden = !['stop', 'stop-limit'].includes(type);
     const symbol = form.symbol.value.trim().toUpperCase();
+    checkBudget(Object.fromEntries(new FormData(form)),symbol);
     const quote = account.quotes[symbol];
     const qty = Number(form.qty.value);
     const open = marketIsOpen();
@@ -143,6 +159,7 @@ export function mountPaper(panel, app) {
       const symbol = data.symbol.trim().toUpperCase().replace(/[^A-Z0-9.^=-]/g, '');
       if (!account.quotes[symbol]) await refreshQuotes([symbol]);
       if (!account.quotes[symbol]) { app.toast(`No quote available for ${symbol}; the order was not placed.`, 'error'); return; }
+      if(!checkBudget(data,symbol)) return;
       const result = submitOrder(account, { ...data, symbol, side });
       if (result.error) { app.toast(result.error, 'error'); return; }
       persist();
@@ -164,6 +181,7 @@ export function mountPaper(panel, app) {
     if (!button) return;
     if (button.dataset.side) {
       side = button.dataset.side;
+      updateTicketNote();
       button.parentElement.querySelectorAll('button').forEach(item => item.setAttribute('aria-pressed', String(item === button)));
     }
     if (button.dataset.cancel) { cancel(account, Number(button.dataset.cancel)); persist(); render(); }
@@ -178,7 +196,7 @@ export function mountPaper(panel, app) {
     if (event.target.id === 'pp-outside') { account.settings.allowOutsideHours = event.target.checked; persist(); refreshQuotes(); }
     if (event.target.name === 'type' || event.target.name === 'symbol') updateTicketNote();
   });
-  panel.addEventListener('input', event => { if (event.target.name === 'qty') updateTicketNote(); });
+  panel.addEventListener('input', event => { if (event.target.closest('#pp-ticket')) updateTicketNote(); });
   // Another tab may trade the same account.
   window.addEventListener('storage', event => { if (event.key === 'stocksai.paper.v1') { account = loadAccount(); render(); } });
 
@@ -194,4 +212,3 @@ export function mountPaper(panel, app) {
   render();
   return { get account() { return account; } };
 }
-

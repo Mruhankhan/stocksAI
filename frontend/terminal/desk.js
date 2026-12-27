@@ -100,12 +100,25 @@ export function mountDesk(state, chart, load) {
   const research=mountResearch(panel('results','Backtest results',undefined,true),historyFor);
   const allocation=panel('allocation','Allocation',part('au-weights'));
   const matrix=panel('correlation','Correlation matrix');
+  let matrixView, matrixVersion=0, assetKey='';
+  async function updateMatrix(symbol){
+    const assets=[...new Set([symbol,...state.watchlistSymbols])].slice(0,5);
+    if(assets.join(',')===assetKey) return;
+    assetKey=assets.join(',');
+    const version=++matrixVersion;
+    if(!matrixView) matrix.textContent='Aligning daily returns…';
+    const rows=await Promise.all(assets.map(async id=>[id,await historyFor(id).catch(()=>[])]));
+    if(version!==matrixVersion) return;
+    if(matrixView) matrixView.update(rows);
+    else matrixView=mountCorrelation(matrix,new Map(rows));
+  }
   const comparison=panel('compare','Second chart',part('au-secondary','<form><input aria-label="Second chart symbol" value="SPY" maxlength="12"><button>Load daily</button><span></span></form><div><canvas></canvas><div class="data-window"></div></div>'),true);
   const aux=new TerminalChart(comparison.querySelector('canvas'),comparison.querySelector('.data-window'),{spacing:7});
   const picks={chart:state.symbol,watchlist:state.symbol,instrument:state.symbol,results:state.symbol,compare:'SPY'};
   let desk;
   function selected(id,symbol) {
     if (id==='instrument') {
+      updateMatrix(symbol);
       instrument.set(symbol,null);
       fetchSummary(symbol).then(data=>{if (picks.instrument===symbol) instrument.set(symbol,data);}).catch(()=>{
         if(picks.instrument===symbol) instrument.set(symbol,{meta:{freshness:'Quote unavailable'}});
@@ -163,12 +176,7 @@ export function mountDesk(state, chart, load) {
     select('chart',symbol);
   });
   mountAllocation(allocation,loadAllocations(),null);
-  matrix.textContent='Aligning daily returns…';
-  const assets=[...new Set([state.symbol,...state.watchlistSymbols])].slice(0,5);
-  Promise.all(assets.map(async symbol=>[symbol,await historyFor(symbol).catch(()=>[])])).then(entries=>{
-    matrix.textContent='';
-    mountCorrelation(matrix,new Map(entries));
-  });
+  app.addEventListener('watchlist-change',()=>updateMatrix(picks.instrument));
   function action(key) {
     if(key==='workspace') return desk.openIsland();
     if(key==='layouts') return desk.menu();

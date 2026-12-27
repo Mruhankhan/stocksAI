@@ -85,7 +85,7 @@ export function describe(key) {
     display:v=>comparison||percentages.has(field)?pct(finite(v)?v*100:null,!!comparison):format(v)};
 }
 
-export function mountStatements(host,symbol) {
+export function mountStatements(host,symbol,refreshInitial=false) {
   const controls=add(host,'div',null,'inst-controls');
   let period='annual',query='',revision=0,records=[],selected=new Set(),pending=false;
   const search=add(controls,'input');
@@ -190,9 +190,10 @@ export function mountStatements(host,symbol) {
     pending=false;
     records=data.rows||[];
     meta.replaceChildren();
+    search.disabled=!records.length;
+    search.title=search.disabled?'No reports available for this period':'';
     if(data.status!=='ok') {
-      notice(meta,data.status);
-      button(meta,'Retry',()=>load(true));
+      if(['unsupported','empty'].includes(data.status)) notice(meta,data.status);
     } else {
       const currency=[...new Set(records.map(r=>r.reportedCurrency).filter(Boolean))].join(' / ');
       add(meta,'p',[currency,period==='ttm'?'Trailing 12 months · balances at period end':periods.selectedOptions[0].textContent,
@@ -202,5 +203,6 @@ export function mountStatements(host,symbol) {
     evidence(meta,data);
     render();
   }
-  load();
+  load(refreshInitial);
+  return ()=>load(true);
 }

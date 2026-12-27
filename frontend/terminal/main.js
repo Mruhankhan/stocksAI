@@ -999,6 +999,7 @@ function addWatchlistSymbol(symbol) {
   if (!state.watchlistSymbols.includes(normalized)) {
     state.watchlistSymbols.push(normalized);
     saveWatchlistSymbols(state.watchlistSymbols);
+    $('.terminal-app').dispatchEvent(new Event('watchlist-change'));
     // Reuse the cached summary when we have one; otherwise fetch fresh.
     if (state.watchlist.has(normalized)) renderWatchlistItem(normalized, state.watchlist.get(normalized));
     else refreshWatchlist();
@@ -1012,6 +1013,7 @@ function addWatchlistSymbol(symbol) {
 function removeWatchlistSymbol(symbol) {
   state.watchlistSymbols = state.watchlistSymbols.filter(item => item !== symbol);
   saveWatchlistSymbols(state.watchlistSymbols);
+  $('.terminal-app').dispatchEvent(new Event('watchlist-change'));
   renderWatchlistChrome();
   status(`${symbol} removed from the watchlist.`);
 }

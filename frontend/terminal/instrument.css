@@ -153,3 +153,7 @@
   .au-news-drawer { bottom:var(--shell-status-height); }
   .inst-data :is(input,select,button),.au-news-drawer button { min-height:34px; }
 }
+
+.inst-source-state:not([hidden]) {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 8px;background:#f5be410b;border:1px solid #f5be4138;border-radius:6px;padding:6px 9px;margin-block:6px;color:#ffda83;font-size:12px}
+.inst-source-state small {grid-column:1/-1;color:#b0becf;font-variant-numeric:tabular-nums}
+.inst-source-state button,.inst-timeline>button {padding:4px 9px;border:1px solid #755b28;background:#111721;color:#f5be41;border-radius:5px;cursor:pointer}

@@ -26,8 +26,10 @@ export function mountNavigation(app, workspace, routes, rail, openCommand, help)
   const nav = document.createElement('nav');
   nav.className = 'au-nav';
   nav.setAttribute('aria-label','Research tools');
-  nav.innerHTML = [['terminal','Market','trend'],['chart','Chart','candle'],['backtest','Backtest','replay'],['portfolio','Portfolio','portfolio'],['maritime','Maritime','globe'],['news','News','list'],['events','Calendar','calendar'],['workspace','Workspace','layers']].map(item => link(...item)).join('');
+  nav.innerHTML = [['terminal','Market','trend'],['chart','Chart','candle'],['backtest','Backtest','replay'],['portfolio','Portfolio','portfolio'],['maritime','Maritime','globe'],['news','News','list'],['events','Calendar','calendar']].map(item => link(...item)).join('');
   rail.prepend(nav);
+  // Map tiles may finish much later than the rail. Let the host bind navigation now.
+  if(window.name==='aureon-workspace') window.frameElement?.dispatchEvent(new Event('workspace-ready'));
   let routeIsland;
   if(workspace!=='terminal' && window.name!=='aureon-workspace'){
     import('../../terminal/aureon-island/workspace-island.js').then(({mountWorkspaceIsland})=>{

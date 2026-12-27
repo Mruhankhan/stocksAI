@@ -117,7 +117,10 @@ export function studies(candles, flags, params, compare = []) {
 export function orderedBars(bars) {
   let clean = true;
   const valid = bars.filter((c, i) => {
-    const ok = c && [c.time, c.open, c.high, c.low, c.close].every(Number.isFinite);
+    const ok = c && [c.time, c.open, c.high, c.low, c.close].every(Number.isFinite) &&
+      Number.isFinite(new Date(c.time*1000).getTime()) &&
+      c.low<=Math.min(c.open,c.close) && c.high>=Math.max(c.open,c.close) &&
+      (c.volume==null || (Number.isFinite(c.volume) && c.volume>=0));
     if (!ok || (i && c.time <= bars[i - 1]?.time)) clean = false;
     return ok;
   });

@@ -10,6 +10,11 @@ try{
  page.on('pageerror',e=>{errors.push(e.message);console.error(e.stack);});
  await page.route('**/api/**',r=>r.fulfill({status:503,json:{detail:'Offline'}}));
  await page.routeWebSocket('**/ws/**',()=>{});
+ // The parent must handle the rail before remote basemap tiles finish.
+ await page.route('https://tile.openstreetmap.org/**',async route=>{
+   await new Promise(resolve=>setTimeout(resolve,1200));
+   await route.abort().catch(()=>{});
+ });
  const el=s=>page.locator(s).first();
  const toggle=el('.island-toggle');
  const shot=(name,loc=page)=>loc.screenshot({path:'captures/island/'+name+'.png'});
@@ -25,7 +30,7 @@ try{
    assert.equal(await groups.count(),6);
  }
  console.log('boot ok');
- await el('.au-nav [data-desk=workspace]').click();
+ await page.keyboard.press('Alt+i');
  const original=await el('.workspace-island').elementHandle();
  for(const path of ['backtest','portfolio','maritime','terminal']){
    const scope=path==='backtest'?page:page.frameLocator('.workspace-route');

@@ -101,10 +101,13 @@ function priceSeries(chart) {
       const color = up ? colors.up : colors.down;
       const high = pixel(bar.high), low = pixel(bar.low);
       const open = pixel(bar.open), close = pixel(bar.close);
-      const top = Math.min(open, close), h = Math.max(1, Math.abs(open - close));
+      const top = Math.min(open, close), h = Math.abs(open - close);
       ctx.fillStyle = color;
-      ctx.fillRect(center, high, wick, Math.max(1, low - high));
-      if (chartType === 'bars') {
+      if(low>high) ctx.fillRect(center, high, wick, low-high);
+      if(open===close){
+        const tick=Math.max(1,Math.round(1.75*ratio));
+        ctx.fillRect(left,open-Math.floor(tick/2),width,tick);
+      } else if (chartType === 'bars') {
         ctx.fillRect(left, open, center - left + wick, wick);
         ctx.fillRect(center, close, center - left + wick, wick);
       } else {
@@ -229,7 +232,6 @@ function studyPane(chart, pane, index) {
   const divider = chart.hoverPane === key ? colors.price : colors.grid;
   const row = Math.floor(top) + .5;
   line(ctx, divider, 0, row, chart.width, row);
-  line(ctx, colors.axis, plotWidth / 2 - 10, row, plotWidth / 2 + 10, row, .6);
   return title;
 }
 
@@ -270,7 +272,7 @@ function axes(chart) {
 
 export function crosshair(chart) {
   const { frame, cursor, ctx, colors, plotWidth, priceBottom, bottomMargin, height } = chart;
-  const hover = cursor && cursor.x >= 0 && cursor.x <= plotWidth && cursor.y < height - bottomMargin && chart.candleAt(cursor.x);
+  const hover = cursor && cursor.x >= 0 && cursor.x <= plotWidth && cursor.y >= 0 && cursor.y < height - bottomMargin && chart.candleAt(cursor.x);
   const bar = hover || chart.candles[Math.min(frame.last - 1, Math.floor(chart.firstIndex + plotWidth / chart.spacing - .5))];
   if (!bar) return;
   const ohlc = 'O ' + num(bar.open) + '   H ' + num(bar.high) + '   L ' + num(bar.low) + '   C ' + num(bar.close);
@@ -285,10 +287,11 @@ export function crosshair(chart) {
   if (!hover) return;
   const x = chart.xForTime(bar.time);
   ctx.save();
+  clip(ctx,0,0,plotWidth,height-bottomMargin);
   ctx.setLineDash([4, 4]);
   line(ctx, colors.crosshair, x, 0, x, height - bottomMargin);
   line(ctx, colors.crosshair, 0, cursor.y, plotWidth, cursor.y);
-  ctx.setLineDash([]);
+  ctx.restore();
   if (cursor.y < priceBottom) tag(chart, chart.priceLabel(chart.priceForY(cursor.y)), colors.ink, clamp(cursor.y, 9, priceBottom - 9));
   const w = Math.min(plotWidth, ctx.measureText(stamp).width + 14);
   const left = clamp(x - w / 2, 0, plotWidth - w);

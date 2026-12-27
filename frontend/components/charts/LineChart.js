@@ -44,7 +44,7 @@ export class LineChart {
     ctx.fillStyle = css('--color-chart');
     ctx.fillRect(0, 0, width, height);
     const points = this.series.flatMap(series => series.points).filter(point => Number.isFinite(point.value));
-    if (points.length < 2) {
+    if (!points.length) {
       ctx.fillStyle = css('--color-muted');
       ctx.font = `400 12px ${css('--font-body')}`;
       ctx.textAlign = 'center';
@@ -52,22 +52,26 @@ export class LineChart {
       ctx.textAlign = 'start';
       return;
     }
-    const min = Math.min(...points.map(point => point.value));
-    const max = Math.max(...points.map(point => point.value));
-    const range = max - min || Math.abs(max) || 1;
+    let min = Math.min(...points.map(point => point.value));
+    let max = Math.max(...points.map(point => point.value));
+    if(max===min){
+      const margin=Math.max(1,Math.abs(max)*.01);
+      min-=margin; max+=margin;
+    }
+    const range = max - min;
     const pad = 10;
     const plotWidth = width - 64;
     const times = points.map(point => point.time);
     const minTime = Math.min(...times);
     const maxTime = Math.max(...times);
     const timeSpan = maxTime - minTime || 1;
-    const x = time => pad + (time - minTime) / timeSpan * (plotWidth - pad);
-    const y = value => pad + (1 - (value - min) / range) * (height - pad * 2);
+    const x = time => maxTime===minTime ? (plotWidth+pad)/2 : pad + (time - minTime) / timeSpan * (plotWidth - pad);
+    const y = value => pad + (1 - (value - min) / range) * (height - pad * 2 - 12);
     // Gridlines + value axis.
     ctx.font = `400 10px ${css('--font-mono')}`;
     ctx.lineWidth = 1;
     for (let index = 0; index <= 4; index += 1) {
-      const row = pad + index * (height - pad * 2) / 4;
+      const row = pad + index * (height - pad * 2 - 12) / 4;
       ctx.strokeStyle = css('--grid-line');
       ctx.beginPath(); ctx.moveTo(0, row); ctx.lineTo(plotWidth, row); ctx.stroke();
       const value = max - index * range / 4;
@@ -77,14 +81,26 @@ export class LineChart {
     // Time axis labels (first / middle / last).
     ctx.fillStyle = css('--chart-axis');
     const formatDay = time => new Date(time * 1000).toLocaleDateString([], { timeZone:'UTC', month: 'short', day: 'numeric', year: '2-digit' });
-    ctx.fillText(formatDay(minTime), pad, height - 2);
-    const midLabel = formatDay(minTime + timeSpan / 2);
-    ctx.fillText(midLabel, plotWidth / 2 - 18, height - 2);
-    const endLabel = formatDay(maxTime);
-    ctx.fillText(endLabel, plotWidth - endLabel.length * 6, height - 2);
+    const shortRange=maxTime-minTime<86400;
+    const clock=new Intl.DateTimeFormat('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'UTC'});
+    const labels=[minTime,(minTime+maxTime)/2,maxTime].map(t=>shortRange?clock.format(t*1000):formatDay(t));
+    ctx.save();
+    if(new Set(labels).size<3 || plotWidth-pad<3*Math.max(...labels.map(t=>ctx.measureText(t).width))+16){
+      ctx.textAlign='center';
+      ctx.fillText(formatDay(minTime),(plotWidth+pad)/2,height-2);
+    }else labels.forEach((label,i)=>{
+      ctx.textAlign=['left','center','right'][i];
+      ctx.fillText(label,pad+(plotWidth-pad)*i/2,height-2);
+    });
+    ctx.restore();
     for (const series of this.series) {
       const visible = series.points.filter(point => Number.isFinite(point.value));
-      if (visible.length < 2) continue;
+      if (!visible.length) continue;
+      if(maxTime===minTime){
+        ctx.fillStyle=series.color;
+        ctx.beginPath();ctx.arc(x(minTime),y(visible.at(-1).value),3,0,Math.PI*2);ctx.fill();
+        continue;
+      }
       ctx.beginPath();
       visible.forEach((point, index) => {
         const px = x(point.time);

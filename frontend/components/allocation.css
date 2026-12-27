@@ -179,3 +179,7 @@
 @media (prefers-reduced-motion: reduce) {
   .au-viz :is(circle,button) { transition: none; }
 }
+
+.au-matrix.au-viz td button {font-variant-numeric:tabular-nums;letter-spacing:-.025em;white-space:nowrap;padding:0;display:grid;place-items:center}
+.au-matrix .au-tools {gap:4px;align-items:center;flex-wrap:wrap}
+.au-matrix .au-tools button {white-space:nowrap;min-height:24px;padding-inline:5px;border:1px solid var(--color-rule-2)}

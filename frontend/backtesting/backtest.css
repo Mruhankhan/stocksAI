@@ -640,3 +640,13 @@ body.bt-page .app-bar .bt-session[data-state="extended"] { color: var(--amber); 
 @media (max-width: 700px) {
  .bt-settings-section .bt-prop > :is(input, select) { min-height: 36px; }
 }
+
+.bt-page .bt-tabs {gap:var(--space-2xs);align-items:center;overflow-x:auto}
+.bt-page .bt-tabs [role=tab] {flex:none;white-space:nowrap;padding-inline:clamp(8px,1vw,16px)}
+#pp-summary .bt-metrics {gap:0 14px;grid-template-columns:repeat(auto-fit,minmax(min(245px,100%),1fr))}
+#pp-summary .bt-metrics>div {min-width:0;gap:8px;padding-block:7px}
+#pp-summary dd,.bt-table :is(td,th),.bt-ticket input {font-variant-numeric:tabular-nums}
+#pp-ticket label {gap:8px;padding-block:3px}
+#pp-ticket :is(input,select) {min-width:0;width:100%}
+#pp-budget:not([hidden]) {padding:9px 12px;border-left:2px solid #f5be41;color:#ffdc88;background:#f5be4112;font-size:13px}
+:is(#pp-orders,#pp-fills,#pp-positions) .bt-table :is(th,td) {padding:7px 10px;white-space:nowrap}

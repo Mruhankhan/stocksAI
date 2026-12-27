@@ -3,7 +3,7 @@ import {dataset} from '#services/instrument-data.js';
 import {icon} from '#components/icons.js';
 import {instrumentType} from './instruments.js';
 import {mountEvents} from './instrument-events.js';
-import {add,button,evidence,format,image,link,localTime,notice,pct,select,tone} from './instrument-ui.js';
+import {add,button,sourcePanel,evidence,format,image,link,localTime,notice,pct,select,tone} from './instrument-ui.js';
 
 const topics=[['','All markets'],['equities','US equities'],['technology','Technology'],['ai','AI'],
   ['chips','Semiconductors'],['fed','Federal Reserve'],['inflation','Inflation'],['rates','Interest rates'],
@@ -83,7 +83,7 @@ export function mountNews(host,{symbol='',asset='',market=false}={}) {
     if(!data) return;
     output.replaceChildren();
     if(data.status!=='ok'){
-      notice(output,data.status,data.status==='restricted'?'No accessible headline feed for this selection.':undefined);
+      if(['empty','unsupported'].includes(data.status)) notice(output,data.status);
       return;
     }
     const groups=groupNews(newsSelection(data.rows,filters));
@@ -101,6 +101,7 @@ export function mountNews(host,{symbol='',asset='',market=false}={}) {
     if(id!==revision) return;
     refresh.disabled=false;
     data=current;
+    sourcePanel(meta,()=>load(true));
     evidence(meta,data,(symbol || 'Market')+' · '+(data.status==='ok'?data.rows.length+(data.contextOnly?' updates':' headlines'):'Source details'));
     if(data.contextOnly){
       add(meta,'p','Direct '+data.metal+' headlines are unavailable.'+(data.rows.length?' Showing official market reports and monetary policy releases.':''));

@@ -44,8 +44,8 @@ export function exposures(data) {
     .filter(([name,value])=>name && Number.isFinite(value) && value>0);
 }
 
-export async function fundSectors(symbol) {
-  const fund=await dataset(symbol,'fund');
+export async function fundSectors(symbol,refresh=false) {
+  const fund=await dataset(symbol,'fund',{refresh});
   if(exposures(fund).length) return fund;
-  return dataset(symbol,'sectors');
+  return dataset(symbol,'sectors',{refresh});
 }

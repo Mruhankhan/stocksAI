@@ -19,9 +19,9 @@ import { mountShell } from '#app/shell/shell.js';
 import './maritime.css';
 import { brandMark, icon } from '#components/icons.js';
 import { fetchSummary } from '#services/market-data.js';
-import { createProjection, buildTrack, haversineNm, positionFreshness, trackDistanceNm, vesselCategory } from './geo.js';
+import { buildTrack, haversineNm, positionFreshness, trackDistanceNm, vesselCategory } from './geo.js';
 import { PORTS, MARKET_INTEL, AIS_PROVIDER_INFO } from './reference.js';
-import { LAND_RINGS } from './land.js';
+import { mountSeaMap } from './sea-map.js';
 
 const $ = selector => document.querySelector(selector);
 const portNames = PORTS.map(port => port.name).join(', ');
@@ -50,16 +50,18 @@ app.innerHTML = `
           </label>
         </header>
         <div id="map-banner" role="status" hidden>Simulated vessels for layout testing only. AIS traffic is hidden.</div>
+        <div class="sea-jumps" aria-label="Maritime regions"></div>
         <div class="marine-plot">
-          <canvas id="world-map" data-tour="world-map" aria-label="World map with vessel positions and major ports"
-            aria-describedby="map-note map-description ais-count ais-freshness"></canvas>
+          <div id="world-map" data-tour="world-map" aria-label="World map with vessel positions and major ports"
+            aria-describedby="map-note map-description ais-count ais-freshness"></div>
+          <aside id="sea-inspector" hidden></aside>
           <span class="visually-hidden" id="map-description">Reference ports and chokepoints include ${portNames}.</span>
           <div id="vessel-card" class="vessel-card" hidden></div>
         </div>
         <div class="marine-key">
           <span class="key-port">Port</span>
           <span class="key-channel">Chokepoint</span>
-          <span id="map-note" data-tour="map-note">Equirectangular reference chart. Not for navigation.</span>
+          <span id="map-note" data-tour="map-note">Published routes · 2024 volumes · Not for navigation</span>
         </div>
         <footer class="marine-status">
           <span id="ais-count">No vessel data loaded.</span>
@@ -95,160 +97,13 @@ app.innerHTML = `
 mountShell({ workspace: 'maritime' });
 
 const canvas = $('#world-map');
-const context = canvas.getContext('2d');
+const sea=mountSeaMap(canvas,selectVessel);
 let vessels = [];
 let demoMode = false;
 let selectedMmsi = null;
 
-// ------------------------------------------------------------------ map base
-function resizeCanvas() {
-  const { width, height } = canvas.getBoundingClientRect();
-  const ratio = Math.min(window.devicePixelRatio || 1, 2);
-  canvas.width = Math.round(width * ratio);
-  canvas.height = Math.round(height * ratio);
-
-  context.setTransform(ratio, 0, 0, ratio, 0, 0);
-}
-
-function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-
-function drawBase() {
-  const { width, height } = canvas.getBoundingClientRect();
-  const projection = createProjection(undefined, width, height);
-  context.fillStyle = css('--color-chart');
-  context.fillRect(0, 0, width, height);
-  // Land polygons (Natural Earth 110m, public domain).
-  context.fillStyle = css('--marine-land');
-  context.strokeStyle = css('--marine-coast');
-  context.lineWidth = 1;
-  for (const ring of LAND_RINGS) {
-    context.beginPath();
-    ring.forEach(([longitude, latitude], index) => {
-      const x = projection.x(longitude);
-      const y = projection.y(latitude);
-      if (index === 0) context.moveTo(x, y);
-      else context.lineTo(x, y);
-    });
-    context.closePath();
-    context.fill();
-    context.stroke();
-  }
-  // Graticule.
-  context.strokeStyle = css('--marine-grid');
-  for (let longitude = -150; longitude <= 150; longitude += 30) {
-    context.beginPath();
-    context.moveTo(projection.x(longitude), 0);
-    context.lineTo(projection.x(longitude), height);
-    context.stroke();
-  }
-  for (let latitude = -60; latitude <= 80; latitude += 20) {
-    context.beginPath();
-    context.moveTo(0, projection.y(latitude));
-    context.lineTo(width, projection.y(latitude));
-    context.stroke();
-  }
-  drawPorts(projection);
-  return projection;
-}
-
-// Reserve marker space first, then place names only where they fit.
-function drawPorts(projection) {
-  const { width, height } = projection;
-  const points = PORTS.map(port => ({
-    x: projection.x(port.longitude),
-    y: projection.y(port.latitude),
-    name: port.name,
-    choke: port.country === 'Chokepoint',
-  })).sort((a, b) => Number(b.choke) - Number(a.choke));
-  const occupied = points.map(({ x, y }) => ({ left: x - 5, right: x + 5, top: y - 5, bottom: y + 5 }));
-  const size = width > 1150 ? 13 : width > 660 ? 12 : 11;
-  const labels = new Set();
-  context.font = `500 ${size}px ${css('--font-body')}`;
-  context.textBaseline = 'middle';
-  context.lineJoin = 'round';
-  for (const { x, y, name, choke } of points) {
-    const color = css(choke ? '--color-accent' : '--color-ice');
-    context.fillStyle = context.strokeStyle = color;
-    context.shadowColor = color;
-    context.shadowBlur = 7;
-    if (choke) {
-      context.beginPath();
-      context.lineWidth = 1.8;
-      context.arc(x, y, 3.5, 0, Math.PI * 2);
-      context.stroke();
-    } else {
-      context.fillRect(x - 2, y - 2, 4, 4);
-    }
-    context.shadowBlur = 0;
-    const label = name.replace(/ (approaches|route)$/, '').replace(/ \(.*\)$/, '');
-    if (labels.has(label) || (width < 560 && !choke && !['Shanghai', 'Santos', 'Rotterdam', 'Los Angeles'].includes(label))) continue;
-    const w = context.measureText(label).width;
-    for (const [left, cy] of [[x + 8, y], [x - 8 - w, y], [x - w / 2, y - 16], [x - w / 2, y + 16]]) {
-      const right = left + w;
-      const top = cy - size / 2 - 2;
-      const bottom = cy + size / 2 + 2;
-      if (left < 4 || right > width - 4 || top < 0 || bottom > height) continue;
-      if (occupied.some(r => left < r.right && right > r.left && top < r.bottom && bottom > r.top)) continue;
-      occupied.push({ left: left - 4, right: right + 4, top, bottom });
-      labels.add(label);
-      context.strokeStyle = css('--color-chart');
-      context.lineWidth = 3;
-      context.strokeText(label, left, cy);
-      context.fillText(label, left, cy);
-      break;
-    }
-  }
-}
-
-const freshnessToken = {
-  live: '--color-positive',
-  delayed: '--color-accent',
-  cached: '--color-violet',
-  stale: '--color-negative',
-  unknown: '--color-muted',
-};
-
-function drawVessels(projection) {
-  const source = demoMode ? demoFleet() : vessels;
-  const colors = Object.fromEntries(Object.entries(freshnessToken).map(([label, token]) => [label, css(token)]));
-  const simulated = css('--color-copper');
-  for (const vessel of source) {
-    const track = vessel.positions;
-    if (track.length > 1) {
-      context.strokeStyle = demoMode ? simulated : colors.delayed;
-      context.globalAlpha = 0.62;
-      context.lineWidth = 1.2;
-      context.beginPath();
-      track.forEach((point, index) => {
-        const x = projection.x(point.longitude);
-        const y = projection.y(point.latitude);
-        if (index === 0) context.moveTo(x, y);
-        else context.lineTo(x, y);
-      });
-      context.stroke();
-    }
-    const latest = track.at(-1);
-    if (!latest) continue;
-    const x = projection.x(latest.longitude);
-    const y = projection.y(latest.latitude);
-    context.globalAlpha = 1;
-    const color = demoMode ? simulated : colors[positionFreshness(latest.timestamp).label];
-    context.fillStyle = color;
-    context.strokeStyle = color;
-    if (vessel.mmsi === selectedMmsi) {
-      context.beginPath();
-      context.arc(x, y, 8, 0, Math.PI * 2);
-      context.stroke();
-    }
-    context.beginPath();
-    context.arc(x, y, 4, 0, Math.PI * 2);
-    context.fill();
-  }
-}
-
-function renderMap() {
-  resizeCanvas();
-  drawVessels(drawBase());
+function renderMap(){
+  sea.update(demoMode?demoFleet():vessels,demoMode,selectedMmsi);
 }
 
 // ------------------------------------------------------------------ demo fleet
@@ -360,6 +215,7 @@ function renderVesselCard(vessel) {
 }
 
 function selectVessel(vessel) {
+  if(vessel) sea.hide();
   selectedMmsi = vessel?.mmsi ?? null;
   renderVesselCard(vessel);
   renderMap();
@@ -376,23 +232,6 @@ canvas.addEventListener('keydown', event => {
   selectVessel(vessels[(next + vessels.length) % vessels.length]);
 });
 
-canvas.addEventListener('click', event => {
-  if (demoMode) return;
-  const rect = canvas.getBoundingClientRect();
-  const projection = createProjection(undefined, rect.width, rect.height);
-  const clickX = event.clientX - rect.left;
-  const clickY = event.clientY - rect.top;
-  let best = null;
-  let bestDistance = 18;
-  for (const vessel of vessels) {
-    const latest = vessel.latest;
-    const distance = Math.hypot(projection.x(latest.longitude) - clickX, projection.y(latest.latitude) - clickY);
-    if (distance < bestDistance) { best = vessel; bestDistance = distance; }
-  }
-  selectVessel(best);
-});
-
-// ------------------------------------------------------------------ port activity
 function renderPortActivity() {
   const holder = $('#port-activity');
   if (demoMode || !vessels.length) {
@@ -476,7 +315,7 @@ async function refreshIntel() {
 let refreshTimer;
 let feedRequest;
 function renderFeed() {
-  canvas.tabIndex = !demoMode && vessels.length ? 0 : -1;
+  canvas.tabIndex=0;
   if (selectedMmsi) {
     const selected = vessels.find(vessel => vessel.mmsi === selectedMmsi);
     const focused = document.activeElement.id === 'vessel-card-close';
@@ -542,6 +381,8 @@ window.addEventListener('pageshow', event => {
 startFeed();
 document.fonts.ready.then(renderMap);
 refreshIntel();
+const priceTimer=setInterval(()=>{if(!document.hidden) refreshIntel();},300000);
+window.addEventListener('pagehide',()=>clearInterval(priceTimer),{once:true});
 
 
 mountGridResizing(document.querySelector('.marine-desk'));

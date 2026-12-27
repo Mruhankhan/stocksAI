@@ -34,6 +34,8 @@
     "driver.js": "^1.14.0",
     "express": "^4.21.2",
     "gsap": "^3.15.1",
+    "leaflet": "^1.9.4",
+    "leaflet.markercluster": "^1.5.3",
     "lightweight-charts": "5.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -42,7 +44,6 @@
   "devDependencies": {
     "@playwright/cli": "^0.1.25",
     "playwright": "1.66.0-alpha-2026-11-18",
-
     "puppeteer-core": "^25.19.0",
     "vite": "^8.4.0"
   },

@@ -1,6 +1,7 @@
 import asyncio
 import json
 import logging
+from math import isfinite
 import os
 import random
 import re
@@ -293,7 +294,7 @@ def numeric(value, name):
 
 def validate_candle(candle):
     required = ("time", "open", "high", "low", "close", "volume")
-    if not all(isinstance(candle.get(key), (int, float)) for key in required):
+    if not isinstance(candle, dict) or not all(type(candle.get(key)) in (int, float) and isfinite(candle[key]) for key in required):
         return False
     if not (candle["time"] > 0 and candle["open"] > 0 and candle["high"] > 0 and candle["low"] > 0 and candle["close"] > 0):
         return False
