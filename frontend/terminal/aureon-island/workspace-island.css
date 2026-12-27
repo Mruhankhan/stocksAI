@@ -75,6 +75,7 @@
 .workspace-island .island-heading strong {touch-action:none;cursor:grab}
 .workspace-island .island-heading strong:active {cursor:grabbing}
 @media(prefers-reduced-motion:no-preference){
+  .island-tension,.expert-impact-active {will-change:translate}
   .island-tension {animation:island-strain var(--tremor) linear infinite}
   .island-tension:after {content:'';position:absolute;inset:49% 0 0;pointer-events:none;z-index:30;opacity:var(--tension);background:repeating-linear-gradient(transparent 0 3px,#f5be4115 3px 4px);box-shadow:inset 2px 1px #e85d7550,inset -2px -1px #22caff55;backdrop-filter:contrast(1.08)}
   @keyframes island-strain {25%{translate:calc(3px * var(--tension)) calc(-1px * var(--tension))}75%{translate:calc(-3px * var(--tension)) calc(1.5px * var(--tension))}}

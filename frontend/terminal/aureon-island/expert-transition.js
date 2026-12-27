@@ -21,6 +21,8 @@ export function enterExpert(handle, {viewport, reduced, switchMode, finish}) {
   const [canvas,title]=scene.children;
   gsap.set([pulse,ring],{left:rect.left+rect.width/2,top:rect.top+rect.height/2,xPercent:-50,yPercent:-50});
   const draw=goldenTerrain(canvas);
+  // Allocate and paint the first frame while the scene is still transparent.
+  draw(.28);
   const camera={distance:0};
   const timeline=gsap.timeline({onComplete(){
     stage.remove();
@@ -32,11 +34,15 @@ export function enterExpert(handle, {viewport, reduced, switchMode, finish}) {
     .fromTo(rim,{opacity:0},{opacity:1,duration:.12},.09)
     .to(rim,{opacity:0,duration:.42},.23);
   if (viewport) {
+    viewport.classList.add('expert-impact-active');
     const origin=viewport.style.translate;
     for (const [i,offset] of ['4px -3px','-3px 2px','2px 1px','-1px -1px','0px 0px'].entries()) {
       timeline.to(viewport,{translate:offset,duration:.04,ease:'sine.inOut'},.2+i*.04);
     }
-    timeline.call(()=>{viewport.style.translate=origin;},[],.4);
+    timeline.call(()=>{
+      viewport.style.translate=origin;
+      viewport.classList.remove('expert-impact-active');
+    },[],.67);
   }
   timeline.fromTo(scene,{opacity:0},{opacity:1,duration:.36},.28)
     .to(camera,{distance:1,duration:1.96,ease:'power2.inOut',

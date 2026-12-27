@@ -1,5 +1,11 @@
 # stocksAI AUREON implementation log
 
+## Expert slider handoff
+
+- Paint the first wave before the fade, keep the workspace on a compositor layer during impact, and stop drawing rain when the gold surface fills the viewport. Cap the terrain buffer at about 2.1 megapixels and use area-matched squares for distant dots. Keep the original animation duration and reduced-motion path.
+- Production build passed. Chrome island tests passed at 360, 390, 430, 768, 1440 and 1920 px. Run `node tests/e2e/expert-motion.e2e.mjs` after building to profile a full drag with offline APIs.
+- At 1440 × 900 the baseline recorded 62 animation frames and a 150 ms maximum gap. Three updated runs recorded 90, 70 and 72 frames with a 67 ms maximum gap each. These are headless Chrome animation callbacks, not guaranteed display rates. Live-feed and physical mobile performance remain unmeasured.
+
 ## Market panels and Maritime map
 
 - Filter malformed candles and duplicate updates before aggregation and drawing. Flat candles use centered ticks. The crosshair is clipped separately from axis labels. Single-timestamp equity histories use a centered point and one date.

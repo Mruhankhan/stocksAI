@@ -42,16 +42,17 @@ export function goldDrops(motion){
   const ctx=canvas.getContext('2d');
   const rain=[];
   let sprites,bed,frame=0,last=0,budget=0,level=0,target=0,elapsed=0;
+  function stop(){
+    cancelAnimationFrame(frame);
+    canvas.remove();
+    rain.length=0;
+    frame=level=budget=elapsed=0;
+  }
   function tick(now){
     const dt=Math.min(.06,(now-last)/1000);
     last=now;
     elapsed+=dt;
-    if(motion.matches || !target){
-      canvas.remove();
-      rain.length=0;
-      frame=level=budget=elapsed=0;
-      return;
-    }
+    if(motion.matches || !target) return stop();
     const w=innerWidth,h=innerHeight;
     if(canvas.width!==w || canvas.height!==h){
       canvas.width=w;canvas.height=h;
@@ -61,7 +62,8 @@ export function goldDrops(motion){
     const energy=(target-.25)/.75;
     const flight=.55-.34*energy;
     if(elapsed>=flight || level>0){
-      level+=(target-level)*(1-Math.exp(-dt*8));
+      level+=(target-level)*(1-Math.exp(-dt*(target===1?18:8)));
+      if(target===1 && level>=.99) level=1;
     }
     const surface=h*(1-level);
     const crest=x=>surface+Math.sin(x*.018+elapsed*2)*5+Math.sin(x*.053-elapsed*3)*3;
@@ -111,11 +113,17 @@ export function goldDrops(motion){
       }
       ctx.drawImage(b.sprite,b.x-b.size/2,b.y-b.size/2,b.size,b.size);
     }
+    // Hold the filled surface beneath the incoming landscape until reset.
+    if(level===1){
+      frame=0;
+      return;
+    }
     frame=requestAnimationFrame(tick);
   }
   return value=>{
     target=value<.25 || motion.matches || !ctx ? 0 : value;
-    if(!target || frame) return;
+    if(!target) return stop();
+    if(frame) return;
     if(!bed){
       sprites=[beadSprite('#fff7bb','#f5be41','#955008'),beadSprite('#ffe997','#eab308','#713504'),
         beadSprite('#fffbd8','#ffda63','#b17010')];
