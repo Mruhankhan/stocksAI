@@ -1,6 +1,6 @@
 // Keep the live Terminal, its chart state and the island in the host document.
 // Only the independent multi-page workspaces change inside this route outlet.
-const pages=new Set(['/backtest.html','/portfolio.html','/maritime.html']);
+const pages=new Set(['/backtest.html','/paper.html','/portfolio.html','/maritime.html']);
 export function installWorkspacePortal(island){
   const host=document.querySelector('#app');
   let outlet,observer;

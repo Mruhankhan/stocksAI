@@ -103,7 +103,6 @@ TWELVEDATA_API_KEY=…   # primary historical
 MASSIVE_API_KEY=…      # secondary historical (delayed)
 FINNHUB_API_KEY=…      # real-time quotes + live WS trades
 STOOQ_API_KEY=…        # optional daily fallback
-AISSTREAM_API_KEY=…    # optional maritime AIS layer
 FINIMPULSE_TOKEN=…     # optional summary enrichment
 FREELLMAPI_API_KEY=…   # optional AI models
 ```
@@ -130,7 +129,7 @@ Production: `npm run build` then `python -m backend.server` (serves `dist/` on 4
 - **Twelve Data extended (pre/post) hours** require the Pro plan; free keys serve regular-session bars only.
 - **Massive free tier** is end-of-day/15-min delayed; its data is always labeled `delayed`.
 - **Level 2 / aggressor-tagged order flow** is not entitled on any configured provider. Order-flow panels show clearly-labeled OHLCV estimates; `/api/providers.orderFlow` states this explicitly.
-- **AIS ship positions** require `AISSTREAM_API_KEY`; `/api/ais/positions` returns **501** without a key instead of fabricating traffic.
+- **AIS ship positions** use the Open Waters browser stream and Fintraffic snapshots. See [Maritime data](../Maritime-data.md).
 
 ## 8. Troubleshooting
 

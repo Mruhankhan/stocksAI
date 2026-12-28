@@ -1,0 +1,9 @@
+body.paper-page .terminal-app.bt-app.shell-ready {
+  display: block;
+  height: 100dvh;
+}
+.paper-page #paper-workspace {
+  height: 100%;
+  overflow: auto;
+  padding-bottom: 12px;
+}

@@ -6,7 +6,7 @@ import './tutorial.css';
 import { categories, lessonPrompt, caution } from './lesson-guide.js';
 import { tours } from './tours.js';
 
-const routes = { terminal: '/terminal.html', backtest: '/backtest.html', portfolio: '/portfolio.html', maritime: '/maritime.html', home: '/' };
+const routes = { terminal: '/terminal.html', backtest: '/backtest.html', paper: '/paper.html', portfolio: '/portfolio.html', maritime: '/maritime.html', home: '/' };
 const route = ['/expert.html','/terminal'].includes(location.pathname) ? 'terminal' : Object.keys(routes).find(key => location.pathname === routes[key]) || 'home';
 const KEY = 'stocksai.tutorial.v1', ACTIVE = 'stocksai.tutorial.active';
 const read = (store, key, fallback) => { try { return JSON.parse(store.getItem(key)) ?? fallback; } catch { return fallback; } };

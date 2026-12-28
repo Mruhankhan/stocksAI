@@ -83,7 +83,8 @@ Most retail stock tools either hide strategy assumptions behind optimistic defau
 | --- | --- | --- |
 | **Research Home** | [`/`](https://stocksai-pied.vercel.app/) | 3D React + Three.js introduction and illustrative strategy workbench |
 | **Market Terminal** | [`/terminal.html`](https://stocksai-pied.vercel.app/terminal.html) | Multi-timeframe candlestick charting, sector heatmap, watchlist, news, fundamentals, and AI analysis |
-| **Backtesting** | [`/backtest.html`](https://stocksai-pied.vercel.app/backtest.html) | Visual rule builder, historical simulation, analytics, tail risk, walk-forward optimization, replay, and paper trading |
+| **Backtesting** | [`/backtest.html`](https://stocksai-pied.vercel.app/backtest.html) | Visual rule builder, historical simulation, analytics, tail risk, walk-forward optimization and replay |
+| **Paper trading** | [`/paper.html`](https://stocksai-pied.vercel.app/paper.html) | Simulated account, positions, orders and history |
 | **Portfolio** | [`/portfolio.html`](https://stocksai-pied.vercel.app/portfolio.html) | Multi-asset allocation, equity/drawdown vs. benchmark, correlation matrix, and diversification metrics |
 | **Maritime** | [`/maritime.html`](https://stocksai-pied.vercel.app/maritime.html) | Global chokepoints, optional live AIS vessel tracking, and delayed energy/shipping quotes |
 
@@ -128,7 +129,7 @@ Most retail stock tools either hide strategy assumptions behind optimistic defau
     <td width="50%" valign="top">
       <img src="docs/assets/screenshots/maritime-desktop.png" alt="Maritime research workspace with Natural Earth map, chokepoints, AIS capability panel, and delayed energy futures" width="100%">
       <p><strong>Maritime Research (<code>/maritime.html</code>)</strong><br>
-      Equirectangular reference map with major ports and chokepoints, optional live AIS vessel tracking (<code>AISSTREAM_API_KEY</code>), and delayed energy/tanker quotes.</p>
+      Interactive map with major ports and chokepoints, keyless Open Waters and Fintraffic AIS reports, and delayed energy/tanker quotes.</p>
     </td>
     <td width="50%" align="center" valign="top">
       <img src="docs/assets/screenshots/terminal-mobile.png" alt="Mobile market terminal at 390px" width="190">
@@ -196,7 +197,7 @@ graph LR
     API --> RES
   end
 
-  EXT["Yahoo · Nasdaq (keyless)<br/>Twelve Data · Massive · Finnhub · Stooq · AISstream"]
+  EXT["Yahoo · Nasdaq (keyless)<br/>Twelve Data · Massive · Finnhub · Stooq · Fintraffic"]
 
   SVC -- "REST &amp; WebSocket" --> API
   MGR --> EXT
@@ -265,7 +266,6 @@ cp .env.example .env
 | `MASSIVE_API_KEY` | Secondary historical provider (native `10m` bars) |
 | `FINNHUB_API_KEY` | Real-time quotes and WebSocket trades |
 | `STOOQ_API_KEY` | Daily/weekly/monthly historical fallback |
-| `AISSTREAM_API_KEY` | Live vessel positions on `/maritime.html` |
 | `FREELLMAPI_API_KEY` / `FREELLMAPI_BASE_URL` | Server-side AI gateway for `/api/ai/analyze` |
 | `STOCKSAI_RESEARCH_STORE` | Directory for saving research experiments as JSON |
 
@@ -302,7 +302,7 @@ npm run build                # production bundle → dist/
 ## Repository Structure
 
 stocksAI/
-├── index.html · terminal.html · backtest.html · portfolio.html · maritime.html
+├── index.html · terminal.html · backtest.html · paper.html · portfolio.html · maritime.html
 ├── frontend/                  # Browser source (app/shell, home, terminal, backtesting, portfolio, maritime, tutorial, components, services, lib, styles)
 ├── backend/                   # FastAPI server, provider failover, AI gateway, research validation engine
 ├── api/index.py               # Vercel serverless entry point

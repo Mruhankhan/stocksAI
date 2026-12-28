@@ -1,6 +1,13 @@
 # stocksAI AUREON implementation log
 
-## Regional maritime observations and stock coverage
+## Open Waters and standalone Paper workspace
+
+- Replaced the retired AISstream integration with direct browser subscriptions to [Open Waters AIS](https://openwaters.io/ais/). No persistent Vercel process or API key is needed. Global view follows Oslofjord, then an 8° × 8° box follows the selected location or map pan. Fintraffic remains available independently. See [Maritime data](../Maritime-data.md) for attribution and coverage.
+- Paper now opens at `/paper.html` via the rail or G S. The original saved account key and tutorial ID remain in use. Old `/backtest.html?tab=paper` links redirect with the other parameters intact.
+- Production build, structure check, 25 backend tests, 10 focused unit checks and both workspace navigation and market panel Chrome suites passed. Inspected 1440 px and 390 px layouts. Local Chrome received 441 Open Waters vessels and 561 Fintraffic reports in one sample, changed focus to Helsinki and closed the socket on pagehide.
+- Remaining checks include the deployed site's WebSocket policy, receiver coverage by location and provider terms for commercial use. No deployment performed.
+
+## Regional maritime observations and stock coverage (superseded AIS setup)
 
 - Without an AISstream key, Maritime uses filtered [Fintraffic / Digitraffic](https://www.digitraffic.fi/en/marine-traffic/) reports for Finnish waters ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)). Select Finland AIS. Positions refresh once a minute and metadata every 15 minutes per instance. Tracks hold at most 12 distinct fixes within an hour. Reference routes remain static. No historical archive is connected.
 - Live local Chrome check showed 583 recent vessels, 556 named, and observed counts around Helsinki, Turku and Oulu. The wider AISstream feed still requires AISSTREAM_API_KEY on a persistent backend. No key was available for testing it.

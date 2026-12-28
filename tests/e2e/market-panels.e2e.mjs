@@ -10,6 +10,16 @@ try{
  p.on('pageerror',e=>{errors.push(e.message);console.error(e.stack);});
  let retries=0;
  await p.routeWebSocket('**/ws/**',()=>{});
+ await p.routeWebSocket('wss://ais.openwaters.io/v1/stream',socket=>{
+   socket.onMessage(payload=>{
+     const request=JSON.parse(payload);
+     assert.equal(request.type,'subscribe');
+     socket.send(JSON.stringify({type:'ack'}));
+     socket.send(JSON.stringify({type:'event',mmsi:123456788,lat:59.91,lon:10.74,
+       source:'fixture',license:'CC0-1.0',attribution:'Fixture',message:{},msg_type:'PositionReport',
+       time:new Date().toISOString()}));
+   });
+ });
  await p.route('**/api/**',r=>{
    const url=new URL(r.request().url());
    if(url.searchParams.has('refresh')) retries++;
@@ -44,7 +54,9 @@ try{
  await go('maritime.html');
  await el('#port-activity tbody').waitFor();
  assert.match(await el('#port-activity').innerText(),/Helsinki/);
- assert.equal(await el('#ais-state').textContent(),'Finland only');
+ assert.equal(await el('#ais-provider').textContent(),'Open Waters AIS');
+ await p.waitForFunction(()=>document.querySelector('#ais-mode').textContent==='1 in focus');
+ assert.match(await el('#port-activity').innerText(),/Oslo/);
  await el('.sea-marker').waitFor();
  await p.getByText('2012 routes',{exact:false}).waitFor();
  await shot('sea-world');
@@ -56,7 +68,7 @@ try{
  await el('#sea-inspector').waitFor();
  await el('#sea-inspector header button').click();
  await el('.sea-jumps button').click();
- assert.equal(await p.locator('.au-nav > *').count(),7);
+ assert.equal(await p.locator('.au-nav > *').count(),8);
  assert.equal(await p.locator('.au-nav [data-desk=workspace]').count(),0);
  await el('.island-toggle').waitFor();
  for(const b of await p.locator('.sea-jumps button').all()){
@@ -130,7 +142,7 @@ try{
  console.log('Provider states and linked matrix passed');
  await el('[aria-label="Fundamentals section"]').selectOption('Dividends');
  await p.getByText(/No cash dividends reported for CADL/).waitFor();
- await go('backtest.html?tab=paper');
+ await go('paper.html');
  await el('#pp-ticket input[name=symbol]').fill('AAPL');
  await el('#pp-ticket input[name=qty]').fill('89898');
  await el('#pp-ticket button[type=submit]').click();

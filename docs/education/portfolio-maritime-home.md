@@ -27,7 +27,7 @@ The active entry is frontend/maritime/main.js.
 
 | Target | What and why | How / expected result |
 | --- | --- | --- |
-| #ais-state | Check whether live vessel data is available. | Read the provider status before interpreting the map. Live AIS requires a configured AISSTREAM_API_KEY and backend. |
+| #ais-state | Check whether live vessel data is available. | Read the provider status before interpreting the map. Open Waters follows the selected area. Fintraffic supplies additional Finnish reports. |
 | #demo-toggle | Preview the map with synthetic vessels. | Enable Demo fleet to show clearly labeled simulated traffic; disable to return to live mode. |
 | #world-map | Inspect positions geographically. | Click a visible vessel to open its details. The map is a reference chart and is not for navigation. |
 | #vessel-card | Review the selected vessel. | Close the card with #vessel-card-close when a vessel is selected. Target only when visible. |

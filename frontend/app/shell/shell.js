@@ -15,7 +15,8 @@ const PANEL_STORAGE = 'stocksai.shell.panelWidth';
 
 const WORKSPACES = [
   { key: 'terminal', label: 'Terminal', detail: 'Charting and execution context', href: '/terminal.html', icon: 'chart', hint: 'G T' },
-  { key: 'backtest', label: 'Backtesting', detail: 'Strategy research, replay and paper trading', href: '/backtest.html', icon: 'replay', hint: 'G B' },
+  { key: 'backtest', label: 'Backtesting', detail: 'Strategy research and replay', href: '/backtest.html', icon: 'replay', hint: 'G B' },
+  { key: 'paper', label: 'Paper trading', detail: 'Simulated account on delayed quotes', href: '/paper.html', icon: 'paper', hint: 'G S' },
   { key: 'portfolio', label: 'Portfolio', detail: 'Allocation, correlation and risk', href: '/portfolio.html', icon: 'portfolio', hint: 'G P' },
   { key: 'maritime', label: 'Maritime', detail: 'AIS, ports and freight context', href: '/maritime.html', icon: 'globe', hint: 'G M' },
 ];
@@ -43,6 +44,7 @@ const SYMBOL_STOPWORDS = new Set([
 
 function inferWorkspace() {
   const file = location.pathname.split('/').pop() || 'index.html';
+  if (file.startsWith('paper')) return 'paper';
   if (file.startsWith('backtest')) return 'backtest';
   if (file.startsWith('portfolio')) return 'portfolio';
   if (file.startsWith('maritime')) return 'maritime';
@@ -163,6 +165,7 @@ function helpMarkup() {
         <div><dt><kbd>${MOD}</kbd><kbd>K</kbd></dt><dd>Open command palette</dd></div>
         <div><dt><kbd>/</kbd></dt><dd>Focus the symbol search field</dd></div>
         <div><dt><kbd>G</kbd><kbd>T</kbd></dt><dd>Go to the market terminal</dd></div>
+        <div><dt><kbd>G</kbd><kbd>S</kbd></dt><dd>Go to paper trading</dd></div>
         <div><dt><kbd>G</kbd><kbd>P</kbd></dt><dd>Go to portfolio research</dd></div>
         <div><dt><kbd>G</kbd><kbd>M</kbd></dt><dd>Go to maritime research</dd></div>
         <div><dt><kbd>G</kbd><kbd>H</kbd></dt><dd>Go to the research home</dd></div>
@@ -306,7 +309,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
     });
   }
   if (canRunAction('watchlist')) commands.push({ group: 'Terminal', label: 'Toggle watchlist', detail: 'Saved locally · select a row to load its chart', icon: 'list', run: () => runAction('watchlist') });
-  if (canRunAction('backtest')) commands.push({ group: 'Terminal', label: 'Open backtesting terminal', detail: 'Strategy research, replay and paper trading for this symbol', icon: 'replay', run: () => runAction('backtest') });
+  if (canRunAction('backtest')) commands.push({ group: 'Terminal', label: 'Open backtesting terminal', detail: 'Strategy research and replay for this symbol', icon: 'replay', run: () => runAction('backtest') });
   if (canRunAction('ai')) commands.push({ group: 'Terminal', label: 'Toggle market intelligence', detail: 'Local technical engine or configured model', icon: 'spark', run: () => runAction('ai') });
   if (canRunAction('orderflow')) commands.push({ group: 'Terminal', label: 'Toggle order flow', detail: 'Estimated buy/sell balance from OHLCV', icon: 'chart', run: () => runAction('orderflow') });
   if (canRunAction('levels')) commands.push({ group: 'Terminal', label: 'Toggle levels & timeframes', detail: 'Swings, pivots and multi-timeframe alignment', icon: 'layers', run: () => runAction('levels') });
@@ -947,7 +950,7 @@ export function mountShell({ workspace = inferWorkspace() } = {}) {
       return;
     }
     if (pendingChord === 'g') {
-      const destination = { t: '/terminal.html', b: '/backtest.html', p: '/portfolio.html', m: '/maritime.html', h: '/' }[event.key.toLowerCase()];
+      const destination = { t: '/terminal.html', b: '/backtest.html', s: '/paper.html', p: '/portfolio.html', m: '/maritime.html', h: '/' }[event.key.toLowerCase()];
       pendingChord = null;
       if (destination) { event.preventDefault(); navigate(destination); }
     }

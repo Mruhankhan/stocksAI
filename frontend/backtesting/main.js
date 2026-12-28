@@ -1,8 +1,8 @@
 import { mountGridResizing } from '#components/grid-panel-resize.js';
 // StocksAI Backtesting Terminal — controller.
 // Owns the shared state (strategy, loaded data, last result) and wires the
-// eight workspaces together so a configuration flows from the builder to the
-// backtest, analytics, optimisation, replay and paper trading without being
+// seven workspaces together so a configuration flows from the builder to the
+// backtest, analytics, optimisation and replay without being
 // re-entered. Engine code lives in frontend/lib/quant (no DOM); views render only.
 import '#styles/terminal.css';
 import '#app/shell/shell.css';
@@ -25,7 +25,7 @@ import { mountReplay } from './views/replay.js';
 import { mountAnalytics } from './views/analytics.js';
 import { mountRisk } from './views/risk.js';
 import { mountOptimize } from './views/optimize.js';
-import { mountPaper } from './views/paper.js';
+import { toast, confirmDialog } from '../components/workspace-feedback.js';
 
 document.querySelector('#app').innerHTML = renderBacktestTerminal();
 mountShell({ workspace: 'backtest' });
@@ -57,7 +57,7 @@ const state = {
   analytics: null,
   fingerprint: null,
   runState: 'idle',
-  tab: TABS.some(tab => tab.key === params.get('tab')) ? params.get('tab') : (store.loadUi().tab || 'strategy'),
+  tab: TABS.some(tab => tab.key === params.get('tab')) ? params.get('tab') : (TABS.find(tab=>tab.key===store.loadUi().tab)?.key || 'strategy'),
   exchange: null,
 };
 
@@ -322,26 +322,6 @@ function switchTab(key) {
   app.emit('show', key);
 }
 
-let toastTimer = null;
-function toast(message, kind = 'info') {
-  const el = $('#bt-toast');
-  el.textContent = message;
-  el.dataset.kind = kind;
-  el.hidden = false;
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { el.hidden = true; }, kind === 'error' ? 7000 : 4000);
-}
-
-function confirmDialog(text, okLabel = 'Confirm') {
-  const dialog = $('#bt-dialog');
-  $('#bt-dialog-text').textContent = text;
-  $('#bt-dialog-ok').textContent = okLabel;
-  return new Promise(resolve => {
-    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'ok'), { once: true });
-    dialog.showModal();
-  });
-}
-
 // ---------------------------------------------------------------- wiring
 $('#bt-tabs').addEventListener('click', event => {
   const button = event.target.closest('[role="tab"]');
@@ -391,11 +371,10 @@ $('#bt-save').addEventListener('click', () => {
   app.emit('library');
   toast(`Saved "${saved.name}".`);
 });
-$('#bt-open-paper').addEventListener('click', () => switchTab('paper'));
 document.addEventListener('keydown', event => {
   if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') { event.preventDefault(); runBacktest(); return; }
-  // Alt+1…8 jumps between workspaces (event.code so it works with any layout).
-  const digit = /^Digit([1-8])$/.exec(event.code);
+  // Alt+1…7 jumps between workspaces (event.code so it works with any layout).
+  const digit = /^Digit([1-7])$/.exec(event.code);
   if (event.altKey && !event.ctrlKey && !event.metaKey && digit) {
     event.preventDefault();
     const tab = TABS[Number(digit[1]) - 1];
@@ -412,7 +391,6 @@ const views = [
   mountAnalytics($('#panel-analytics'), app),
   mountRisk($('#panel-risk'), app),
   mountOptimize($('#panel-optimize'), app),
-  mountPaper($('#panel-paper'), app),
 ];
 window.__stocksaiBacktest = { app, views };
 

@@ -21,7 +21,7 @@ Start here, then use the linked documents for depth:
 
 ## 1. What StocksAI is
 
-A financial technology platform for US stocks with five browser pages, one
+A financial technology platform for US stocks with six browser pages, one
 Python backend, and two quantitative engines that must agree number-for-number:
 
 - **Cinematic homepage** (`/`) — React + Three.js market world, GSAP scroll
@@ -32,11 +32,11 @@ Python backend, and two quantitative engines that must agree number-for-number:
   optional AI chart analysis, live WebSocket quotes.
 - **Backtesting terminal** (`/backtest.html`) — rule-based strategy builder,
   historical explorer, backtests on real adjusted history, candle-by-candle
-  replay, analytics, risk, optimisation with walk-forward, paper trading.
+  replay, analytics, risk, optimisation with walk-forward.
+- **Paper trading** (`/paper.html`) uses the independent `frontend/paper/` workspace and the browser’s saved simulation account.
 - **Portfolio research** (`/portfolio.html`) — allocation, correlation and
   risk analytics from real daily candles.
-- **Maritime research** (`/maritime.html`) — schematic world map, AIS vessel
-  layer (optional key), delayed maritime quotes.
+- **Maritime research** (`/maritime.html`) — interactive world map, keyless Open Waters and Fintraffic reports, delayed maritime quotes.
 
 Hard product rules, enforced by tests: **real market data only** (never
 fabricate prices — the sole exception is the labelled homepage demo), missing
@@ -49,7 +49,7 @@ errors with per-provider reasons.
 stocksAI/
 ├── MASTER_KEY.md  START_HERE.md  README.md  AGENTS.md   ← read me first
 ├── index.html  terminal.html  backtest.html
-├── portfolio.html  maritime.html     ← the five deployment entry points
+├── paper.html  portfolio.html  maritime.html     ← the six deployment entry points
 │                                        (Vite/Vercel publish these exact
 │                                         URLs; they load frontend/ only)
 ├── frontend/      ← ALL browser code (110 files)
@@ -96,7 +96,7 @@ Import aliases (defined in `package.json` + `vite.config.js`): `#app`,
 | `server.py` | App factory + `app`: REST routes, `/ws/quotes` WebSocket (`QuoteHub`), research router mount, static page serving (`dist/` when built) |
 | `ai_gateway.py` | FreeLLMAPI integration (model discovery, structured chart analysis). The key lives only in `.env` |
 | `providers/manager.py` | The market-data engine: failover chains, TTL caches, circuit breakers, freshness labels (`live`/`delayed`/`cached`/`stale`/`end-of-day`) |
-| `providers/` adapters | Keyless: `yahoo.py`, `nasdaq.py`. Keyed: `twelvedata.py`, `massive.py`, `finnhub.py`, `stooq.py`. Instrument intelligence: `instruments.py` + `edgar/feeds/financials/funds/index_data/calendar_data/asset_context`. Maritime: `ais.py` (AISstream) |
+| `providers/` adapters | Keyless: `yahoo.py`, `nasdaq.py`. Keyed: `twelvedata.py`, `massive.py`, `finnhub.py`, `stooq.py`. Instrument intelligence: `instruments.py` + `edgar/feeds/financials/funds/index_data/calendar_data/asset_context`. Maritime: `ais.py` and `digitraffic.py` (Fintraffic), `frontend/maritime/open-waters.js` (live stream) |
 | `research/` | Quantitative research & validation engine v1.1.0 (`/api/research/*`): reproducible experiments, walk-forward splits, Monte Carlo, sensitivity, regimes, stress, evidence synthesis |
 
 ### API surface (frontend → backend)
@@ -146,7 +146,7 @@ npm run stocksAI    # Windows one-shot: build + serve everything on :4185
 
 No API keys needed for real data (Yahoo + Nasdaq are keyless). Optional keys
 in `.env` (see `.env.example`): Twelve Data, Massive, Finnhub, Stooq,
-AISstream, FreeLLMAPI, FMP/EDGAR display switches.
+FreeLLMAPI, FMP/EDGAR display switches.
 
 ```bash
 npm run validate:structure   # repo layout policy (CI runs this first)

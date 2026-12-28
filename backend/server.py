@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from dotenv import load_dotenv
 
 from .ai_gateway import analyze_chart, gateway_models, gateway_status
-from .providers.ais import AisCache, AisStreamClient, ais_status
+from .providers.ais import ais_status
 from .providers.digitraffic import RegionalAIS
 from .providers.base import ProviderError, make_session, normalize_symbol, utc_now
 from .providers.manager import ProviderManager
@@ -363,43 +363,22 @@ def parse_bbox(value):
     return {"west": west, "south": south, "east": east, "north": north}
 
 
-async def handle_ais_status(store=None):
-    payload = ais_status()
-    cache = store.get("ais_cache") if isinstance(store, dict) else None
-    if cache:
-        payload["cache"] = {
-            "vessels": len(cache.vessels),
-            "messagesReceived": cache.messages_received,
-            "connection": cache.connection,
-        }
-    return JSONResponse(payload)
-
-
 async def handle_ais_positions(request):
-    status = ais_status()
-    if not status["configured"]:
-        # Honest refusal: never fabricate vessel positions to fill the map.
-        return JSONResponse(status, status_code=501)
-    store = request.app
-    cache = store.setdefault("ais_cache", AisCache())
-    client = store.setdefault("ais_client", None)
-    if client is None:
-        client = AisStreamClient(cache)
-        store["ais_client"] = client
-    client.ensure_started()
-    mmsi = (request.query.get("mmsi") or "").strip() or None
+    feed = request.app.setdefault("regional_ais", RegionalAIS())
     bbox = parse_bbox(request.query.get("bbox"))
-    positions = cache.snapshot(mmsi=mmsi, bbox=bbox)
-    return JSONResponse({
-        "mode": "live",
-        "provider": "aisstream.io",
-        "positions": positions,
-        "vesselCount": len(positions),
-        "messagesReceived": cache.messages_received,
-        "connection": cache.connection,
-        "serverTime": utc_now(),
-        "historyNote": "Tracks are session-cache only (server memory) and reset on restart; no historical AIS database is connected.",
-    })
+    mmsi = (request.query.get("mmsi") or "").strip()
+    snapshot = await feed.snapshot()
+    positions = []
+    for vessel in snapshot["positions"]:
+        point = vessel["positions"][-1]
+        if mmsi and vessel["mmsi"] != mmsi:
+            continue
+        if bbox and not (bbox["south"] <= point["latitude"] <= bbox["north"]
+                         and bbox["west"] <= point["longitude"] <= bbox["east"]):
+            continue
+        positions.append({**vessel, "latest": point})
+    code = 503 if snapshot["failed"] and not snapshot["positions"] else 200
+    return JSONResponse({**snapshot, "positions": positions, "vesselCount": len(positions)}, status_code=code)
 
 
 async def handle_static(request):
@@ -702,14 +681,9 @@ def create_app():
 
     @app.get("/api/ais/status")
     async def ais_state():
-        return await handle_ais_status(app.state.store)
+        return ais_status()
 
     @app.get("/api/ais/regional")
-    async def regional_positions():
-        feed = app.state.store.setdefault("regional_ais", RegionalAIS())
-        snapshot = await feed.snapshot()
-        return JSONResponse(snapshot, status_code=503 if snapshot["failed"] and not snapshot["positions"] else 200)
-
     @app.get("/api/ais/positions")
     async def ais_positions(request: Request):
         return await handle_ais_positions(adapt_request(request))
@@ -748,6 +722,10 @@ def create_app():
     @app.get("/backtest")
     async def backtest():
         return page("backtest.html")
+
+    @app.get("/paper")
+    async def paper():
+        return page("paper.html")
 
     @app.get("/portfolio")
     async def portfolio():

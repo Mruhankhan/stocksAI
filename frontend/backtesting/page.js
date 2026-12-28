@@ -1,3 +1,4 @@
+import { feedbackMarkup } from '../components/workspace-feedback.js';
 import { brandMark, icon } from '#components/icons.js';
 
 export const TABS = [
@@ -8,7 +9,6 @@ export const TABS = [
   { key: 'analytics', label: 'Analytics', hint: 'Performance statistics' },
   { key: 'risk', label: 'Risk', hint: 'Drawdowns, tails and correlation' },
   { key: 'optimize', label: 'Optimize', hint: 'Parameter search with validation' },
-  { key: 'paper', label: 'Paper trading', hint: 'Virtual account on the delayed feed' },
 ];
 
 const INTERVAL_OPTIONS = [
@@ -45,7 +45,6 @@ export function renderBacktestTerminal() {
         <span class="bt-run-status" id="bt-run-status" data-state="idle" role="status">Not run</span>
         <button class="bt-button" id="bt-save" type="button" title="Save strategy">${icon('check', 14)}<span>Save</span></button>
         <button class="bt-button bt-primary" id="bt-run" data-tour="bt-run" type="button" title="Run backtest (Ctrl+Enter)">${icon('play', 13)}<span>Run backtest</span></button>
-        <button class="bt-button" id="bt-open-paper" type="button" title="Open the paper account">${icon('portfolio', 14)}<span>Paper</span></button>
       </div>
     </header>
 
@@ -64,7 +63,6 @@ export function renderBacktestTerminal() {
         ${TABS.map((tab, index) => `<section class="bt-panel" role="tabpanel" id="panel-${tab.key}" aria-labelledby="tab-${tab.key}" ${index === 0 ? '' : 'hidden'}></section>`).join('')}
       </main>
     </div>
-    <div class="bt-toast" id="bt-toast" role="status" aria-live="polite" hidden></div>
-    <dialog class="bt-dialog" id="bt-dialog"><form method="dialog"><p id="bt-dialog-text"></p><div class="bt-dialog-actions"><button value="cancel" class="bt-button">Cancel</button><button value="ok" class="bt-button bt-danger" id="bt-dialog-ok">Confirm</button></div></form></dialog>
+    ${feedbackMarkup}
   </div>`;
 }

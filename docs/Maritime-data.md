@@ -10,6 +10,8 @@ Leaflet renders a darkened OpenStreetMap raster layer. The bundled Natural Earth
 
 ## Live layers
 
-The existing server-side AISSTREAM_API_KEY enables the AISstream adapter where the persistent backend is running. The map reads /api/ais/status and /api/ais/positions and displays the latest per-MMSI session tracks. Another AIS vendor needs a backend adapter producing the same position schema. Demo vessels are opt-in and excluded from observed counts. Vessel proximity cannot establish whether a passage is open or closed. No operational-status feed is configured.
+The browser connects directly to the [Open Waters AIS](https://openwaters.io/ais/) open-source aiscast stream at `wss://ais.openwaters.io/v1/stream`. No server key or long-running function is needed. The anonymous subscription covers one 8° × 8° box centered on a selected port or map focus. Global starts at Oslofjord. Limits and receiver coverage apply. See [service terms](https://openwaters.io/terms/) before commercial use.
+
+Each report retains its source and attribution. Only CC0-1.0, CC-BY-4.0 and NLOD-2.0 messages are accepted. The Data sources disclosure lists the credits. The browser keeps up to 60 fixes per vessel for 30 minutes in the active area and stops the socket when hidden. [Fintraffic](https://www.digitraffic.fi/en/marine-traffic/) provides separate filtered Finnish snapshots under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The latest observation per MMSI is used for port counts. Historical shipping lanes and simulated vessels never contribute to counts.
 
 Linked markets reuse the existing summary provider chain. Source availability, delay and symbol coverage vary. No quote is synthesized when a symbol is unavailable.

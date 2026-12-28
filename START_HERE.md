@@ -17,8 +17,8 @@ when you need depth.
 
 ```
 stocksAI/
-├── index.html  terminal.html  backtest.html  portfolio.html  maritime.html
-│     ↑ The five deployment entry points. Vite and Vercel publish these exact
+├── index.html  terminal.html  backtest.html  paper.html  portfolio.html  maritime.html
+│     ↑ The six deployment entry points. Vite and Vercel publish these exact
 │       URLs, so they stay at the root — but they contain no logic, they only
 │       load modules from frontend/.
 ├── frontend/     ALL browser application code (pages, components, services, libs, styles)
@@ -30,7 +30,7 @@ stocksAI/
 ├── docs/         Architecture, design, education content, progress, archive
 ├── public/       Static assets served as-is (font licenses)
 ├── package.json  npm scripts, Vite aliases (#app #components #lib #services #styles)
-├── vite.config.js  Build inputs (the five HTML pages) + /api and /ws dev proxies
+├── vite.config.js  Build inputs (the six HTML pages) + /api and /ws dev proxies
 ├── vercel.json   Deployment: static build + /api/* → api/index.py
 └── requirements.txt  Python dependencies for the backend
 ```
@@ -95,14 +95,14 @@ npm run backend   # FastAPI on http://127.0.0.1:4185
 npm run dev       # Vite on http://127.0.0.1:4173 (proxies /api and /ws to 4185)
 ```
 
-Open `http://127.0.0.1:4173/` (home), `/terminal.html`, `/backtest.html`,
+Open `http://127.0.0.1:4173/` (home), `/terminal.html`, `/backtest.html`, `/paper.html`,
 `/portfolio.html`, `/maritime.html`.
 
 **Production-style (one command, Windows):** `npm run stocksAI` builds the
 frontend and serves everything from `http://127.0.0.1:4185` (`scripts/start.ps1`).
 
 No API keys are required for real market data — Yahoo and Nasdaq work keyless.
-Optional keys (Twelve Data, Massive, Finnhub, Stooq, AISstream, FreeLLMAPI) go
+Optional keys (Twelve Data, Massive, Finnhub, Stooq, FreeLLMAPI) go
 in `.env`; see `.env.example` and `docs/integrations/FREELLMAPI_INTEGRATION.md`.
 
 ## I want to change something. Where do I go?
@@ -117,12 +117,13 @@ in `.env`; see `.env.example` and `docs/integrations/FREELLMAPI_INTEGRATION.md`.
 | Change symbol normalization / candle validation / freshness labels | `backend/providers/base.py` |
 | Change an indicator (RSI, EMA, MACD…) | Browser: `frontend/lib/quant/indicators.js` (engine) or `frontend/lib/chart-math.js` (chart snapshots). Server parity: `backend/research/metrics.py` + `statistics.py` |
 | Modify the backtesting engine (execution model, fills, costs) | `frontend/lib/quant/backtest.js` (rules engine), `strategy.js` (schema/validation), `analytics.js` (metrics). Docs: `docs/architecture/BACKTEST_TERMINAL.md` |
-| Modify the backtesting UI (tabs, builder, replay, paper) | `frontend/backtesting/views/*.js` (one file per tab), controller `frontend/backtesting/main.js` |
+| Modify the paper workspace | `frontend/paper/main.js` and `frontend/paper/account-view.js` |
+| Modify the backtesting UI (tabs, builder, replay) | `frontend/backtesting/views/*.js` (one file per tab), controller `frontend/backtesting/main.js` |
 | Change walk-forward / optimization | `frontend/lib/quant/optimize.js` + `optimize.worker.js` (browser), `backend/research/splits.py` + `sensitivity.py` + `validation.py` (server) |
 | Add a new AI model or change AI analysis | Server: `backend/ai_gateway.py` (routing, prompts, failover). UI: `frontend/terminal/ai-analysis.js`. Docs: `docs/integrations/FREELLMAPI_INTEGRATION.md` |
 | Change the portfolio workspace | `frontend/portfolio/main.js` + `page.js`; analytics in `frontend/lib/portfolio.js`; allocation UI in `frontend/components/allocation.js` |
 | Change instrument fundamentals/news/events panels | `frontend/terminal/instrument-*.js` (UI) and `backend/providers/instruments.py` + `financials.py`/`feeds.py`/`edgar.py` (data). Docs: `docs/architecture/INSTRUMENT_INTELLIGENCE.md` |
-| Change maritime / AIS behavior | `frontend/maritime/main.js` (UI), `backend/providers/ais.py` (AISstream client), `frontend/maritime/reference.js` (static port data) |
+| Change maritime / AIS behavior | `frontend/maritime/main.js` (UI), `frontend/maritime/open-waters.js` (stream), `backend/providers/digitraffic.py` (snapshots), `frontend/maritime/reference.js` (static port data) |
 | Modify the tutorial system | `frontend/tutorial/tours.js` (tour assembly), `controller.js` (driver.js interaction), lesson content in `docs/education/*.json` + `frontend/tutorial/*-details.js`. Docs: `docs/development/TUTORIAL_SYSTEM.md` |
 | Change colors / typography / spacing tokens | `frontend/styles/tokens.css` (canonical tokens), `base.css` (element defaults), `terminal.css` (workspace theme) |
 | Change a backend API route | `backend/server.py` (routes) — keep the JSON contracts; `frontend/services/market-data.js` is the client |

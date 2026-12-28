@@ -6,6 +6,7 @@
  */
 
 export const PORTS = [
+  { name: 'Oslo', locode: 'NOOSL', latitude: 59.9, longitude: 10.75, country: 'Norway' },
   { name: 'Helsinki', locode: 'FIHEL', latitude: 60.16, longitude: 24.96, country: 'Finland' },
   { name: 'Turku', locode: 'FITKU', latitude: 60.44, longitude: 22.23, country: 'Finland' },
   { name: 'Oulu', locode: 'FIOUL', latitude: 65.00, longitude: 25.42, country: 'Finland' },
@@ -61,15 +62,7 @@ export const MARKET_INTEL = {
 
 /** AIS capability description used across status banners. */
 export const AIS_PROVIDER_INFO = {
-  provider: 'aisstream.io',
-  websocket: 'wss://stream.aisstream.io/v0/stream',
-  envKey: 'AISSTREAM_API_KEY',
-  docs: 'https://aisstream.io',
-  capabilities: {
-    livePositions: true,
-    positionHistory: 'session-cache only (server memory)',
-    vesselStaticData: true,
-    portActivity: 'derived from live positions only',
-    historicalTracks: false,
-  },
+  provider: 'Open Waters AIS',
+  websocket: 'wss://ais.openwaters.io/v1/stream',
+  docs: 'https://openwaters.io/ais/'
 };

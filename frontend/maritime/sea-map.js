@@ -10,7 +10,7 @@ import {haversineNm,positionFreshness} from './geo.js';
 const points=PORTS.map(describePort);
 const latlng=p=>[p.latitude,p.longitude];
 const jumps=[
-  ['Global'],['Finland AIS','Helsinki'],['Strait of Hormuz','Strait of Hormuz'],['Suez / Red Sea','Suez Canal'],
+  ['Global'],['Oslofjord','Oslo'],['Finland AIS','Helsinki'],['Strait of Hormuz','Strait of Hormuz'],['Suez / Red Sea','Suez Canal'],
   ['Strait of Malacca','Strait of Malacca'],['Panama Canal','Panama Canal'],
   ['Rotterdam / North Sea','Rotterdam'],['Houston / US Gulf','Houston'],['East Asia','Shanghai']
 ];
@@ -28,9 +28,11 @@ export function mountSeaMap(el,selectVessel){
   const clusters=L.markerClusterGroup({maxClusterRadius:34,disableClusteringAtZoom:8,
     showCoverageOnHover:false,animate:!reduced(),iconCreateFunction:g=>L.divIcon({
       className:'sea-count',html:String(g.getChildCount()),iconSize:[28,28]})}).addTo(map);
-  let globalView=true;
+  let globalView=true, focusPoint=null;
+  const pins=new Map();
+  map.on('dragstart',()=>{focusPoint=null;});
   map.on('dragstart zoomstart',()=>{globalView=false;});
-  const reset=()=>{map.fitBounds([[-50,-175],[68,175]],{animate:false,padding:[6,6]});globalView=true;};
+  const reset=()=>{focusPoint=null;map.fitBounds([[-50,-175],[68,175]],{animate:false,padding:[6,6]});globalView=true;};
   reset();
   map.attributionControl.setPrefix(false).setPosition('bottomleft');
   map.createPane('coast').style.zIndex=180;
@@ -82,6 +84,7 @@ export function mountSeaMap(el,selectVessel){
     globalView=false;
     active=p;
     const location=latlng(p);
+    focusPoint=location;
     const width=map.getSize().x;
     const offset=width>640?150:0;
     const center=map.unproject(map.project(location,zoom).add([offset,width<=640?map.getSize().y*.18:0]),zoom);
@@ -141,22 +144,41 @@ export function mountSeaMap(el,selectVessel){
     }
     status.textContent='2012 routes · not live density';
   }).catch(()=>{status.textContent='Routes unavailable';});
-  return {hide,update(vessels,demo,selected){
+  return {hide,onMove:fn=>map.on('moveend',fn),focus(){
+    const center=map.getCenter().wrap();
+    return globalView?[59.5,10.5]:focusPoint||[center.lat,center.lng];
+  },update(vessels,demo,selected){
     observations=demo?[]:vessels.map(v=>v.positions.at(-1));
     traffic();
-    map.invalidateSize({pan:false});
-    if(globalView) reset();
-    vesselLayer.clearLayers();
+    const size=map.getSize();
+    if(size.x!==el.clientWidth || size.y!==el.clientHeight){
+      map.invalidateSize({pan:false});
+      if(globalView) reset();
+    }
+    const visible=new Set();
     for(const vessel of vessels){
-      const track=vessel.positions.map(latlng);
-      if(!track.length) continue;
+      if(!vessel.positions.length) continue;
+      const id=(demo?'demo:':'ais:')+vessel.mmsi;
+      visible.add(id);
       const color=demo?'#e6ad53':selected===vessel.mmsi?'#fff':'#13dca4';
-      if(track.length>1) L.polyline(track,{color,weight:2,interactive:false}).addTo(vesselLayer);
+      const prior=pins.get(id);
+      const latest=vessel.positions.at(-1);
+      if(prior && prior.latest===latest && prior.color===color && prior.first===vessel.positions[0]) continue;
+      if(prior) {prior.pin.removeFrom(vesselLayer);prior.line?.removeFrom(vesselLayer);}
+      const track=vessel.positions.map(latlng);
+      const line=track.length>1?L.polyline(track,{color,weight:2,interactive:false}).addTo(vesselLayer):null;
       const pin=L.circleMarker(track.at(-1),{radius:5,color,fillOpacity:.95}).addTo(vesselLayer);
       const text=document.createElement('span');
       text.textContent=demo?'Simulated vessel':'MMSI '+vessel.mmsi;
       pin.bindTooltip(text);
       if(!demo) pin.on('click',()=>selectVessel(vessel));
+      pins.set(id,{pin,line,color,latest,first:vessel.positions[0]});
+    }
+    for(const [id,{pin,line}] of pins){
+      if(visible.has(id)) continue;
+      pin.removeFrom(vesselLayer);
+      line?.removeFrom(vesselLayer);
+      pins.delete(id);
     }
   }};
 }

@@ -4,8 +4,8 @@
 import { LineChart } from '#components/charts/LineChart.js';
 import { applyQuote, cancel, closePosition, createAccount, DEFAULT_BALANCE, loadAccount, marketIsOpen, recordEquity, saveAccount, submitOrder, summary, watchedSymbols } from '#lib/quant/paper.js';
 import { ORDER_TYPES, unrealized } from '#lib/quant/simbook.js';
-import { loadQuote } from '../history-data.js';
-import { $, escapeHtml, formatDateTime, metricList, money, pct, price, section, table } from '../ui.js';
+import { loadQuote } from '../backtesting/history-data.js';
+import { $, escapeHtml, formatDateTime, metricList, money, pct, price, section, table } from '../backtesting/ui.js';
 
 const POLL_MS = 15000;
 const toneOf = value => (value >= 0 ? 'positive' : 'negative');
@@ -200,15 +200,16 @@ export function mountPaper(panel, app) {
   // Another tab may trade the same account.
   window.addEventListener('storage', event => { if (event.key === 'stocksai.paper.v1') { account = loadAccount(); render(); } });
 
-  app.on('show', key => {
-    if (key === 'paper') {
-      const form = $('#pp-ticket', panel);
-      if (!form.symbol.value) form.symbol.value = app.state.strategy.symbol;
-      refreshQuotes([form.symbol.value.trim().toUpperCase()]);
-      startPolling();
-      requestAnimationFrame(() => equityChart.render());
-    } else stopPolling();
-  });
+  const ticket = $('#pp-ticket', panel);
+  ticket.symbol.value = app.symbol;
+  function resume(){
+    refreshQuotes([ticket.symbol.value.trim().toUpperCase()]);
+    startPolling();
+    requestAnimationFrame(() => equityChart.render());
+  }
+  window.addEventListener('pagehide', stopPolling);
+  window.addEventListener('pageshow', event => { if(event.persisted) resume(); });
   render();
+  resume();
   return { get account() { return account; } };
 }

@@ -1,15 +1,4 @@
-"""AIS vessel tracking (aisstream.io) — optional live maritime layer.
-
-Data honesty contract:
-- Without AISSTREAM_API_KEY the map requests regional Fintraffic snapshots
-  separately. The AISstream cache never mixes in regional or demo positions.
-- With a key, positions come exclusively from the aisstream.io WebSocket
-  (wss://stream.aisstream.io/v0/stream) PositionReport / ShipStaticData
-  messages, cached in memory with a 6-hour TTL and a 500-point history cap.
-"""
-import asyncio
-import json
-import os
+"""AIS capability discovery and position report normalization."""
 import time
 from datetime import datetime, timezone
 
@@ -35,22 +24,12 @@ def _category(ship_type):
     return "unknown"
 
 
-def ais_configured():
-    return bool(os.getenv("AISSTREAM_API_KEY", ""))
-
-
 def ais_status():
-    configured = ais_configured()
     return {
-        "configured": configured,
-        "mode": "live-websocket" if configured else "unavailable",
-        "capabilities": {"livePositions": configured, "staticData": configured, "history": configured},
-        "message": (
-            "Live AIS vessel positions stream from aisstream.io using AISSTREAM_API_KEY."
-            if configured else
-            "Set AISSTREAM_API_KEY to stream live vessel positions from aisstream.io. "
-            "StocksAI never fabricates ship traffic. Regional snapshots use Fintraffic."
-        ),
+        "configured": True, "mode": "browser-stream",
+        "provider": "Open Waters AIS", "snapshotProvider": "Fintraffic",
+        "capabilities": {"livePositions": True, "staticData": True, "history": True},
+        "message": "Browser stream follows map focus. Regional snapshots cover Finnish waters.",
     }
 
 
@@ -176,82 +155,3 @@ def _in_bbox(point, bbox):
     south = float(bbox.get("south", -90))
     north = float(bbox.get("north", 90))
     return west <= point["longitude"] <= east and south <= point["latitude"] <= north
-
-
-class AisStreamClient:
-    """Background WebSocket client for aisstream.io.
-
-    Subscribes to PositionReport + ShipStaticData worldwide (server-side bbox
-    filtering happens per API request). Reconnects with exponential backoff;
-    connection state is mirrored onto the cache for /api/ais/status.
-    """
-
-    STREAM_URL = "wss://stream.aisstream.io/v0/stream"
-    MAX_BACKOFF = 60.0
-
-    def __init__(self, cache, api_key=None):
-        self.cache = cache
-        self.api_key = api_key if api_key is not None else os.getenv("AISSTREAM_API_KEY", "")
-        self._task = None
-        self._stopping = False
-
-    @property
-    def running(self):
-        return self._task is not None and not self._task.done()
-
-    def ensure_started(self):
-        if self._stopping or self.running:
-            return
-        if not self.api_key:
-            self.cache.connection = "unconfigured"
-            return
-        self.cache.connection = "starting"
-        self._task = asyncio.create_task(self._run())
-
-    def stop(self):
-        self._stopping = True
-        if self._task:
-            self._task.cancel()
-        self.cache.connection = "stopped"
-
-    async def _run(self):
-        from aiohttp import ClientSession, ClientTimeout, WSMsgType
-
-        backoff = 1.0
-        while not self._stopping:
-            try:
-                self.cache.connection = "connecting"
-                async with ClientSession(timeout=ClientTimeout(total=None, sock_connect=15, sock_receive=90), trust_env=True) as session:
-                    async with session.ws_connect(self.STREAM_URL) as ws:
-                        await ws.send_json({
-                            "APIKey": self.api_key,
-                            "BoundingBoxes": [[[-90, -180], [90, 180]]],
-                            "FilterMessageTypes": ["PositionReport", "ShipStaticData"],
-                        })
-                        self.cache.connection = "live"
-                        backoff = 1.0
-                        async for message in ws:
-                            if self._stopping:
-                                break
-                            if message.type == WSMsgType.TEXT:
-                                try:
-                                    payload = json.loads(message.data)
-                                except ValueError:
-                                    continue
-                                kind = (payload.get("Message") or {})
-                                if "PositionReport" in kind:
-                                    self.cache.apply_position_report(payload)
-                                elif "ShipStaticData" in kind:
-                                    self.cache.apply_vessel_static(payload)
-                            elif message.type == WSMsgType.ERROR:
-                                break
-            except asyncio.CancelledError:
-                raise
-            except Exception:
-                if self._stopping:
-                    break
-                self.cache.connection = "reconnecting"
-                await asyncio.sleep(backoff)
-                backoff = min(backoff * 2, self.MAX_BACKOFF)
-        if not self._stopping:
-            self.cache.connection = "disconnected"

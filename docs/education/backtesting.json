@@ -521,9 +521,8 @@
     "id": "research-paper",
     "name": "Paper trading",
     "routes": [
-      "backtest"
+      "paper"
     ],
-    "tab": "paper",
     "steps": [
       {
         "target": "#pp-summary",

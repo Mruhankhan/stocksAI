@@ -41,6 +41,7 @@ export default defineConfig({
         terminal: resolve(import.meta.dirname, 'terminal.html'),
         portfolio: resolve(import.meta.dirname, 'portfolio.html'),
         backtest: resolve(import.meta.dirname, 'backtest.html'),
+        paper: resolve(import.meta.dirname, 'paper.html'),
         maritime: resolve(import.meta.dirname, 'maritime.html'),
       },
     },

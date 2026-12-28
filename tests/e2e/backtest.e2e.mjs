@@ -184,23 +184,25 @@ ok(14, 'Place simulated replay order (fills next open + costs)', Math.abs(fill.f
 await page.click('[data-act="save"]');
 
 // 15–16 Paper
-await page.click('#tab-paper');
+await page.click('.au-nav a[href="/paper.html"]');
 await page.waitForTimeout(1500);
 await page.check('#pp-outside');
 await page.fill('#pp-ticket [name="symbol"]', 'AAPL');
 await page.fill('#pp-ticket [name="qty"]', '5');
 await page.click('#pp-ticket button[type="submit"]');
 await page.waitForFunction(() => document.querySelector('#pp-positions tbody tr'), null, { timeout: 30000 });
-const acct = await page.evaluate(() => { const a = window.__stocksaiBacktest.views[7].account; return { pos: a.book.positions.AAPL, fills: a.book.fills.length, cash: a.book.cash, quote: a.quotes.AAPL }; });
+const acct = await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('stocksai.paper.v1')); return { pos: a.book.positions.AAPL, fills: a.book.fills.length, cash: a.book.cash, quote: a.quotes.AAPL }; });
 ok(15, 'Run paper trade (buy 5 AAPL)', acct.pos?.qty === 5, `fill ${acct.pos?.avgPrice} vs quote ${acct.quote?.price} (${acct.quote?.freshness}); cash ${acct.cash}`);
 await page.screenshot({ path: `${out}/s15-paper.png` });
 await page.click('[data-close="AAPL"]');
 await confirmDialog();
 await page.waitForFunction(() => !document.querySelector('#pp-positions tbody tr'), null, { timeout: 30000 });
-const closed = await page.evaluate(() => { const a = window.__stocksaiBacktest.views[7].account; return { trades: a.book.trades.length, realized: a.book.realized, cash: a.book.cash }; });
+const closed = await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('stocksai.paper.v1')); return { trades: a.book.trades.length, realized: a.book.realized, cash: a.book.cash }; });
 ok(16, 'Close virtual position', closed.trades === 1, JSON.stringify(closed));
 
 // 17 Save strategy
+await page.click('.au-nav a[href="/backtest.html"]');
+await waitCoverage();
 await page.click('#bt-save');
 await page.click('#tab-strategy');
 const libCount = await page.locator('.bt-library-list li').count();
@@ -228,12 +230,12 @@ const resumed = await page.evaluate(() => { const s = window.__stocksaiBacktest.
 console.log('replay resumed:', JSON.stringify(resumed));
 
 // 19 Reset paper account
-await page.click('#tab-paper');
+await page.click('.au-nav a[href="/paper.html"]');
 await page.fill('#pp-balance', '50000');
 await page.click('#pp-reset button');
 await confirmDialog();
 await page.waitForTimeout(300);
-const reset = await page.evaluate(() => { const a = window.__stocksaiBacktest.views[7].account; return { cash: a.book.cash, trades: a.book.trades.length, orders: a.book.orders.length }; });
+const reset = await page.evaluate(() => { const a = JSON.parse(localStorage.getItem('stocksai.paper.v1')); return { cash: a.book.cash, trades: a.book.trades.length, orders: a.book.orders.length }; });
 ok(19, 'Reset virtual account', reset.cash === 50000 && reset.trades === 0 && reset.orders === 0, JSON.stringify(reset));
 
 // 20 Mobile + desktop
@@ -248,7 +250,7 @@ await mp.waitForFunction(() => document.querySelector('#bt-run-status').dataset.
 await mp.waitForTimeout(600);
 await mp.screenshot({ path: `${out}/m2-backtest.png` });
 const overflow = await mp.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-await mp.click('#tab-paper');
+await mp.click('.au-nav a[href="/paper.html"]');
 await mp.waitForTimeout(800);
 await mp.screenshot({ path: `${out}/m3-paper.png` });
 await mp.click('#tab-replay');

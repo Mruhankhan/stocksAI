@@ -7,6 +7,7 @@
     { "source": "/terminal", "destination": "/terminal.html" },
     { "source": "/expert.html", "destination": "/terminal.html" },
     { "source": "/backtest", "destination": "/backtest.html" },
+    { "source": "/paper", "destination": "/paper.html" },
     { "source": "/portfolio", "destination": "/portfolio.html" },
     { "source": "/maritime", "destination": "/maritime.html" }
   ],

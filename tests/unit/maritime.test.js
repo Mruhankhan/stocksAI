@@ -9,6 +9,26 @@ import {
   vesselCategory,
 } from '../../frontend/maritime/geo.js';
 import { PORTS, MARKET_INTEL, AIS_PROVIDER_INFO } from '../../frontend/maritime/reference.js';
+import {focusBox,ingest} from '../../frontend/maritime/open-waters.js';
+
+test('Open Waters retains recent open reports in the subscribed area and ignores duplicate fixes',()=>{
+  const records=new Map(), box=focusBox(60,10);
+  const fix={type:'event',msg_type:'PositionReport',mmsi:123456789,lat:60,lon:10,
+    license:'CC0-1.0',attribution:'Fixture',source:'fixture',message:{Sog:102.3},time:new Date(5000000).toISOString()};
+  for(const bad of [{license:'unspecified'},{lat:65},{time:new Date(1).toISOString()},{mmsi:null},{lat:null}]){
+    ingest(records,{...fix,...bad},box,5000);
+  }
+  assert.equal(records.size,0);
+  ingest(records,fix,box,5000);
+  ingest(records,fix,box,5000);
+  ingest(records,{...fix,msg_type:'ShipStaticData',message:{Name:'Fixture'}},box,5000);
+  const vessel=records.get('123456789');
+  assert.equal(vessel.static.name,'Fixture');
+  assert.equal(vessel.positions.length,1);
+  assert.equal(vessel.latest.sog,null);
+  assert.equal(vessel.latest.attribution,fix.attribution);
+  assert.deepEqual(focusBox(89,179),[82,172,90,180]);
+});
 
 test('equirectangular projection maps bounds corners exactly', () => {
   const projection = createProjection({ west: -180, east: 180, south: -70, north: 80 }, 1000, 500);
@@ -77,5 +97,5 @@ test('reference data is structurally valid', () => {
   }
   assert.ok(MARKET_INTEL.energy.length >= 3);
   assert.ok(MARKET_INTEL.tankerEquities.length >= 3);
-  assert.equal(AIS_PROVIDER_INFO.envKey, 'AISSTREAM_API_KEY');
+  assert.equal(AIS_PROVIDER_INFO.websocket, 'wss://ais.openwaters.io/v1/stream');
 });

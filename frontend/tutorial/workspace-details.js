@@ -9,7 +9,7 @@ export function expandWorkspaces(tours) {
       steps.splice(1, 0, L('#ais-capabilities', 'Read AIS capabilities',
         'AIS is the Automatic Identification System. This panel reports live positions, static identity and session history availability.',
         'A missing capability explains why a marker or detail is absent.',
-        'Read each status and the setup note. Live tracking requires the backend AISSTREAM_API_KEY.',
+        'Read each status and the setup note. Open Waters follows the map center. Fintraffic provides regional snapshots.',
         'Historical tracks require an archive that is currently unavailable. Session history resets when the backend restarts.'));
       steps.splice(4, 0, L('#map-note', 'Read the reference map',
         'The map uses an equirectangular projection. Port marks and chokepoints provide geographic reference.',

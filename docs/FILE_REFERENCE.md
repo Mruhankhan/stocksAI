@@ -92,7 +92,7 @@ are noted where relevant.
 | `main.js` | Controller: shared state (strategy, data, last result), data loading, tab wiring; imports `backtest.css`, `laboratory.css` | `backtest.html` | Cross-tab behavior, state |
 | `page.js` | Page scaffold/branding | `main.js` | Page markup |
 | `store.js` | localStorage: strategies, draft, experiments, replays, UI (`stocksai.bt.*`); never stores candles | `main.js`, `views/laboratory.js`, `views/backtest.js` | Persistence shapes |
-| `history-data.js` | Historical data client: `/api/research/history` (daily family) + `/api/chart` (intraday), NY-calendar weekly/monthly aggregation, quote/search re-exports | `main.js`, `views/{strategy,paper,laboratory}.js` | Data loading, coverage notes |
+| `history-data.js` | Historical data client: `/api/research/history` (daily family) + `/api/chart` (intraday), NY-calendar weekly/monthly aggregation, quote/search re-exports | `main.js`, `views/{strategy,laboratory}.js`, `frontend/paper/account-view.js` | Data loading, coverage notes |
 | `chart.js` | `ResearchChart` (extends `TerminalChart`: overlays, trade marks, levels) + `SeriesChart` (extends `LineChart`) | `views/{backtest,explorer,replay}.js` | Backtest chart overlays |
 | `ui.js` | Shared DOM/format helpers (re-exports `#lib/format.js`) | views | Small view helpers |
 | `backtest.css` | Backtest page styles + tokens | `main.js` | Page styling |
@@ -104,7 +104,7 @@ are noted where relevant.
 | `views/analytics.js` | Performance analytics: metrics, monthly heatmap, distributions | `main.js` | Analytics view |
 | `views/risk.js` | Risk: VaR/CVaR, drawdown episodes, exposure, ruin estimate | `main.js` | Risk view |
 | `views/optimize.js` | Optimisation + walk-forward (Web Worker, train/test, heatmaps) | `main.js` | Optimisation UX |
-| `views/paper.js` | Paper trading tab (virtual account, `#lib/quant/paper.js`) | `main.js` | Paper trading UX |
+| `frontend/paper/account-view.js` | Paper trading workspace (virtual account, `#lib/quant/paper.js`) | `main.js` | Paper trading UX |
 | `views/laboratory.js` | Strategy laboratory: experiment list/compare (uses `store.js`) | `main.js` | Laboratory tab |
 | `views/curves.js` | Equity/drawdown curve renderers shared by views | `views/{analytics,risk}.js` | Curve rendering |
 | `views/shared.js` | Shared view render helpers (heat cells, correlation tables) | analytics/risk/optimize views | View helpers |
@@ -242,7 +242,7 @@ folder's `README.md` before wiring it up.
 | `index_data.py` | Whole-index measures independent of ETF look-through | `instruments.py` | Index datasets |
 | `calendar_data.py` | Release schedules, corporate actions | `instruments.py` | Calendar datasets |
 | `asset_context.py` | Non-corporate datasets (never replaces a selected quote) | `instruments.py` | Asset context |
-| `ais.py` | `AisCache`, `AisStreamClient`, `ais_status`: AISstream vessel positions | `server.py`; `tests/backend/test_market_engine.py` (AIS cache) | AIS behavior |
+| `ais.py` | `AisCache`, `ais_status` and vessel data normalization | `server.py`; `tests/backend/test_market_engine.py` (AIS cache) | AIS behavior |
 
 ### `backend/research/` — research & validation engine (v1.1.0)
 

@@ -1,4 +1,5 @@
 const paths = {
+  paper: '<path d="M5 3h10l4 4v14H5zM14 3v5h5M8 17l3-4 2 2 3-4"/>',
   news: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h2m4 0h2M8 12h2m4 0h2M8 16h8"/>',
   calendar: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18M8 14h1m6 0h1m-8 3h1"/>',
   settings: '<path d="m10 2 4 0 .8 2.7 2 .9 2.6-1.2 2 3.5-2 2v4.2l2 2-2 3.5-2.6-1.2-2 .9L14 22h-4l-.8-2.7-2-.9-2.6 1.2-2-3.5 2-2V9.9l-2-2 2-3.5 2.6 1.2 2-.9z"/><circle cx="12" cy="12" r="3.5"/>',

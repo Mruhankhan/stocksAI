@@ -1,5 +1,6 @@
 // 2024 annual container lifts (million TEU), separately scaled from oil flows.
 const cargo={
+  NOOSL:['Passenger · Freight','Port at the northern end of the Oslofjord.'],
   FIHEL:['Passenger · Freight','Gulf of Finland ferry and freight gateway.'],
   FITKU:['Passenger · Freight','Ferry routes through the Archipelago Sea toward Sweden.'],
   FIOUL:['Freight','Northern Gulf of Bothnia cargo port.'],

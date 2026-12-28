@@ -8,9 +8,8 @@ import unittest
 from datetime import datetime, timezone
 from unittest import mock
 
-os.environ.setdefault("AISSTREAM_API_KEY", "")
 
-from backend.providers.ais import AisCache, ais_configured, ais_status
+from backend.providers.ais import AisCache, ais_status
 from backend.providers.base import DataEnvelope, ProviderError, aggregate_candles, us_session_key
 from backend.providers.manager import ProviderManager
 
@@ -244,22 +243,12 @@ class UtilityTests(unittest.TestCase):
 
 
 class AisStatusTests(unittest.TestCase):
-    def test_unconfigured_status_is_honest(self):
-        with mock.patch.dict(os.environ, {"AISSTREAM_API_KEY": ""}, clear=False):
-            self.assertFalse(ais_configured())
+    def test_keyless_browser_feed(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
             status = ais_status()
-        self.assertFalse(status["configured"])
-        self.assertEqual(status["mode"], "unavailable")
-        self.assertFalse(status["capabilities"]["livePositions"])
-        self.assertIn("AISSTREAM_API_KEY", status["message"])
-        self.assertIn("never fabricates", status["message"].lower())
-
-    def test_configured_status_enables_live(self):
-        with mock.patch.dict(os.environ, {"AISSTREAM_API_KEY": "test-key"}):
-            status = ais_status()
-        self.assertTrue(status["configured"])
-        self.assertEqual(status["mode"], "live-websocket")
+        self.assertEqual(status["mode"], "browser-stream")
         self.assertTrue(status["capabilities"]["livePositions"])
+        self.assertEqual(status["snapshotProvider"], "Fintraffic")
 
 
 class AisCacheTests(unittest.TestCase):

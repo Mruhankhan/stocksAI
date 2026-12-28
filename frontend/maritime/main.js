@@ -2,7 +2,7 @@ import { mountGridResizing } from '#components/grid-panel-resize.js';
 // Maritime research workspace.
 //
 // Data honesty contract:
-// - AISstream and Fintraffic regional reports are kept separate.
+// - Open Waters positions and Fintraffic reports retain their own source credits.
 // - A "Demo fleet (simulated)" toggle OFF by default renders clearly-badged
 //   synthetic vessels for layout testing. It is never mixed with live data.
 // - Market intelligence quotes come from the existing provider chain and are
@@ -19,6 +19,7 @@ import { brandMark, icon } from '#components/icons.js';
 import { fetchSummary } from '#services/market-data.js';
 import { buildTrack, haversineNm, positionFreshness, trackDistanceNm, vesselCategory } from './geo.js';
 import { PORTS, MARKET_INTEL, AIS_PROVIDER_INFO } from './reference.js';
+import { watchWaters } from './open-waters.js';
 import { mountSeaMap } from './sea-map.js';
 
 const $ = selector => document.querySelector(selector);
@@ -73,7 +74,7 @@ app.innerHTML = `
           <header class="marine-head"><h2>AIS capability</h2><span id="ais-state" role="status">Checking AIS provider…</span></header>
           <div class="marine-provider"><span id="ais-provider"></span><span id="ais-mode"></span></div>
           <dl id="ais-capabilities"></dl>
-          <div class="marine-note"><p id="ais-message">Checking AIS provider capability…</p><p id="ais-setup-note"></p>
+          <div class="marine-note"><p id="ais-message">Checking AIS provider capability…</p><details><summary>Data sources</summary><a href="https://openwaters.io/ais/">Open Waters AIS</a><div id="ais-credits"></div></details>
             <p id="ais-credit" hidden>Filtered reports · <a href="https://www.digitraffic.fi/en/marine-traffic/">Fintraffic / Digitraffic</a> · <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a></p>
             <button id="ais-retry" hidden>Retry</button></div>
         </section>
@@ -141,49 +142,54 @@ function vesselLabel(vessel) {
   return vessel.static?.name || `MMSI ${vessel.mmsi}`;
 }
 
-let feedStatus = {};
-let snapshot = null;
+let regional=[], stream=[], snapshot=null, connection='Connecting';
+function mergeReports(){
+  const latest=new Map();
+  for(const v of [...regional,...stream]){
+    const prior=latest.get(v.mmsi);
+    if(!prior || prior.latest.timestamp<v.latest.timestamp) latest.set(v.mmsi,v);
+  }
+  vessels=[...latest.values()].sort((a,b)=>b.latest.timestamp-a.latest.timestamp);
+  if(!demoMode) renderFeed();
+}
+watchWaters(sea,(rows,state)=>{
+  stream=rows;
+  connection=state;
+  mergeReports();
+});
 
 function renderAisStatus() {
-  const { configured, capabilities = {}, unavailable } = feedStatus;
-  const connection = snapshot?.connection || feedStatus.cache?.connection;
-  const connected = connection === 'live' && !unavailable;
-  const regional = snapshot?.mode === 'regional';
-  $('#ais-credit').hidden = !regional;
-  $('#ais-retry').hidden = !(unavailable || snapshot?.failed);
-  $('#ais-provider').textContent = regional ? 'Fintraffic' : unavailable ? 'AIS' : AIS_PROVIDER_INFO.provider;
-  $('#ais-state').textContent = demoMode ? 'Simulated' : regional ? 'Finland only' :
-    connected ? 'AIS connected' : unavailable ? 'Offline' : 'Connecting';
-  $('#ais-state').classList.toggle('connected', connected && !demoMode);
-  $('#ais-mode').textContent = regional ? snapshot.failed ? 'Cached' : 'Regional AIS' : connection || '';
-  $('#ais-message').textContent = unavailable ? 'Could not retrieve vessel reports. Retrying automatically.' :
-    regional ? 'Finnish waterways only. Select Finland AIS to inspect reports. Tracks build from recent observations.' :
-    'Positions reset when the backend restarts.';
-  $('#ais-setup-note').textContent = !configured && !unavailable ?
-    'For broader coverage, set AISSTREAM_API_KEY in the project root .env and restart the backend.' : '';
-  const available = enabled => enabled ? 'Available' : 'Unavailable';
-  const rows = demoMode ? [] : regional ? [
+  $('#ais-credit').hidden=!snapshot;
+  $('#ais-retry').hidden=!snapshot?.failed;
+  $('#ais-provider').textContent=AIS_PROVIDER_INFO.provider;
+  $('#ais-state').textContent=demoMode?'Simulated':connection;
+  $('#ais-state').classList.toggle('connected', connection==='Connected' && !demoMode);
+  $('#ais-mode').textContent=stream.length+' in focus';
+  $('#ais-message').textContent='Open reports within 8° × 8° around the map center. Global view follows Oslofjord. Coverage varies by receiver.';
+  const credits=new Set();
+  for(const v of stream){
+    for(const point of [...v.positions,v.static]){
+      if(point?.attribution) credits.add(point.attribution+' · '+point.license);
+    }
+  }
+  const creditList=$('#ais-credits');
+  creditList.replaceChildren();
+  for(const credit of credits){
+    const p=document.createElement('p');
+    p.textContent=credit;
+    creditList.append(p);
+  }
+  const rows=demoMode?[]:[
+    ['Fintraffic · Finland',snapshot?.failed?regional.length?'Cached':'Offline':snapshot?regional.length:'Checking'],
     ['Reporting vessels',vessels.length],
     ['Named vessels',vessels.filter(v=>v.static?.name).length],
     ['Multi-fix tracks',vessels.filter(v=>v.positions.length>1).length]
-  ] : unavailable ? [] : [
-    ['Live positions', connected ? available(capabilities.livePositions) : 'Unavailable'],
-    ['Vessel identity (static)', available(capabilities.staticData || capabilities.vesselStaticData)],
-    ['Position history', (capabilities.history || capabilities.positionHistory) && snapshot ? 'Session cache' : 'Unavailable'],
-    ['Port activity', !demoMode && vessels.length ? 'From AIS positions' : 'Unavailable'],
-    ['Historical tracks', 'Unavailable'],
   ];
-  $('#ais-capabilities').innerHTML = rows.map(([label, value]) =>
-    `<div><dt>${label}</dt><dd>${value}</dd></div>`
-  ).join('');
-
-  const freshness = vessels.length ? positionFreshness(vessels[0].latest.timestamp) : null;
-  const messages = snapshot?.messagesReceived;
-  $('#ais-count').textContent = demoMode
-    ? `${demoFleet().length} simulated vessels`
-    : vessels.length
-      ? `${vessels.length} vessel${vessels.length === 1 ? '' : 's'} in cache${messages ? `, ${messages} AIS messages` : ''}`
-      : regional ? 'No regional fixes in the last hour.' : unavailable ? 'Reference map' : 'Waiting for position reports...';
+  $('#ais-capabilities').innerHTML=rows.map(([label,value])=>
+    `<div><dt>${label}</dt><dd>${value}</dd></div>`).join('');
+  const freshness=vessels.length?positionFreshness(vessels[0].latest.timestamp):null;
+  $('#ais-count').textContent=demoMode ? demoFleet().length+' simulated vessels' :
+    vessels.length ? vessels.length+' observed vessels' : 'Waiting for vessel reports…';
   $('#ais-freshness').textContent = !demoMode && freshness
     ? `Newest fix ${Math.round(freshness.ageSeconds / 60)} min ago (${freshness.label})`
     : '';
@@ -207,7 +213,7 @@ function renderVesselCard(vessel) {
       <div><dt>Track</dt><dd>${track.length} fixes, ${nm(trackDistanceNm(track))}</dd></div>
       <div><dt>Destination</dt><dd data-destination></dd></div>
     </dl>
-    <p class="marine-note">AIS session history resets when the backend restarts.</p>`;
+    <p class="marine-note">Recent observations only. Tracks can reset when the map area or session changes.</p>`;
   card.querySelector('strong').textContent = vesselLabel(vessel);
   card.querySelector('[data-mmsi]').textContent = vessel.mmsi;
   card.querySelector('[data-category]').textContent = category;
@@ -346,24 +352,21 @@ async function refreshAis() {
     return response.json();
   }
   try {
-    const status = await load('/api/ais/status');
-    const data = await load(status.configured ? '/api/ais/positions' : '/api/ais/regional');
-    vessels = (data?.positions || []).map(vessel => {
+    const data = await load('/api/ais/regional');
+    regional = (data?.positions || []).map(vessel => {
       const positions = buildTrack(vessel.positions);
       return { ...vessel, positions, latest: positions.at(-1) };
     }).filter(vessel => vessel.latest).sort((a, b) => b.latest.timestamp - a.latest.timestamp);
-    feedStatus = status;
     snapshot = data;
     $('#ais-refresh').textContent = `Checked ${new Date().toLocaleTimeString()}`;
   } catch (error) {
     if (error.name === 'AbortError') return;
-    feedStatus = { unavailable: true };
-    snapshot = null;
-    vessels = [];
+    snapshot = {failed:true};
+    regional = regional.filter(v=>v.latest.timestamp>Date.now()/1000-3600);
     $('#ais-refresh').textContent = 'Check failed';
   }
-  renderFeed();
-  refreshTimer = setTimeout(refreshAis, snapshot?.mode === 'regional' ? 60000 : 30000);
+  mergeReports();
+  refreshTimer = setTimeout(refreshAis, 60000);
 }
 $('#ais-retry').addEventListener('click',refreshAis);
 
