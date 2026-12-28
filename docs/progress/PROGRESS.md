@@ -1,5 +1,12 @@
 # stocksAI AUREON implementation log
 
+## Paper workspace redesign
+
+- Added eight account metrics, a range-selectable equity chart with nearest-record inspection, responsive ledgers, simulated order preview and settings. A single recorded balance stays a single point.
+- The six desktop panels use shared edge interactions and persist proportions in `stocksai.grid.paper.v1`. Automatic row allocation favors populated tables until manual sizing. Below 960px the panels stack. The existing simulation engine and `stocksai.paper.v1` account store remain unchanged.
+- Production build, structure validation, 120 unit tests, workspace navigation, market panels and `node tests/e2e/paper-workspace.e2e.mjs` passed. Chrome covered four desktop sizes, all 48 edge/corner interactions, reload persistence, simulated buys and sells, conditional orders, protective exits and equity reconciliation. Reviewed mobile at 390px.
+- Browser order checks used isolated quote fixtures. Live provider availability remains unverified. Vite warned about large bundles.
+
 ## Open Waters and standalone Paper workspace
 
 - Replaced the retired AISstream integration with direct browser subscriptions to [Open Waters AIS](https://openwaters.io/ais/). No persistent Vercel process or API key is needed. Global view follows Oslofjord, then an 8° × 8° box follows the selected location or map pan. Fintraffic remains available independently. See [Maritime data](../Maritime-data.md) for attribution and coverage.

@@ -1,9 +1,127 @@
+/* Account workspace only. Keep the global shell and its safe areas. */
 body.paper-page .terminal-app.bt-app.shell-ready {
-  display: block;
-  height: 100dvh;
+  --pp-bg:#080b10;
+  --pp-surface:#10141b;
+  --pp-head:#151a22;
+  --pp-edge:#292f39;
+  --pp-text:#ecf0f6;
+  --pp-sub:#9ca8b9;
+  --pp-gold:#f5be41;
+  --pp-up:#3bd5a0;
+  --pp-down:#ff7081;
+  --pp-num:'JetBrains Mono Variable',var(--font-mono),monospace;
+  display:block;
+  height:100dvh;
+  min-height:0;
+  max-height:100vh;
+  background:var(--pp-bg);
 }
 .paper-page #paper-workspace {
-  height: 100%;
-  overflow: auto;
-  padding-bottom: 12px;
+  height:100%;overflow:auto;background:var(--pp-bg);padding:0;
+  font-family:'Geist Variable',var(--font-body),sans-serif;
+  color:var(--pp-text);font-variant-numeric:tabular-nums;
+}
+#panel-paper,#panel-paper * {box-sizing:border-box;scrollbar-width:thin;scrollbar-color:#414852 transparent}
+#panel-paper {display:grid;width:100%;min-width:0;grid-template-columns:minmax(0,1fr);height:100%;min-height:690px;padding:0 8px 8px;grid-template-rows:42px auto minmax(0,1fr);gap:0}
+#panel-paper :is(h1,h2,p,dl,dd){margin:0}
+#panel-paper :is(h1,h2,.pp-title,.pp-chart-head,.bt-section-head,.pp-periods){display:flex;align-items:center;gap:8px}
+#panel-paper h1{font-size:15px;font-weight:630;letter-spacing:-.3px}
+#panel-paper h2{font-size:13px;font-weight:570;letter-spacing:-.1px;text-transform:none;color:var(--pp-text)}
+#panel-paper :is(h1,h2) svg{color:var(--pp-gold);flex:none}
+#panel-paper .pp-title{padding:0 6px;gap:12px}
+#panel-paper .pp-tag{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:#f7c95e;border:1px solid #624c21;background:#241e12;border-radius:3px;padding:3px 7px}
+#pp-feed{margin-left:auto;font-size:12px;color:var(--pp-sub);text-transform:capitalize;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#pp-feed:before{content:'';display:inline-block;vertical-align:2px;width:6px;height:6px;background:var(--pp-gold);margin-right:7px;border-radius:50%}
+#pp-feed.failed:before{background:var(--pp-down)}
+#panel-paper #pp-summary{min-width:0;padding:0 0 6px}
+#panel-paper #pp-summary dl{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:0;padding:12px 0;background:var(--pp-surface);border:1px solid var(--pp-edge)}
+#panel-paper #pp-summary dl>div{display:grid;grid-template-rows:auto 1fr;gap:6px;min-width:0;align-items:center;padding:0 clamp(9px,1.05vw,22px);border:0;border-left:1px solid var(--pp-edge);background:none}
+#panel-paper #pp-summary dl>div:first-child{border:0}
+#panel-paper #pp-summary dt{color:var(--pp-sub);font:500 11px/1.3 var(--font-body);letter-spacing:.18px;white-space:nowrap;text-transform:none}
+#panel-paper #pp-summary dd{font:550 clamp(13px,1.1vw,19px)/1.3 var(--pp-num);letter-spacing:-.5px;color:var(--pp-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left}
+#panel-paper #pp-summary dl>div:first-child dd{color:var(--pp-gold)}
+#panel-paper #pp-summary dl>div:last-child dd{font-family:var(--font-body);font-size:14px;letter-spacing:0}
+#panel-paper .positive{color:var(--pp-up)!important}
+#panel-paper .negative{color:var(--pp-down)!important}
+#panel-paper .pp-workspace,#panel-paper .pp-workspace>div{display:grid;min-width:0;min-height:0;gap:5px;grid-template-columns:minmax(0,1fr)}
+#panel-paper .pp-workspace{grid-template-columns:minmax(0,1fr) 31%}
+#panel-paper .pp-pane{background:var(--pp-surface);border:1px solid var(--pp-edge);border-radius:3px;min-width:0;min-height:0;overflow:auto;overscroll-behavior:contain}
+#panel-paper .pp-chart{display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:#0b0f15}
+#panel-paper .pp-plot{position:relative;min-width:0;min-height:0}
+#panel-paper #pp-equity{position:absolute;inset:0;display:block;width:100%;height:100%;cursor:crosshair}
+#panel-paper .bt-section{padding:0;margin:0;min-width:0;border:0;background:none;box-shadow:none}
+#panel-paper :is(.bt-section-head,.pp-chart-head){height:35px;min-height:35px;padding:0 13px;background:var(--pp-head);border-bottom:1px solid var(--pp-edge);justify-content:space-between}
+#panel-paper .pp-chart-head{height:41px}
+#panel-paper .pp-periods{gap:2px}
+#panel-paper .pp-periods button{border:1px solid transparent;color:var(--pp-sub);background:none;padding:4px 7px;font:500 11px var(--pp-num);border-radius:3px;cursor:pointer}
+#panel-paper .pp-periods button:hover{background:#222934;color:white}
+#panel-paper .pp-periods button[aria-pressed=true]{color:var(--pp-gold);border-color:#67532c;background:#2c2518}
+#panel-paper .pp-ledger h2 span{color:#bcc6d2;font:500 11px var(--pp-num);padding:1px 5px;border-radius:3px;background:#252c35}
+#panel-paper .bt-empty-inline{display:flex;align-items:center;justify-content:center;min-height:43px;padding:9px 14px;color:var(--pp-sub);font-size:12px;text-align:center}
+#panel-paper .pp-ledger .bt-section:only-child{display:flex;flex-direction:column;height:100%}
+#panel-paper .bt-empty-inline{flex:1}
+#panel-paper .pp-ledger .bt-table-wrap{overflow:auto;margin:0;max-height:none}
+#panel-paper .pp-ledger table{width:100%;font:12px/1.35 var(--font-body);border-collapse:separate;border-spacing:0}
+#panel-paper .pp-ledger table :is(td,th){white-space:nowrap;background:var(--pp-surface);border:0;border-bottom:1px solid #212832;padding:6px 11px;text-align:left;color:#dbe2ea}
+#panel-paper .pp-ledger table th{position:sticky;top:0;z-index:2;background:#131821;color:var(--pp-sub);font-size:11px;font-weight:500;letter-spacing:.15px;text-transform:none}
+#panel-paper .pp-ledger table td.num{font:12px var(--pp-num);text-align:right}
+#panel-paper #pp-positions th:nth-child(n+3):nth-child(-n+8),#panel-paper #pp-orders th:nth-child(n+5):nth-child(-n+7),#panel-paper #pp-fills th:nth-child(5),#panel-paper #pp-fills th:nth-child(7),#panel-paper #pp-fills .bt-section+.bt-section th:nth-child(n+3):nth-child(-n+6){text-align:right}
+#panel-paper .pp-ledger tr:hover td{background:#1b222c}
+#panel-paper .bt-link{color:var(--pp-gold)}
+#panel-paper .pp-controls .bt-section-head{position:sticky;top:0;z-index:3}
+#panel-paper #pp-ticket{margin:0;padding:12px 15px 15px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
+#panel-paper #pp-ticket>*{grid-column:1/-1}
+#panel-paper #pp-ticket label,#panel-paper #pp-reset label{display:grid;grid-template-columns:minmax(0,1fr);color:#adb7c6;font:500 12px/1.2 var(--font-body);gap:5px;padding:0;min-width:0;border:0}
+#panel-paper #pp-ticket label:not(.pp-symbol){grid-column:auto}
+#panel-paper #pp-ticket:has(label[data-for][hidden]) label[data-for]:not([hidden]){grid-column:1/-1}
+#panel-paper #pp-ticket label[hidden]{display:none}
+#panel-paper .pp-controls :is(input:not([type=checkbox]),select){height:34px;width:100%;padding:0 9px;background:#0a0e14;border:1px solid #343c48;border-radius:4px;font:500 13px var(--pp-num);color:var(--pp-text);min-width:0}
+#panel-paper .pp-controls input::placeholder{font:12px var(--font-body);color:#798596}
+#panel-paper .pp-controls input[name=symbol]{font-weight:650;letter-spacing:.5px;text-transform:uppercase}
+#panel-paper .pp-controls :is(input,select,button):focus-visible{outline:1px solid var(--pp-gold);outline-offset:1px}
+#panel-paper .pp-controls .bt-side{order:-1;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:4px;background:none;border:0}
+#panel-paper .bt-side button{height:34px;border:1px solid #333c49;background:#161c25;border-radius:4px;font-weight:600;color:#aab4c3}
+#panel-paper .bt-side button[aria-pressed=true]{color:var(--pp-up);background:#0d2a23;border-color:#21785a;box-shadow:none}
+#panel-paper .bt-side button[data-side=sell][aria-pressed=true]{color:var(--pp-down);background:#331b23;border-color:#9f4251}
+#panel-paper .pp-preview{display:grid;gap:6px;border-block:1px solid var(--pp-edge);padding-block:10px;margin-top:2px}
+#panel-paper .pp-preview div{display:flex;justify-content:space-between;font-size:12px;color:var(--pp-sub)}
+#panel-paper .pp-preview b{color:#e9edf3;font:500 12px var(--pp-num)}
+#panel-paper #pp-notional{color:var(--pp-gold)}
+#panel-paper .bt-note,#panel-paper .pp-settings details{font:12px/1.5 var(--font-body);color:var(--pp-sub)}
+#panel-paper #pp-ticket .bt-primary{height:37px;margin:0;border-radius:4px;border:1px solid #fbd27c;background:var(--pp-gold);color:#191305;box-shadow:none;font-size:13px;font-weight:650}
+#panel-paper #pp-ticket .bt-primary:hover{background:#ffce68}
+#panel-paper .pp-settings .bt-section>:not(header){margin:10px 15px;font-size:12px}
+#panel-paper #pp-reset{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:end}
+#panel-paper #pp-reset button{height:34px;margin:0;background:#27191f;border:1px solid #65303b;color:#ff8592;border-radius:4px}
+#panel-paper .pp-settings summary{cursor:pointer;color:#c7ced9}
+#panel-paper #pp-budget{font-size:12px;line-height:1.4}
+@media(min-width:960px) and (max-height:860px){
+  #panel-paper #pp-ticket{gap:6px 10px;padding:9px 13px}
+  #panel-paper .pp-controls :is(input:not([type=checkbox]),select){height:30px}
+  #panel-paper .pp-settings .bt-section>:not(header){margin-block:7px}
+  #panel-paper .pp-preview{gap:4px;padding-block:7px}
+}
+@media(max-width:1250px){
+  #panel-paper #pp-summary dl{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:12px}
+  #panel-paper #pp-summary dl>div:nth-child(5){border:0}
+}
+@media(max-width:959px){
+  #panel-paper{height:auto;min-height:0;padding:0 6px 12px}
+  #panel-paper .pp-workspace{display:flex;flex-direction:column}
+  #panel-paper .pp-workspace>div{display:contents}
+  #panel-paper .pp-chart{height:clamp(245px,39dvh,420px);order:-2}
+  #panel-paper .pp-entry{order:-1}
+  #panel-paper .pp-settings{order:1}
+  #panel-paper .pp-ledger{max-height:350px}
+}
+@media(max-width:600px){
+  #panel-paper #pp-summary dl{grid-template-columns:repeat(2,minmax(0,1fr));padding-block:9px;row-gap:9px}
+  #panel-paper #pp-summary dl>div{gap:2px}
+  #panel-paper .pp-title{gap:7px}
+  #panel-paper .pp-chart-head{height:auto;flex-wrap:wrap;padding:7px 10px;gap:5px}
+  #panel-paper .pp-chart-head h2{font-size:12px}
+  #panel-paper .pp-periods button{padding-inline:4px}
+  #panel-paper .pp-chart-head svg{display:none}
+  #panel-paper #pp-feed{font-size:10px}
+  #panel-paper .pp-controls :is(input:not([type=checkbox]),select){font-size:16px;height:40px}
 }
