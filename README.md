@@ -45,7 +45,7 @@ Real-provider market charting, rule-based historical backtesting, portfolio risk
 
 <img src="docs/assets/screenshots/terminal-desktop.png" alt="stocksAI AUREON Command Center showing AAPL candlestick chart, EMA 9/21, RSI 14, MACD, sector heatmap, backtest results, instrument overview, allocation, and correlation matrix" width="100%">
 
-<sub><strong>AUREON Command Center</strong> (<code>/terminal.html</code>) — Real market data, multi-indicator charting, sector heatmap, embedded backtest summary, instrument fundamentals, and correlation matrix in one workspace.</sub>
+<sub><strong>AUREON Command Center</strong> (<code>/terminal.html</code>) - Real market data, multi-indicator charting, sector heatmap, embedded backtest summary, instrument fundamentals, and correlation matrix in one workspace. Screenshots in this README are illustrative captures; the live demo is the source of truth for the current interface.</sub>
 
 </div>
 
@@ -162,17 +162,23 @@ A typical end-to-end research session in stocksAI takes four steps:
 - **Walk-forward & out-of-sample validation:** Chronological train/test splits and rolling/anchored walk-forward folds separate parameter search from evaluation to expose overfitting.
 
 <details>
-<summary><strong>Mathematical Specifications (CAGR, Sharpe, Sortino, Max Drawdown, VaR / CVaR, Portfolio Math)</strong></summary>
+<summary><strong>Mathematical Specifications (Returns, Indicators, Risk, Portfolio Math, and Monte Carlo)</strong></summary>
 
 Source of truth: [`frontend/lib/quant/metrics.js`](frontend/lib/quant/metrics.js) ($N = 252$ trading days/year, $r_f = 0$, $\alpha = 0.95$).
 
 - **CAGR:** $\text{CAGR} = \left(\frac{V_{\text{final}}}{V_{\text{initial}}}\right)^{\frac{1}{T}} - 1$
+- **Simple bar return:** $r_t = \frac{P_t}{P_{t-1}} - 1$. Strategy equity compounds after costs: $V_t = V_{t-1}(1+r_t)-C_t$, where $C_t$ includes commissions and slippage.
+- **Log return:** $g_t = \ln(P_t/P_{t-1})$. Log returns are additive across time, while simple returns are the values used for portfolio wealth and trade accounting.
+- **EMA:** $\text{EMA}_t = \alpha P_t + (1-\alpha)\text{EMA}_{t-1}$, with $\alpha = 2/(m+1)$ for period $m$. A crossover signal is evaluated only after bar $t$ closes and filled on the next eligible bar.
 - **Sharpe Ratio:** $\text{Sharpe} = \frac{\bar{r}_e}{\sigma(r_e)} \sqrt{252}$ (sample standard deviation $n - 1$)
 - **Sortino Ratio:** $\text{Sortino} = \frac{\bar{r}_e}{\sqrt{\frac{1}{n-1}\sum_{t=1}^{n}\min(0, r_{e,t})^2}} \sqrt{252}$
 - **Maximum Drawdown:** $\text{Max DD} = \max_{t}\left(1 - \frac{V_t}{\max_{s \le t} V_s}\right)$
 - **Historical VaR & CVaR:** For sorted daily returns $r_{(1)} \le \dots \le r_{(n)}$ and $k = \max(0, \lceil(1-\alpha)n\rceil - 1)$:
   $$\text{VaR}_\alpha = -r_{(k)}, \quad \text{CVaR}_\alpha = -\frac{1}{k+1}\sum_{i=0}^{k} r_{(i)}$$
 - **Portfolio Analytics (`frontend/lib/portfolio.js`):** Inner-joins daily return timestamps, then computes Pearson correlation, covariance matrix, portfolio volatility $\sqrt{w^T \Sigma w \cdot 252}$, Herfindahl-Hirschman Index ($\text{HHI} = \sum w_i^2$), effective positions ($1/\text{HHI}$), diversification ratio, and variance risk share.
+- **Portfolio return and risk:** For normalized weights $w$ with $\sum_i w_i=1$, $r_{p,t}=\sum_i w_i r_{i,t}$, $\mathbb{E}[r_p]=w^T\mu$, and annualized volatility is $\sigma_p=\sqrt{252\,w^T\Sigma w}$. The covariance matrix is built from aligned asset returns, so missing dates are not silently treated as zero returns.
+- **Monte Carlo path model:** A simulated wealth path is $V_t=V_0\prod_{j=1}^{t}(1+r_j^{*})$, where $r_j^{*}$ is sampled from the selected historical return set or model. The output is a distribution of outcomes—not a prediction—and is sensitive to the sampling window, dependence assumptions, costs, and tail behavior.
+- **Bootstrap uncertainty:** For a statistic $\hat{\theta}$, repeated resampled paths produce an empirical interval $[q_{0.025}(\hat{\theta}),q_{0.975}(\hat{\theta})]$. This measures instability in the sample; it does not turn backtest results into guaranteed future performance.
 - **Risk of Ruin (`estimateRiskOfRuin`):** Explicitly labeled as an illustrative gambler's-ruin heuristic, not a probability guarantee.
 
 </details>
